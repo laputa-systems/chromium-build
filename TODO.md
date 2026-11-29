@@ -1,5 +1,5 @@
 Prefix: CHB
-Next: 38
+Next: 39
 
 ### CHB-11 · P1 · bound back-to-back begin frames sent to the browser UI compositor in unthrottled headless
 
@@ -19,6 +19,15 @@ Next: 38
 - **Fix with:** none
 - **Effort:** L
 - **Design:** docs/rfc/CHB-21-chromium-replaces-helium.md
+
+### CHB-38 · P1 · provide disk capacity for the macOS release runner
+
+- **Area:** Release
+- **Where:** .github/workflows/release.yml, scripts/verify_macos_ci.py, https://github.com/laputa-systems/chromium-build/actions/runs/46216129122
+- **Problem:** The native macOS release job reached the full-build preflight with 5.4 GiB free below /Volumes/dev/d/chromium-build/.work/macos-arm64 after fetching locked inputs. The job needs 80 GiB at that point and refused to build or publish.
+- **Recommendation:** Provide an eligible aarch64 macOS runner with at least 80 GiB free on the work volume after input fetch. Dispatch the default-branch release once CI is green, wait for publication, and verify the release archive and SHA256SUMS.
+- **Fix with:** none
+- **Effort:** M
 
 ### CHB-8 · P2 · complete the Helium behavior acceptance matrix
 
