@@ -40,12 +40,16 @@ then the dl-4 and dl-5 mirrors, and accepts only the locked size and
 SHA-512. After refreshing a lock, upload its new archives while upstream
 still serves them: `scripts/mirror-builder-apks.py .work/tmp/apks`.
 
-To refresh the closure, resolve the supported stable branch in
-a disposable container from the same base digest. Capture the
-installed manifest and keep the exact archive set for its
-difference from the base inventory. Verify an isolated offline
-install with `python3 scripts/lockcheck.py packages`, then regenerate
-`sources.lock.json` from the committed archive metadata.
+To refresh the closure, run the container resolve and rewrite every builder
+lock from the same base digest `chromium-build image` uses:
+`python3 scripts/relock_apks.py config/*packages*.lock`. It installs each
+lock's world on an Alpine base, keeps the archives a lock already holds, and
+downloads and hashes the rest. A host without a working container engine runs
+`--save-capture FILE` where one exists (the container half only), then
+`--capture FILE` on the host. Verify an isolated offline install with
+`python3 scripts/lockcheck.py packages`, regenerate `sources.lock.json` with
+`python3 scripts/sources_lock.py write --fetch`, and upload the new archives
+with `scripts/mirror-builder-apks.py`.
 
 ## Build and acceptance
 
