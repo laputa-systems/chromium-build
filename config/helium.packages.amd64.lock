@@ -1,7 +1,7 @@
 {
   "architecture": "amd64",
   "base_release": "3.24.2",
-  "manifest_sha256": "9e9ba126b7b0000aa48dfec1d0df9d7b723ddc1c9d2a3cb0704e07eaf5a4b643",
+  "manifest_sha256": "ff22dd3703c9dd221c4696aa1f7f25ae3183c11c1844d2fe925a106b4f32294c",
   "repositories": [
     "https://dl-cdn.alpinelinux.org/alpine/v3.24/main",
     "https://dl-cdn.alpinelinux.org/alpine/v3.24/community"
@@ -48,16 +48,16 @@
     "docbook-xsl-ns-1.79.2-r13",
     "eudev-dev-3.2.14-r6",
     "eudev-libs-3.2.14-r6",
-    "expat-2.10.0-r0",
-    "expat-dev-2.10.0-r0",
-    "ffmpeg-dev-8.1.3-r0",
-    "ffmpeg-libavcodec-8.1.3-r0",
-    "ffmpeg-libavdevice-8.1.3-r0",
-    "ffmpeg-libavfilter-8.1.3-r0",
-    "ffmpeg-libavformat-8.1.3-r0",
-    "ffmpeg-libavutil-8.1.3-r0",
-    "ffmpeg-libswresample-8.1.3-r0",
-    "ffmpeg-libswscale-8.1.3-r0",
+    "expat-2.11.0-r0",
+    "expat-dev-2.11.0-r0",
+    "ffmpeg-dev-8.1.4-r0",
+    "ffmpeg-libavcodec-8.1.4-r0",
+    "ffmpeg-libavdevice-8.1.4-r0",
+    "ffmpeg-libavfilter-8.1.4-r0",
+    "ffmpeg-libavformat-8.1.4-r0",
+    "ffmpeg-libavutil-8.1.4-r0",
+    "ffmpeg-libswresample-8.1.4-r0",
+    "ffmpeg-libswscale-8.1.4-r0",
     "file-5.47-r2",
     "findutils-4.10.0-r1",
     "flex-2.6.4-r8",
@@ -76,13 +76,13 @@
     "gettext-dev-1.0-r0",
     "gettext-envsubst-1.0-r0",
     "gettext-libs-1.0-r0",
-    "glib-2.88.1-r1",
-    "glib-dev-2.88.1-r1",
+    "glib-2.88.4-r0",
+    "glib-dev-2.88.4-r0",
     "glslang-libs-1.4.341.0-r0",
     "glycin-image-rs-2.1.5-r0",
     "glycin-svg-2.1.5-r0",
     "gmp-6.3.0-r4",
-    "gn-0_git20260924-r0",
+    "gn-0_git20261023-r0",
     "go-1.26.11-r0",
     "gperf-3.3-r0",
     "graphite2-1.3.14-r6",
@@ -110,7 +110,7 @@
     "libbz2-1.0.8-r6",
     "libcap2-2.78-r0",
     "libclc-22.1.3-r0",
-    "libcrypto3-3.5.9-r1",
+    "libcrypto3-3.5.10-r0",
     "libcurl-8.23.0-r0",
     "libdav1d-1.5.3-r0",
     "libdisplay-info-0.3.0-r0",
@@ -126,10 +126,10 @@
     "libelf-0.195-r0",
     "libelogind-255.24-r0",
     "libevdev-1.13.6-r0",
-    "libexpat-2.10.0-r0",
+    "libexpat-2.11.0-r0",
     "libfdisk-2.42.3-r1",
-    "libffi-3.5.2-r1",
-    "libffi-dev-3.5.2-r1",
+    "libffi-3.8.2-r0",
+    "libffi-dev-3.8.2-r0",
     "libflac-1.4.3-r2",
     "libformw-6.6_p20260516-r0",
     "libgcc-15.2.0-r5",
@@ -173,7 +173,7 @@
     "libsodium-1.0.22-r0",
     "libsrt-1.5.3-r1",
     "libssh-0.12.2-r0",
-    "libssl3-3.5.9-r1",
+    "libssl3-3.5.10-r0",
     "libstdc++-15.2.0-r5",
     "libtheora-1.2.0-r1",
     "libudfread-1.2.0-r1",
@@ -209,9 +209,9 @@
     "libxkbcommon-1.13.1-r0",
     "libxkbcommon-dev-1.13.1-r0",
     "libxkbcommon-x11-1.13.1-r0",
-    "libxml2-2.13.9-r2",
-    "libxml2-dev-2.13.9-r2",
-    "libxml2-utils-2.13.9-r2",
+    "libxml2-2.13.9-r5",
+    "libxml2-dev-2.13.9-r5",
+    "libxml2-utils-2.13.9-r5",
     "libxrender-0.9.13-r0",
     "libxshmfence-1.3.3-r0",
     "libxshmfence-dev-1.3.3-r0",
@@ -255,7 +255,7 @@
     "nss-tools-3.133-r0",
     "numactl-2.0.19-r0",
     "openjpeg-2.5.4-r2",
-    "openssl-3.5.9-r1",
+    "openssl-3.5.10-r0",
     "opus-1.6.1-r0",
     "orc-0.4.41-r0",
     "pango-1.57.1-r0",
@@ -271,10 +271,11 @@
     "py3-parsing-pyc-3.3.2-r1",
     "py3-pillow-12.2.0-r0",
     "py3-pillow-pyc-12.2.0-r0",
-    "pyc-3.14.10-r1",
-    "python3-3.14.10-r1",
-    "python3-pyc-3.14.10-r1",
-    "python3-pycache-pyc0-3.14.10-r1",
+    "pyc-3.14.10-r2",
+    "python3-3.14.10-r2",
+    "python3-ndbm-3.14.10-r3",
+    "python3-pyc-3.14.10-r2",
+    "python3-pycache-pyc0-3.14.10-r2",
     "rav1e-libs-0.8.1-r0",
     "readline-8.3.3-r1",
     "samurai-1.2-r8",
@@ -333,8 +334,8 @@
     "zix-libs-0.8.0-r0",
     "zlib-1.4-r0",
     "zlib-dev-1.4-r0",
-    "zstd-1.5.7-r2",
-    "zstd-libs-1.5.7-r2"
+    "zstd-1.6.0-r1",
+    "zstd-libs-1.6.0-r1"
   ],
   "schema": 1,
   "status": "resolved",
@@ -349,13 +350,13 @@
     "clang22-libclang=22.1.3-r2",
     "curl=8.23.0-r0",
     "eudev-dev=3.2.14-r6",
-    "expat-dev=2.10.0-r0",
-    "ffmpeg-dev=8.1.3-r0",
+    "expat-dev=2.11.0-r0",
+    "ffmpeg-dev=8.1.4-r0",
     "file=5.47-r2",
     "findutils=4.10.0-r1",
     "flex=2.6.4-r8",
     "font-noto=2026.11.01-r0",
-    "gn=0_git20260924-r0",
+    "gn=0_git20261023-r0",
     "go=1.26.11-r0",
     "gperf=3.3-r0",
     "grim=1.5.0-r0",
@@ -370,12 +371,12 @@
     "nspr-dev=4.38.2-r0",
     "nss-dev=3.133-r0",
     "nss-tools=3.133-r0",
-    "openssl=3.5.9-r1",
+    "openssl=3.5.10-r0",
     "patch=2.8.1-r0",
     "perl=5.42.3-r0",
     "pkgconf=2.5.1-r0",
     "py3-pillow=12.2.0-r0",
-    "python3=3.14.10-r1",
+    "python3=3.14.10-r2",
     "sway=1.12_rc3-r0",
     "tar=1.35-r5",
     "util-linux-dev=2.42.3-r1",
@@ -384,7 +385,7 @@
     "wl-clipboard=2.2.1-r1",
     "wtype=0.4-r0",
     "xz=5.8.4-r0",
-    "zstd=1.5.7-r2"
+    "zstd=1.6.0-r1"
   ],
   "archives": {
     "acl-libs-2.3.2-r1": {
@@ -618,75 +619,75 @@
       "sha512": "c16a4e363723caf74aff9037795c2274cc8146ca6186d58a77a7797514b9b52e9091382384aa4adee0100a99424ae7e0137097ef4c19021e5ade9b9684ba68c7",
       "size": 26137
     },
-    "expat-2.10.0-r0": {
-      "version": "2.10.0-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/expat-2.10.0-r0.apk",
-      "sha256": "f6344485c6bde88611e8ce77c49ee12209de17468dedcca5e5fa767973bd6f37",
-      "sha512": "7cb03e276640f74ab47a2ca4f4a8260bf8f62044c7d77f6a471404589e94535413e54c03bf1cd91b56417d5d2be9a69cfab586d41ec83db4dc4a0f96d44f9f46",
-      "size": 12952
+    "expat-2.11.0-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/expat-2.11.0-r0.apk",
+      "sha512": "814a07d80786daa71981d8946a54342ed0f13700b8546c74f75b41ea3d0057bfc11dbf06296120a62b451be294c872bb4c485a94bb6662e230d23ff865b358b2",
+      "sha256": "22fee5b045f8b04679acc1188cdc4951d39e12506e3c5e8e0c4ea53a381f84b1",
+      "size": 13308,
+      "version": "2.11.0-r0"
     },
-    "expat-dev-2.10.0-r0": {
-      "version": "2.10.0-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/expat-dev-2.10.0-r0.apk",
-      "sha256": "13eeeeaf7bb3260b156117559058ed12a491d5bc5516bcda7250e003fce1441d",
-      "sha512": "dc23f4fb0bff0e0c611b36307b2094a0d7d46ffb412ea1aafc3a2028c9fa656ab1e68ad41740067da7cd34de223d8b4bae6972a4d140ac3c99e6df396ecfbeaf",
-      "size": 22196
+    "expat-dev-2.11.0-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/expat-dev-2.11.0-r0.apk",
+      "sha512": "2da720b0ead8c50bd738a6f74e91c1c97c3e8146aa4a616d06c9bbb1e02fcebe1cfa7c2f880ac5e3f1484ca2407b29c165715a7b0d87698bf42dde83420f2ea6",
+      "sha256": "6c3c2ed1b1b93d1ef7ff1a7a4245ccaf59c5bf16a8b7bda1c2def3982ed05760",
+      "size": 22163,
+      "version": "2.11.0-r0"
     },
-    "ffmpeg-dev-8.1.3-r0": {
-      "version": "8.1.3-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/ffmpeg-dev-8.1.3-r0.apk",
-      "sha256": "5547a45ed3e403fe6d2127b8a8a8384cdf1dd7aa4bbf2c2a8d1a77a764722c3e",
-      "sha512": "4b6928113906a3cb9ec20862abc37b206b80f6e5326f3f98ec69cd6e5afeaa65c71a5747ce96ccf152d3cc791772db75e43bd7965ca3762eee5925c0690cc6f3",
-      "size": 371791
+    "ffmpeg-dev-8.1.4-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/ffmpeg-dev-8.1.4-r0.apk",
+      "sha512": "c38dc2c1451f64ea3b5b0127c9e3985e72d6eb82643e81879c74078a3a26c9f8241a920a78c396eb8b817853dd331d5fa0ffe88e50dcf607999a149476ed6a47",
+      "sha256": "bc629badb54f2d065cce6f827fecb64d365240199d1c51841df449bb7a0b8682",
+      "size": 371946,
+      "version": "8.1.4-r0"
     },
-    "ffmpeg-libavcodec-8.1.3-r0": {
-      "version": "8.1.3-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/ffmpeg-libavcodec-8.1.3-r0.apk",
-      "sha256": "8aa06514a2f88547f50f506f6be5854bd54af558922218115b4ae738978492e2",
-      "sha512": "585d185d8035680df433b60d84f2917160cf5216affd93c33d8cbf4f68b7e45ee96f3c9f813cbc833bb32c0dff7dbd68cb8d5ffe415cc271366ef50c23e06701",
-      "size": 9331934
+    "ffmpeg-libavcodec-8.1.4-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/ffmpeg-libavcodec-8.1.4-r0.apk",
+      "sha512": "402bb885e7bb70cae801b2257d5a51c1a97feac80c703c9b0f11501192cfa6e978c1339b850161b3046627d6c1ca19200abf26a3e17229354218356f1b6688e4",
+      "sha256": "be100f3ec4047afb516a97207ba43485a6317a80b30d53b1c911875784a4f8f5",
+      "size": 9317757,
+      "version": "8.1.4-r0"
     },
-    "ffmpeg-libavdevice-8.1.3-r0": {
-      "version": "8.1.3-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/ffmpeg-libavdevice-8.1.3-r0.apk",
-      "sha256": "14e4ccf9a137ad2580f1e72b97b69603248557a7edad869018bb8bee0bb8d66e",
-      "sha512": "22a5283784e240316c5f6b7ec2a480c338b33b4a26792c2b6b177a590f7120b79f66d9c9f05ecffe91b18e6fc7db0629946d45a22567b64ff2ae634313a31458",
-      "size": 47202
+    "ffmpeg-libavdevice-8.1.4-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/ffmpeg-libavdevice-8.1.4-r0.apk",
+      "sha512": "68feb3d758c9b43cc77fed5bf776df1a004e895e152efa42e1764c56d131472d79fd6e69cc897c56ab926905d613658c25e0ada9c3080aa505e30de5b3995c8c",
+      "sha256": "d2dd734ccc7c5d988ab0c0586cf180017d8595a4463fc88c4299553563a8e8b3",
+      "size": 47242,
+      "version": "8.1.4-r0"
     },
-    "ffmpeg-libavfilter-8.1.3-r0": {
-      "version": "8.1.3-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/ffmpeg-libavfilter-8.1.3-r0.apk",
-      "sha256": "8d9d2d27fc7938cd111c8086202d486b4ab1eacaca51427265bd898276535755",
-      "sha512": "61d9e679d32c7275374f85f0698fb3ad1e57bc1f476249577a10f37743a2685b2977bd6391c6a611e11a57e00076ff72e639d8ee40b6822fb4d8e1b070d02950",
-      "size": 2595295
+    "ffmpeg-libavfilter-8.1.4-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/ffmpeg-libavfilter-8.1.4-r0.apk",
+      "sha512": "6702477be6fc272416304545fa87d8464b52a21e9b437ddde6f8291b208f10cff837b67a68b5533b63b7ecc63d89e3295eedcbae63e3ce65255b443d023f416d",
+      "sha256": "f87bd15743beac714f6b64699e55d952065b5a697250571c8215b672714d1080",
+      "size": 2609697,
+      "version": "8.1.4-r0"
     },
-    "ffmpeg-libavformat-8.1.3-r0": {
-      "version": "8.1.3-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/ffmpeg-libavformat-8.1.3-r0.apk",
-      "sha256": "1caff4921405cf58423c368c47268309d772e0b9b9203f9c46fad7eea9096911",
-      "sha512": "f661b560a814c2a7f687f0b59742ea593f731b090708e6f168ada5a77d5b3cd2b01c2bd24d7daace6cd88f9bc2e0b1a87a56edd37b53dfb7d73a4a650edf990a",
-      "size": 1506381
+    "ffmpeg-libavformat-8.1.4-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/ffmpeg-libavformat-8.1.4-r0.apk",
+      "sha512": "35612752e5cfd2d26ed0596f0d7fbf76d43a6d3d6f4dedd78d9e19d80100ae8c147b33d062114d33e49d4303b17674461a87354d2179fcaefb3fba20c0955b85",
+      "sha256": "a46d6ea85764417188f61e27c25aa660d91dc7f82ac450243556aed98ac25deb",
+      "size": 1512006,
+      "version": "8.1.4-r0"
     },
-    "ffmpeg-libavutil-8.1.3-r0": {
-      "version": "8.1.3-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/ffmpeg-libavutil-8.1.3-r0.apk",
-      "sha256": "b42c7b789b9e61b7e6e0e1db33c7467a565dc0bc0b095486b36ca6f216762f00",
-      "sha512": "f2214348423033b1e7e537bf06bbdbaaf4e8bb3e5287cf76a9fdbbb83660364bbbd41aa377bd2574d2eb9d577f4bf80218fdd95606f284378d6fb30fd5844745",
-      "size": 453221
+    "ffmpeg-libavutil-8.1.4-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/ffmpeg-libavutil-8.1.4-r0.apk",
+      "sha512": "d34b8a95a698b5313fc683e681d985ad3053c80cdaafb5a13de2727e84f0904a74118a18f1950fc141c99b25cc4ff4043247bdb4e7bd39df328ba4edf8cc2e0e",
+      "sha256": "f8c39c2c1711317cbfc65e5559cdc27707229d6ee0c90ed02a05898f14de8922",
+      "size": 455536,
+      "version": "8.1.4-r0"
     },
-    "ffmpeg-libswresample-8.1.3-r0": {
-      "version": "8.1.3-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/ffmpeg-libswresample-8.1.3-r0.apk",
-      "sha256": "9fc489ff9b947dd3a33c63a08ebb8a0041f8c5dd2463c59d1cdd71e5c72b451c",
-      "sha512": "89fcdbe16d061f542d22d2e7da7e756c581611937bf0bc6cc0e86876e90ca4fe8436cb9b7037a6d1fbcc6ccc76703f267017c0f51229884a548161ece7db90c8",
-      "size": 65586
+    "ffmpeg-libswresample-8.1.4-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/ffmpeg-libswresample-8.1.4-r0.apk",
+      "sha512": "5cdea409b4f83d57858e6548fc673973d2dabfb558f32b983cd5dc917a76c74a80016e6d434557f4594f27a1ee52ff8732541b72737d91c3b9540adaeeabe5fa",
+      "sha256": "4d9cdf67361c6eb2f14ef72f513fe6c9174b1cce60e693910b6d9ebe823269d8",
+      "size": 65511,
+      "version": "8.1.4-r0"
     },
-    "ffmpeg-libswscale-8.1.3-r0": {
-      "version": "8.1.3-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/ffmpeg-libswscale-8.1.3-r0.apk",
-      "sha256": "ae2ef558edd6105bf6e4a30c34320de525e2fdf045c234fbd3d903bb1a50688c",
-      "sha512": "fb5d765b60ae43d6323c6c4c84f6e41f902f534e9bda81581b55544d0de4045704b67ced40ac199955385a09f4b0ab666896a7bc259a19daa5468359903b1266",
-      "size": 723880
+    "ffmpeg-libswscale-8.1.4-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/ffmpeg-libswscale-8.1.4-r0.apk",
+      "sha512": "5236016ebac19b6dc7d33f40e119470256616dd2a91262e7604ae9259544e3bbdb44eab717cd543f2d18b93d29a8824c0c91cad6d4f02c8b79c2c92f524b06be",
+      "sha256": "c5e06295bf7d14fbac667c1f1e0a3921e669b76aa0daa6fb9b027fba76a8094d",
+      "size": 731141,
+      "version": "8.1.4-r0"
     },
     "file-5.47-r2": {
       "version": "5.47-r2",
@@ -814,19 +815,19 @@
       "sha512": "5cc51bd52c550010c2b87a02cd4919ccadd6f822a31407951082eaa192e25edcbaf15ccb3ada5476399906d03051340370506235b53aa3485dc4d2641d0fdf86",
       "size": 380795
     },
-    "glib-2.88.1-r1": {
-      "version": "2.88.1-r1",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/glib-2.88.1-r1.apk",
-      "sha256": "2f32203b97789bc9a92e57e2d9b89eb2e6951b69534ba082a683c6e49031cb5d",
-      "sha512": "bd2a36620f401238dfacc1cbaf158276818b95d8636b34b3c83b526802be4158ceb08d6c32425af8fce4b1adee6a7d1ef9e6302bff5d974b5fdd3115eb60e2db",
-      "size": 2061645
+    "glib-2.88.4-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/glib-2.88.4-r0.apk",
+      "sha512": "5c857d7de4393e2ffdbd6a173f84847229110f467be282481c65a5b9466027b87b3ae5a6b78167e042ce3bbea4794e4d6829f0762a0fb0f111bbc2d33b5867fd",
+      "sha256": "bde649b4bdef101b8f08e269eb2de0ce03172a3d191cadcfca7aea55e31bc1a2",
+      "size": 2062256,
+      "version": "2.88.4-r0"
     },
-    "glib-dev-2.88.1-r1": {
-      "version": "2.88.1-r1",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/glib-dev-2.88.1-r1.apk",
-      "sha256": "ad1c0a360a2effd1e2d905f2e4e90de53b05ff012cb9e900f49d7ba20f33161d",
-      "sha512": "e382d30cb14e12045430b9937b44751757c54aba47f1f4e9b1ff26871a96f7dbb50fef771384e610fbe97314d6da81333f0d3c6eb7abc23f6ec80b83d6aaf348",
-      "size": 1876587
+    "glib-dev-2.88.4-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/glib-dev-2.88.4-r0.apk",
+      "sha512": "3b2a5e72a1fff8023654a980ca15f3c3b616bf2aae2fd758001fc7b2cfa4ca380830fccf724872caa2a2c54e501c5677c420fc00ec9af739570d7c582f72f9f6",
+      "sha256": "5fce97edf91b3aa06360c1fa6655e24e51480805304e3f6363efa1a92112fd9b",
+      "size": 1876209,
+      "version": "2.88.4-r0"
     },
     "glslang-libs-1.4.341.0-r0": {
       "version": "1.4.341.0-r0",
@@ -856,12 +857,12 @@
       "sha512": "a7621674ab0a0feecb8576fa8e2356caf5c4c54639aa4f5d70e36cb23cbcccf1daf371a54cf40c5324e0dc64f707d436c9086ae3eb8878895d63dc47ca0990f4",
       "size": 220074
     },
-    "gn-0_git20260924-r0": {
-      "version": "0_git20260924-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/gn-0_git20260924-r0.apk",
-      "sha256": "e468523acfd81721d07f50bf26bf56e7a88a296931e6807279d0cec366c5c2b3",
-      "sha512": "f07590a2b83dfa9c3d77f56f54eb6b0167ccd4d8ee61a661cca96ab81bdf623de582b3861fb9ace9f8c580aba7d22fca77898e4410399941e65922f4dcf25ecd",
-      "size": 1117511
+    "gn-0_git20261023-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/gn-0_git20261023-r0.apk",
+      "sha512": "bcbe611658abeb5a68400afbdff89942453726702d045d76d25abf519013356a485509378b1bf744b0ea56da982cd091ffe9128e62bc7e305063c9b7b83775a5",
+      "sha256": "6ee70e7127ec3348e6bec4135be0100b28f61dc2c7d9426df16793b235d43444",
+      "size": 1129510,
+      "version": "0_git20261023-r0"
     },
     "go-1.26.11-r0": {
       "version": "1.26.11-r0",
@@ -1045,12 +1046,12 @@
       "sha512": "f43767e54119f820b32a7cf7e0a57335d1a292e843245495a1196466f20353113632c2b5e65bcd1a6a7f9ad80a1555bb1f7809d6fb20e2ad64dfaabdb8bf51ec",
       "size": 18625487
     },
-    "libcrypto3-3.5.9-r1": {
-      "version": "3.5.9-r1",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.9-r1.apk",
-      "sha256": "042026082cc9bc7872d1baa81755c50efa70b05f03b5369fdc5f0a1303009720",
-      "sha512": "605130cbc99dab98de459bddcad4ddec8b1ad963fe438eea593a28858b4144f90a154e295c08fad7e176b3d978b2408ef3f327bdf7215790b4f37eb947fcbe3b",
-      "size": 1980117
+    "libcrypto3-3.5.10-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.10-r0.apk",
+      "sha512": "120bf59132e9c31a55bb04ca520621d1a521f3f3936aaa5ccece9de4ed43b7e71326db91b2e5b4cc359e9486b7a526ae0b56bb9971c210ca0371de8ac7f78e17",
+      "sha256": "4d83ddbbfb98473a7a203abcef0388a1ded210d9e08d9605cc3efb1f5904c817",
+      "size": 1981271,
+      "version": "3.5.10-r0"
     },
     "libcurl-8.23.0-r0": {
       "version": "8.23.0-r0",
@@ -1157,12 +1158,12 @@
       "sha512": "a932cb1933474d5ec5add566aaedd256ed84e3530382df21c982ce5bb28dbe865b53291a600a5bfeb909c5a4fd91f5475f5df7c2856cd27a99ce811b9382c24a",
       "size": 27361
     },
-    "libexpat-2.10.0-r0": {
-      "version": "2.10.0-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libexpat-2.10.0-r0.apk",
-      "sha256": "e7e7408ea787ed06d00159b0ff1f9b65a63cf634f36d9e0fa7512ce2c489a503",
-      "sha512": "5d39cfbaeb42e6aba29d51cd03d4ad7a6b6c84b2c58f5c8d9d9c46991a64d511c1d1f556a326fe70f9a99c47e372caf8691d8afa6c86ba08939ef18a45ccae7f",
-      "size": 63634
+    "libexpat-2.11.0-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libexpat-2.11.0-r0.apk",
+      "sha512": "d1e0c1a05604580cf15c0cb668fe1b8d316053dd63474a2e7ca6d37d6477b65fba2824aab814dc67b611754d519a85414850b778ca5e859bb251aff57e46ed9c",
+      "sha256": "3779d8b0dfac33f82fd4ca0749318066e6beabe77cd788aa2d9f502e74a87b07",
+      "size": 65235,
+      "version": "2.11.0-r0"
     },
     "libfdisk-2.42.3-r1": {
       "version": "2.42.3-r1",
@@ -1171,19 +1172,19 @@
       "sha512": "db6ff7fbdfd6a47d7f22d5fed251ca41ea69888c2d054e209c00757c5db2f909b4ad31220d8df6cec37acce02d7e6504b7d19fc593b3703f91539d9758594e83",
       "size": 125583
     },
-    "libffi-3.5.2-r1": {
-      "version": "3.5.2-r1",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libffi-3.5.2-r1.apk",
-      "sha256": "6da1a19313a40c56cac756fb11e2c4d5267831e1c22fc8323f24c943c94da6e0",
-      "sha512": "5acbbbc25fae789341e3fa47ce4ae839a1fc2f5a4e13aecc756cefe59cf7d471e10aeae9971afa1ca5ae93bf0f4dad0f563404df397ffba71a97c1e9ffee704a",
-      "size": 18348
+    "libffi-3.8.2-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libffi-3.8.2-r0.apk",
+      "sha512": "1f303f807e22c6e1a1b24d0db528d118fbfa06451eb77bd3d38fe9f0057920ed1ee7888167069b9b90c3c064394d21e37fc342ce67c750cd61afdb653e77b953",
+      "sha256": "626b8ca00072038446b7d3a369fa466e185f1d0de10125c00873768a65eeb368",
+      "size": 21171,
+      "version": "3.8.2-r0"
     },
-    "libffi-dev-3.5.2-r1": {
-      "version": "3.5.2-r1",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libffi-dev-3.5.2-r1.apk",
-      "sha256": "2d70bc8758f9cac44c3456510b68b0ef03b2f762ead698af64e314a898846d17",
-      "sha512": "200a1f9734d7c539e36f5889fdca34cf2b7839effc4dca5a155626cba4fe2534cb348f708e539e9d93a0032267054ae47e12ee8c5be6f1096e60c34d0456e859",
-      "size": 92286
+    "libffi-dev-3.8.2-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libffi-dev-3.8.2-r0.apk",
+      "sha512": "cfb5c8c5975140c0c9b94e924ad7f990dc376ab55d42fbdaf4be5ba741d9bc8c74780de909509dc8ddc4f000d3f8f28ca3c2cede346672207381a7102cb6fd57",
+      "sha256": "d418e78f909ea2cc567ee4e8211e2bba8d574e2a29606c094dc7533d4099d703",
+      "size": 105390,
+      "version": "3.8.2-r0"
     },
     "libflac-1.4.3-r2": {
       "version": "1.4.3-r2",
@@ -1486,12 +1487,12 @@
       "sha512": "970d0a643ee6889b2c1d3e5799b7e17ae3bfa4462bd30a9bdabc78e89c078c89e50694d379e24371d4fd19725e0af75b65bcf098247488b6fa5da64435bf4534",
       "size": 206002
     },
-    "libssl3-3.5.9-r1": {
-      "version": "3.5.9-r1",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.9-r1.apk",
-      "sha256": "18c5778cbe52e1991303f8531970b05d4e6e036ea08349322f7422f42a689dc7",
-      "sha512": "a0b0cc88ec040d18ae8373c240a10132e3d21a7350faefc54327d21dc739d17cc773d68d2d0667174b64b2f1a5610ab61dc8b7317d0e0714723d275a41b38636",
-      "size": 382098
+    "libssl3-3.5.10-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.10-r0.apk",
+      "sha512": "aaabf6a796c42ebe151492b1ac122a839cddb44b5c499bdaaebbb6e9ab11ad744ad43559cd3be9b8ff57c0a97328819447253b16e1cc7e1f6e7473a24533d616",
+      "sha256": "f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4",
+      "size": 383411,
+      "version": "3.5.10-r0"
     },
     "libstdc++-15.2.0-r5": {
       "version": "15.2.0-r5",
@@ -1738,26 +1739,26 @@
       "sha512": "504eeb764457f6da3e81c53c570d80a30f72988e6a862fccb49735ab9e85b3ebd276a8e18a1ee409ca4240a5122f7cfd32e827e87c2fe8e96296fe303b37f664",
       "size": 17816
     },
-    "libxml2-2.13.9-r2": {
-      "version": "2.13.9-r2",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libxml2-2.13.9-r2.apk",
-      "sha256": "4b2f986159c659f014b942fe8a5d70c67af475153ca826c3dd53389eea46a300",
-      "sha512": "5959ba9834215bacfea25f824e6005d1bf7aeac74124acb436d6142a5f601d211d62f535f1cc911e7feec6c99b377b605f82a0ea4e8530a3fa1b70f0c667ad6d",
-      "size": 495342
+    "libxml2-2.13.9-r5": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libxml2-2.13.9-r5.apk",
+      "sha512": "eb934c534299db9e4a3fa8a113fa52e765c80439834cb1bbf3f54a80222b947e500ea4ca91f419c99633b96b7c27fc97e9d0391af240d8006df1c16aa40cfac1",
+      "sha256": "b7d56295eab909875e724992b53ccc242fa792b40d682f303595f958a97b0224",
+      "size": 495894,
+      "version": "2.13.9-r5"
     },
-    "libxml2-dev-2.13.9-r2": {
-      "version": "2.13.9-r2",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libxml2-dev-2.13.9-r2.apk",
-      "sha256": "02137d27a68f7cdc4ae7d25fe8cdff4b4557037cd58c590a962ce4932d4ad91c",
-      "sha512": "d431459ccf1f96a8ae45811202cdccbd8e35b51cd79f41e29a73b0f03bb63fd7f72b760edb16bc81e5414d5de0b862720f5910fd83061f48397dbea04676aad3",
-      "size": 87415
+    "libxml2-dev-2.13.9-r5": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libxml2-dev-2.13.9-r5.apk",
+      "sha512": "e5a60410938ceafc5e6ea45f279fa92abab0ce8fc2667b9aa167afc8948f33f8a860f1670e50c3b2ce47b3bc25253da460f74d779fcdce09cd2c3779b3c4c2da",
+      "sha256": "273af098ae91bde5b8de688ab0c8a5d2e56695f252b772bfc4655231ce9e6da1",
+      "size": 87409,
+      "version": "2.13.9-r5"
     },
-    "libxml2-utils-2.13.9-r2": {
-      "version": "2.13.9-r2",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libxml2-utils-2.13.9-r2.apk",
-      "sha256": "4c45089cd1999f300cf244c8f4c2c2673844c0a7e27d05e5484c8ac8cf6ea8df",
-      "sha512": "a3082d34d297e32b060e8541c6c8cab64de85489378e8fce24565d5fca24020b365c434d0de75fd3708bc0327be97adb1ac82eb7948636fcb912321c4ee5d19e",
-      "size": 28097
+    "libxml2-utils-2.13.9-r5": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libxml2-utils-2.13.9-r5.apk",
+      "sha512": "948e48f964d6dd13612b17b5f48b66c638d2d2eadf066976210b59983353717476ae4b667d98e1f6af70f41154c807d69a41c8b81558221cacec04f750a080f5",
+      "sha256": "991e5408c922a7f520272a219097c3eaf041a6a11050866e2d1be0c4e1ab6b9f",
+      "size": 28185,
+      "version": "2.13.9-r5"
     },
     "libxrender-0.9.13-r0": {
       "version": "0.9.13-r0",
@@ -2053,12 +2054,12 @@
       "sha512": "2228a5edae932b9ef468fc4d4318574713aae3d174c0c3b097a596b7e5f68fe07a80a04b535630cc0de1b922f7700b32c912465f2404d6ce006db743295c1b06",
       "size": 135575
     },
-    "openssl-3.5.9-r1": {
-      "version": "3.5.9-r1",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/openssl-3.5.9-r1.apk",
-      "sha256": "ed11241475e5757ce8eb9788b18116a804a579395d4813605df12989a2acbabf",
-      "sha512": "ad62f261c9a47a5cdbdfa26c853a1fe11d5dc474b68a68baa2da9f6f68735403a95df2494988d2b72adb85a09e30ef1b892232b6576a51eeccde486b95909960",
-      "size": 340122
+    "openssl-3.5.10-r0": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/openssl-3.5.10-r0.apk",
+      "sha512": "2c02a70891024626ecfb32d1881be90ad8d4db4c51b17f176576162c2a5491d6f38c5507d2706b9e5a22aa05d027bd1a26a710d2384ced0573f32c07aba9bfc8",
+      "sha256": "c6e17c4f37efd8d7393ee1b674a05dc529acedc1c10c20e3ee81eff682d491a6",
+      "size": 340446,
+      "version": "3.5.10-r0"
     },
     "opus-1.6.1-r0": {
       "version": "1.6.1-r0",
@@ -2165,33 +2166,40 @@
       "sha512": "ba3f9dc023e3d6938a561e4e296c59bdbc994e86387ef16ea9514514d228e24f59ef1638c0e1b61d5dfb73258c0451f88b36086ab83328d671a1e009b31f7016",
       "size": 623017
     },
-    "pyc-3.14.10-r1": {
-      "version": "3.14.10-r1",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/pyc-3.14.10-r1.apk",
-      "sha256": "8b1678559e6c29db978a923b611cd21a8bfda26d4814edefbb2d62a903bf7df8",
-      "sha512": "c2cb95865209de17f94c98d16a4ab074265072fa78d8ea773de241715f67b8854694fa8bd02ef7db3ae0d767cde435613b566650e9e9383703deed41ea1011fa",
-      "size": 1269
+    "pyc-3.14.10-r2": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/pyc-3.14.10-r2.apk",
+      "sha512": "e2025494a4294e23ec8abac69f538fe3ce91eb0a71754c511cfe65bf88fddb0ae96c37c959c80139e162e578f72b72bfe43eb4375f4dd7eaacfaebdd9b15f65f",
+      "sha256": "4fb982f4229f42e011d57a4aa3baede649bb10b1eea668c4d3f8761f791dc9ef",
+      "size": 1263,
+      "version": "3.14.10-r2"
     },
-    "python3-3.14.10-r1": {
-      "version": "3.14.10-r1",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/python3-3.14.10-r1.apk",
-      "sha256": "32ae9c446a79f965f942ae704c5121fa4744c5fee76ec86955fe0fc9a6e6c412",
-      "sha512": "60c05aa87b20f12d7fa863aa5e7338328d314af35fdddae29a60c9ae5a9a34205c71de840d90db6c6cc80e5efe7ac1a3edaf835a5c714f39c9fd82975006cff7",
-      "size": 8414398
+    "python3-3.14.10-r2": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/python3-3.14.10-r2.apk",
+      "sha512": "04ad49c1bc94433ef99fd9a9c0dc14a8bb2a79e07f93d9bbba41006a15fad253230f5e11263278e7e4076854a0c05089aa3171b75f881a2e23f955ecce3db89d",
+      "sha256": "ef4c4688fa4360e7b544aa723374fb202af25ff662b0b6adef2cd34f03254c7b",
+      "size": 8482165,
+      "version": "3.14.10-r2"
     },
-    "python3-pyc-3.14.10-r1": {
-      "version": "3.14.10-r1",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/python3-pyc-3.14.10-r1.apk",
-      "sha256": "bc63349707d5658ee2d852e415846246b8d71ece5007120b1d2aee85b4a2ad0a",
-      "sha512": "5e28ef18bbfc63819849f3c9f51fae0a50e6be4778a421a65af6402e313b3fa9d8e892f2a880cb640a85d4f9e7c30b2bef23d40421e5453e5f4d2bef13995023",
-      "size": 1316
+    "python3-ndbm-3.14.10-r3": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/python3-ndbm-3.14.10-r3.apk",
+      "sha512": "6928c19d3187e067948a58b34e0e7e7737b95c62f2e432b04153d8f400502c5a8005b1058555022ce79bde578051385486d5ac3e3ea0acd543cb173e6e58cd0d",
+      "sha256": "b828ac6c2054438bc74a83429558646cb89099bd594eb9a7f1a7b77f9b89b0fb",
+      "size": 7183,
+      "version": "3.14.10-r3"
     },
-    "python3-pycache-pyc0-3.14.10-r1": {
-      "version": "3.14.10-r1",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/python3-pycache-pyc0-3.14.10-r1.apk",
-      "sha256": "19a814d76898adbf90ec0f33ff1fd85fb8454be8615f4993fba0b69b7b978926",
-      "sha512": "8f924eea18c19e3d211190d96e8f24e9308c86d0f8c44f0f79c8cf49f17a0bf645077e9e98e3dbe6f0620e1f42fb9a54c2da06f88042f54ac0bd0d7e218c87e2",
-      "size": 4495572
+    "python3-pyc-3.14.10-r2": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/python3-pyc-3.14.10-r2.apk",
+      "sha512": "5e19c92fdef5ded72b2b551c6124b15aeac9736da4b68be7a2ff21c4db9b2fc7ea1aff8ebda840b79ddab475c033e6b783b002ec7a62895c5138ca020a8b778f",
+      "sha256": "95ee050d81b33e4565a7d1267152f63fb054141e719df5e7ec3d7eb7f7a4d659",
+      "size": 1327,
+      "version": "3.14.10-r2"
+    },
+    "python3-pycache-pyc0-3.14.10-r2": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/python3-pycache-pyc0-3.14.10-r2.apk",
+      "sha512": "dd78abb0a80d36d945fde70398bc87194196d83fd32d4e051fbb05cd55ab3f67f110716f26507df38b0e55179cb0607ce4edf5576d938f4bb7272ab7815ab0cd",
+      "sha256": "95c7b4733bd86b55b68732e367d5fca30c3c1bdd13f937f64168605d8ef8b6c1",
+      "size": 4641951,
+      "version": "3.14.10-r2"
     },
     "rav1e-libs-0.8.1-r0": {
       "version": "0.8.1-r0",
@@ -2585,19 +2593,19 @@
       "sha512": "0352d5582b39920e069b8732d4aaa21e06b194d7a52efbc1750fc86e38ce0537fe131a874d66919df8f61618278b1661720f71fb84df52c4a4e0c2e91633561f",
       "size": 34787
     },
-    "zstd-1.5.7-r2": {
-      "version": "1.5.7-r2",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/zstd-1.5.7-r2.apk",
-      "sha256": "774da060da278110a2075de01ecee04fb036033ec19de9f3c36f0283c150a487",
-      "sha512": "762baed8f37e20bc0bccc60da6cca5a2540faefe258c5ec1fd3f642743805b98525306355a33093d41f4914b91124cfd4646f4648c7fc58a3cf60926fc45adf2",
-      "size": 129675
+    "zstd-1.6.0-r1": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/zstd-1.6.0-r1.apk",
+      "sha512": "b9b907fe5b15fda1c6a1184c95618434ac8322b5c9cd0e85834466efd9bd04068dd2c25a8816f7657170e2d54119af23854fc80e3dd3003cf32a424dcf1bae9f",
+      "sha256": "e749f6f01fe4196e9f5ac2491e18e4623271743ca64a2119252d19433717ff4c",
+      "size": 134428,
+      "version": "1.6.0-r1"
     },
-    "zstd-libs-1.5.7-r2": {
-      "version": "1.5.7-r2",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/zstd-libs-1.5.7-r2.apk",
-      "sha256": "23c6065b0049b2406441564bcf0032515a43f78e80d76fcb85535a3803ef5d4e",
-      "sha512": "c0ea2708178ee6bb2a6b369950afc3f2938cf785828e97407c992ffe52540aefe5a7f3d84d67e9759f98c9ad653834fa0aa40959eedc964a25b7299ca3e5826c",
-      "size": 376646
+    "zstd-libs-1.6.0-r1": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/zstd-libs-1.6.0-r1.apk",
+      "sha512": "a0345ba3410ac6ffab2e7150e1c85d97876d0b002bbc97fd2f425f6f8ae1c6d90944b6470928c76c3145c850fd487b0d089cb575b78566b30e0f991ea87e5514",
+      "sha256": "69243fd7b0633f20fee47ccf566ecfe2802a7a9d18700f10abc54aa8060774ab",
+      "size": 347838,
+      "version": "1.6.0-r1"
     }
   }
 }
