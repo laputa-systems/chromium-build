@@ -30,6 +30,9 @@ patch inventories, and phase reports define current behavior.
 - Helium's acceptance matrix and the adblock-rust audit:
   [Helium acceptance](docs/helium-acceptance.md),
   [Helium adblock-rust](docs/helium-adblock-rust.md).
+- Dated evidence: [CHB-11 Linux candidate](docs/chb11-linux-candidate.md),
+  [CHB-11 arm64 smoke](docs/chb11-arm64-smoke.md), and `docs/qualification/`.
+- Design: [CHB-21 Chromium replaces Helium](docs/rfc/CHB-21-chromium-replaces-helium.md).
 
 The Makefile contains command shortcuts. `config/inputs.lock`,
 `config/helium.inputs.lock`, `config/packages.amd64.lock`,
