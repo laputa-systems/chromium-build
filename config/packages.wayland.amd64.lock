@@ -1,7 +1,7 @@
 {
   "architecture": "amd64",
   "base_release": "3.24.2",
-  "manifest_sha256": "9149b57f579dea5e2a89f92b6ca9a7bb4ef4797717cd665eeed5f307bf1d0854",
+  "manifest_sha256": "8d63b759d7f0924efcaf81adba279493fed96111ae6510bdc891ba0117ecc771",
   "repositories": [
     "https://dl-cdn.alpinelinux.org/alpine/v3.24/main",
     "https://dl-cdn.alpinelinux.org/alpine/v3.24/community"
@@ -111,7 +111,7 @@
     "libbz2-1.0.8-r6",
     "libcap2-2.78-r0",
     "libclc-22.1.3-r0",
-    "libcrypto3-3.5.10-r0",
+    "libcrypto3-3.5.8-r0",
     "libcurl-8.23.0-r0",
     "libdav1d-1.5.3-r0",
     "libdisplay-info-0.3.0-r0",
@@ -175,7 +175,7 @@
     "libsrt-1.5.3-r1",
     "libssh-0.12.2-r0",
     "libssh2-1.11.1-r4",
-    "libssl3-3.5.10-r0",
+    "libssl3-3.5.8-r0",
     "libstdc++-15.2.0-r5",
     "libtheora-1.2.0-r1",
     "libudfread-1.2.0-r1",
@@ -257,7 +257,6 @@
     "nss-tools-3.133-r0",
     "numactl-2.0.19-r0",
     "openjpeg-2.5.4-r2",
-    "openssl-3.5.10-r0",
     "opus-1.6.1-r0",
     "orc-0.4.41-r0",
     "pango-1.57.1-r0",
@@ -378,7 +377,6 @@
     "nspr-dev=4.38.2-r0",
     "nss-dev=3.133-r0",
     "nss-tools=3.133-r0",
-    "openssl=3.5.10-r0",
     "patch=2.8.1-r0",
     "perl=5.42.3-r0",
     "pkgconf=2.5.1-r0",
@@ -1063,13 +1061,6 @@
       "size": 18625487,
       "version": "22.1.3-r0"
     },
-    "libcrypto3-3.5.10-r0": {
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.10-r0.apk",
-      "sha512": "120bf59132e9c31a55bb04ca520621d1a521f3f3936aaa5ccece9de4ed43b7e71326db91b2e5b4cc359e9486b7a526ae0b56bb9971c210ca0371de8ac7f78e17",
-      "sha256": "4d83ddbbfb98473a7a203abcef0388a1ded210d9e08d9605cc3efb1f5904c817",
-      "size": 1981271,
-      "version": "3.5.10-r0"
-    },
     "libcurl-8.23.0-r0": {
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcurl-8.23.0-r0.apk",
       "sha512": "150e74ceb2bf99e2a784b2c058d46dbd831b84d0e9828521b59c8f0a3e962105ab416f752dc5e87c0db9f5de16e1a89097c43cd4548b83ae4190a1b50a8cf003",
@@ -1510,13 +1501,6 @@
       "sha256": "13f707f411380e1e195e590ba80bce4c2406ffed6b28ef03f75043b45db156d5",
       "size": 112919,
       "version": "1.11.1-r4"
-    },
-    "libssl3-3.5.10-r0": {
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.10-r0.apk",
-      "sha512": "aaabf6a796c42ebe151492b1ac122a839cddb44b5c499bdaaebbb6e9ab11ad744ad43559cd3be9b8ff57c0a97328819447253b16e1cc7e1f6e7473a24533d616",
-      "sha256": "f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4",
-      "size": 383411,
-      "version": "3.5.10-r0"
     },
     "libstdc++-15.2.0-r5": {
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libstdc++-15.2.0-r5.apk",
@@ -2077,13 +2061,6 @@
       "sha256": "e7d2189cda2725a262e77c60c6306401e149c748aed187ca36a5be0b86ea2c8c",
       "size": 135575,
       "version": "2.5.4-r2"
-    },
-    "openssl-3.5.10-r0": {
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/openssl-3.5.10-r0.apk",
-      "sha512": "2c02a70891024626ecfb32d1881be90ad8d4db4c51b17f176576162c2a5491d6f38c5507d2706b9e5a22aa05d027bd1a26a710d2384ced0573f32c07aba9bfc8",
-      "sha256": "c6e17c4f37efd8d7393ee1b674a05dc529acedc1c10c20e3ee81eff682d491a6",
-      "size": 340446,
-      "version": "3.5.10-r0"
     },
     "opus-1.6.1-r0": {
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/opus-1.6.1-r0.apk",

@@ -102,7 +102,7 @@ The existing Chromium fixture passes an SPKI exception. Preserve legacy
 Chromium behavior where required, but do not count that test as Helium trust
 qualification. Add a test-only CA and a locally served leaf chain with localhost
 and 127.0.0.1 SANs, plus wrong-hostname and expired-leaf cases. Generate
-short-lived valid fixtures within the attempt using the pinned OpenSSL tool, or
+short-lived valid fixtures within the attempt using the pinned NSS `certutil`, or
 validate committed fixture dates before use. Never use wall-clock changes to
 make a certificate pass. Keep test keys confined to public test fixtures or
 scratch.

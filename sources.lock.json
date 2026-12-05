@@ -1489,17 +1489,6 @@
       "lock": "config/helium.packages.amd64.lock"
     },
     {
-      "name": "helium/builder_apks/amd64/libcrypto3-3.5.10-r0",
-      "version": "3.5.10-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.10-r0.apk",
-      "sha256": "4d83ddbbfb98473a7a203abcef0388a1ded210d9e08d9605cc3efb1f5904c817",
-      "sha512": "120bf59132e9c31a55bb04ca520621d1a521f3f3936aaa5ccece9de4ed43b7e71326db91b2e5b4cc359e9486b7a526ae0b56bb9971c210ca0371de8ac7f78e17",
-      "size": 1981271,
-      "role": "toolchain",
-      "target": "x86_64-unknown-linux-musl",
-      "lock": "config/helium.packages.amd64.lock"
-    },
-    {
       "name": "helium/builder_apks/amd64/libcurl-8.23.0-r0",
       "version": "8.23.0-r0",
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcurl-8.23.0-r0.apk",
@@ -2177,17 +2166,6 @@
       "sha256": "ad36fea448d82f3ed08fcd8eefeabb60f56ef94d1c8c66e1282443521fe72d01",
       "sha512": "970d0a643ee6889b2c1d3e5799b7e17ae3bfa4462bd30a9bdabc78e89c078c89e50694d379e24371d4fd19725e0af75b65bcf098247488b6fa5da64435bf4534",
       "size": 206002,
-      "role": "toolchain",
-      "target": "x86_64-unknown-linux-musl",
-      "lock": "config/helium.packages.amd64.lock"
-    },
-    {
-      "name": "helium/builder_apks/amd64/libssl3-3.5.10-r0",
-      "version": "3.5.10-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.10-r0.apk",
-      "sha256": "f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4",
-      "sha512": "aaabf6a796c42ebe151492b1ac122a839cddb44b5c499bdaaebbb6e9ab11ad744ad43559cd3be9b8ff57c0a97328819447253b16e1cc7e1f6e7473a24533d616",
-      "size": 383411,
       "role": "toolchain",
       "target": "x86_64-unknown-linux-musl",
       "lock": "config/helium.packages.amd64.lock"
@@ -3068,17 +3046,6 @@
       "sha256": "e7d2189cda2725a262e77c60c6306401e149c748aed187ca36a5be0b86ea2c8c",
       "sha512": "2228a5edae932b9ef468fc4d4318574713aae3d174c0c3b097a596b7e5f68fe07a80a04b535630cc0de1b922f7700b32c912465f2404d6ce006db743295c1b06",
       "size": 135575,
-      "role": "toolchain",
-      "target": "x86_64-unknown-linux-musl",
-      "lock": "config/helium.packages.amd64.lock"
-    },
-    {
-      "name": "helium/builder_apks/amd64/openssl-3.5.10-r0",
-      "version": "3.5.10-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/openssl-3.5.10-r0.apk",
-      "sha256": "c6e17c4f37efd8d7393ee1b674a05dc529acedc1c10c20e3ee81eff682d491a6",
-      "sha512": "2c02a70891024626ecfb32d1881be90ad8d4db4c51b17f176576162c2a5491d6f38c5507d2706b9e5a22aa05d027bd1a26a710d2384ced0573f32c07aba9bfc8",
-      "size": 340446,
       "role": "toolchain",
       "target": "x86_64-unknown-linux-musl",
       "lock": "config/helium.packages.amd64.lock"
@@ -4965,17 +4932,6 @@
       "lock": "config/helium.packages.arm64.lock"
     },
     {
-      "name": "helium/builder_apks/arm64/libcrypto3-3.5.10-r0",
-      "version": "3.5.10-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/libcrypto3-3.5.10-r0.apk",
-      "sha256": "98038bb712e8e3e9c89e892760c509c4ae2f48a8052d5a5d10973b69c0379ee2",
-      "sha512": "27ec31299f59ef77abae228ab932cf3f6248eba81293e824fd2c912127102c1ef546fd34e260b6b947f534ae9ba0e3d6171409175463ffd848b5b0c545e76735",
-      "size": 2288433,
-      "role": "toolchain",
-      "target": "aarch64-unknown-linux-musl",
-      "lock": "config/helium.packages.arm64.lock"
-    },
-    {
       "name": "helium/builder_apks/arm64/libcurl-8.23.0-r0",
       "version": "8.23.0-r0",
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/libcurl-8.23.0-r0.apk",
@@ -5653,17 +5609,6 @@
       "sha256": "81b065cabe1c40f320c3f1b83569cc9d3856c1735c0e46de0aecfcfb373f3e4a",
       "sha512": "9ac3b220f43d87d054da95f25074cbc671f85ecf96898b0b426e49a0d331bbe9bb066ce1e3e784335b14c387eb275513feeed04d179740aaf0b17749f877be95",
       "size": 204534,
-      "role": "toolchain",
-      "target": "aarch64-unknown-linux-musl",
-      "lock": "config/helium.packages.arm64.lock"
-    },
-    {
-      "name": "helium/builder_apks/arm64/libssl3-3.5.10-r0",
-      "version": "3.5.10-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/libssl3-3.5.10-r0.apk",
-      "sha256": "48f49e5943321632c10d331fe6b27e4e5340df1573f5ee3a42fbe37b63311dc4",
-      "sha512": "3e86d00e6b2be68c23f0d740a71f955e8d30c8262febe24d7cb21be5e0e06d66d6a96b961dd15a99d259f82e3ef1553940634d5db03f17adb4d05f1aa1e049a2",
-      "size": 374376,
       "role": "toolchain",
       "target": "aarch64-unknown-linux-musl",
       "lock": "config/helium.packages.arm64.lock"
@@ -6533,17 +6478,6 @@
       "sha256": "6b6ecb511082f5881ef359d7bab7d1e44f0405fc41e165065659927121065eea",
       "sha512": "f1b87fae24a4bc206a54a583334614e8573a57b76316f99118b08648e757d3125089a648b63b260d6771be97650bb9cdc2b24242684566654dad043203e2b827",
       "size": 140015,
-      "role": "toolchain",
-      "target": "aarch64-unknown-linux-musl",
-      "lock": "config/helium.packages.arm64.lock"
-    },
-    {
-      "name": "helium/builder_apks/arm64/openssl-3.5.10-r0",
-      "version": "3.5.10-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/openssl-3.5.10-r0.apk",
-      "sha256": "dc49880d64a0871bee7ec78e316796a714d43b581e34c84d25bce06c086d1c3d",
-      "sha512": "c4bd72198e1cad431cc9329bed226ce0bccf73bb3e6e288991676d2502bb2e244b248dc666b48a0eae9d73d641ebf5bec0ba734121f45fc37fd83ac12c64cb54",
-      "size": 331075,
       "role": "toolchain",
       "target": "aarch64-unknown-linux-musl",
       "lock": "config/helium.packages.arm64.lock"
@@ -12343,17 +12277,6 @@
       "lock": "config/packages.wayland.amd64.lock"
     },
     {
-      "name": "wayland/builder_apks/amd64/libcrypto3-3.5.10-r0",
-      "version": "3.5.10-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.10-r0.apk",
-      "sha256": "4d83ddbbfb98473a7a203abcef0388a1ded210d9e08d9605cc3efb1f5904c817",
-      "sha512": "120bf59132e9c31a55bb04ca520621d1a521f3f3936aaa5ccece9de4ed43b7e71326db91b2e5b4cc359e9486b7a526ae0b56bb9971c210ca0371de8ac7f78e17",
-      "size": 1981271,
-      "role": "toolchain",
-      "target": "x86_64-unknown-linux-musl",
-      "lock": "config/packages.wayland.amd64.lock"
-    },
-    {
       "name": "wayland/builder_apks/amd64/libcurl-8.23.0-r0",
       "version": "8.23.0-r0",
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcurl-8.23.0-r0.apk",
@@ -13042,17 +12965,6 @@
       "sha256": "13f707f411380e1e195e590ba80bce4c2406ffed6b28ef03f75043b45db156d5",
       "sha512": "47db7186c217ecfa95ed60cbcf14e48f28ecf95f4597e33a88ced112760c3aed518e33de099d3f77783e78d30fcbd1d89c8e00b97ec8950e541385c70d7db731",
       "size": 112919,
-      "role": "toolchain",
-      "target": "x86_64-unknown-linux-musl",
-      "lock": "config/packages.wayland.amd64.lock"
-    },
-    {
-      "name": "wayland/builder_apks/amd64/libssl3-3.5.10-r0",
-      "version": "3.5.10-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.10-r0.apk",
-      "sha256": "f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4",
-      "sha512": "aaabf6a796c42ebe151492b1ac122a839cddb44b5c499bdaaebbb6e9ab11ad744ad43559cd3be9b8ff57c0a97328819447253b16e1cc7e1f6e7473a24533d616",
-      "size": 383411,
       "role": "toolchain",
       "target": "x86_64-unknown-linux-musl",
       "lock": "config/packages.wayland.amd64.lock"
@@ -13933,17 +13845,6 @@
       "sha256": "e7d2189cda2725a262e77c60c6306401e149c748aed187ca36a5be0b86ea2c8c",
       "sha512": "2228a5edae932b9ef468fc4d4318574713aae3d174c0c3b097a596b7e5f68fe07a80a04b535630cc0de1b922f7700b32c912465f2404d6ce006db743295c1b06",
       "size": 135575,
-      "role": "toolchain",
-      "target": "x86_64-unknown-linux-musl",
-      "lock": "config/packages.wayland.amd64.lock"
-    },
-    {
-      "name": "wayland/builder_apks/amd64/openssl-3.5.10-r0",
-      "version": "3.5.10-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/openssl-3.5.10-r0.apk",
-      "sha256": "c6e17c4f37efd8d7393ee1b674a05dc529acedc1c10c20e3ee81eff682d491a6",
-      "sha512": "2c02a70891024626ecfb32d1881be90ad8d4db4c51b17f176576162c2a5491d6f38c5507d2706b9e5a22aa05d027bd1a26a710d2384ced0573f32c07aba9bfc8",
-      "size": 340446,
       "role": "toolchain",
       "target": "x86_64-unknown-linux-musl",
       "lock": "config/packages.wayland.amd64.lock"
@@ -15874,17 +15775,6 @@
       "lock": "config/packages.wayland.arm64.lock"
     },
     {
-      "name": "wayland/builder_apks/arm64/libcrypto3-3.5.10-r0",
-      "version": "3.5.10-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/libcrypto3-3.5.10-r0.apk",
-      "sha256": "98038bb712e8e3e9c89e892760c509c4ae2f48a8052d5a5d10973b69c0379ee2",
-      "sha512": "27ec31299f59ef77abae228ab932cf3f6248eba81293e824fd2c912127102c1ef546fd34e260b6b947f534ae9ba0e3d6171409175463ffd848b5b0c545e76735",
-      "size": 2288433,
-      "role": "toolchain",
-      "target": "aarch64-unknown-linux-musl",
-      "lock": "config/packages.wayland.arm64.lock"
-    },
-    {
       "name": "wayland/builder_apks/arm64/libcurl-8.23.0-r0",
       "version": "8.23.0-r0",
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/libcurl-8.23.0-r0.apk",
@@ -16562,17 +16452,6 @@
       "sha256": "81b065cabe1c40f320c3f1b83569cc9d3856c1735c0e46de0aecfcfb373f3e4a",
       "sha512": "9ac3b220f43d87d054da95f25074cbc671f85ecf96898b0b426e49a0d331bbe9bb066ce1e3e784335b14c387eb275513feeed04d179740aaf0b17749f877be95",
       "size": 204534,
-      "role": "toolchain",
-      "target": "aarch64-unknown-linux-musl",
-      "lock": "config/packages.wayland.arm64.lock"
-    },
-    {
-      "name": "wayland/builder_apks/arm64/libssl3-3.5.10-r0",
-      "version": "3.5.10-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/libssl3-3.5.10-r0.apk",
-      "sha256": "48f49e5943321632c10d331fe6b27e4e5340df1573f5ee3a42fbe37b63311dc4",
-      "sha512": "3e86d00e6b2be68c23f0d740a71f955e8d30c8262febe24d7cb21be5e0e06d66d6a96b961dd15a99d259f82e3ef1553940634d5db03f17adb4d05f1aa1e049a2",
-      "size": 374376,
       "role": "toolchain",
       "target": "aarch64-unknown-linux-musl",
       "lock": "config/packages.wayland.arm64.lock"
@@ -17442,17 +17321,6 @@
       "sha256": "6b6ecb511082f5881ef359d7bab7d1e44f0405fc41e165065659927121065eea",
       "sha512": "f1b87fae24a4bc206a54a583334614e8573a57b76316f99118b08648e757d3125089a648b63b260d6771be97650bb9cdc2b24242684566654dad043203e2b827",
       "size": 140015,
-      "role": "toolchain",
-      "target": "aarch64-unknown-linux-musl",
-      "lock": "config/packages.wayland.arm64.lock"
-    },
-    {
-      "name": "wayland/builder_apks/arm64/openssl-3.5.10-r0",
-      "version": "3.5.10-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/openssl-3.5.10-r0.apk",
-      "sha256": "dc49880d64a0871bee7ec78e316796a714d43b581e34c84d25bce06c086d1c3d",
-      "sha512": "c4bd72198e1cad431cc9329bed226ce0bccf73bb3e6e288991676d2502bb2e244b248dc666b48a0eae9d73d641ebf5bec0ba734121f45fc37fd83ac12c64cb54",
-      "size": 331075,
       "role": "toolchain",
       "target": "aarch64-unknown-linux-musl",
       "lock": "config/packages.wayland.arm64.lock"
