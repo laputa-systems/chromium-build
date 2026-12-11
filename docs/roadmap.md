@@ -9,7 +9,7 @@ This is the single plan for this repository: all current and future work, and th
   The owner dropped the Fil-C Hydrogen feasibility campaign on 2026-11-24.
 - **Next:** qualify the two shipped native helpers first using the
   [static-musl preflight](https://github.com/laputa-systems/chromium-build/blob/a30b744e3f89bf754e9689aa003f84d085abb076/docs/static-musl-linux.md#helpers-first-preflight).
-  Pinned Clang/musl C and C++ fixtures re-executed without a musl loader and
+  Pinned Clang/musl C and C++ fixtures ran without a musl loader and
   passed the fleet verifier with link traces. Their static runtime rejected
   dynamic modules, so graphics and NSS remain separate real browser gates.
   The two inspected Helium r6 archives are dynamic; no helper or browser
