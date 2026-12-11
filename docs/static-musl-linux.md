@@ -158,8 +158,98 @@ names `rcrt1.o`, `clang_rt.crtbegin.o` and the pinned `/usr/lib/libc.a`
   and compatible native archives to satisfy the actual provenance gate. Keep
   the compiler evidence intact.
 
-The fixtures establish linker-driver behavior and the runtime module conflict
-on amd64. GN target changes and browser product qualification are outstanding.
+### Policy-pinned toolchain proof
+
+The pinned Stuff `musl-toolchain` image index
+`sha256:5f6f992eb3c671fde7f41bdd93b07da10ba96bb5a476d99544ad21d6f0dfe9f7`
+resolves to amd64 manifest
+`sha256:871036117a757037f44397b97c8a43f34aad4075a75aca2bf7c90502e097dc41`.
+Its build history identifies the Clang-built musl 1.2.6 layer
+`sha256:1d4c1f2d8732d2e05bcc941dab43fdcb0b74c381ac09ccf710e8aa361ea187bd`.
+The image index, platform manifest, configuration and downloaded layers were
+checked against their registry digests. The two key inputs in that layer are
+`/usr/lib/libc.a` (`d43d8385fab1c38dded1b7330966f418aeb172a79a56718011149f3804020880`)
+and `/usr/lib/rcrt1.o` (`e5ae15248595d71376acd94043c028efb3ada7c17ec9a2bfefef3d745974c790`).
+
+The same Chromium-pinned Clang driver linked the repository's existing
+[C](../tests/probes/c_runtime.c) and [C++](../tests/probes/cpp_runtime.cc)
+runtime fixtures using this image's `libc.a` and musl CRT. The scratch sysroot
+used the matching locked musl-dev headers and empty compatibility archives
+for names such as `libpthread.a`, `libm.a` and `libdl.a`. The C++ fixture used
+the image's libc++ headers and `libc++.a`, `libc++abi.a` and `libunwind.a` from
+layer `sha256:e6122dc1fa2e9a615da5b8a4010ff42332f3ffd6cdf118ac693456a840f49cdd`.
+The target triple, -static-pie, LLD and compiler-rt were the same as in the
+first probe. The C++ driver also selected `-stdlib=libc++ -unwindlib=libunwind`
+and linked the pinned `-lc++abi`.
+
+Both links emitted x86-64 PIEs with zero `PT_INTERP` and zero `DT_NEEDED`. Each
+passed the unmodified policy-commit verifier and the image's verifier with its
+own executed link trace. Both ran directly with an empty environment on the
+host without `/lib/ld-musl-x86_64.so.1`. The outputs were `c-runtime-ok` and
+`cpp-runtime-ok musl`. Those fixtures exercise threads, TLS and atomics, plus
+C++ exceptions, RTTI and unwinding. Re-linking the re-exec fixture with this
+same musl also passed both ELF checks and confirmed that the static `dlopen`
+stub still rejects the DSO. The previously extracted r6 helpers remain
+negative controls for `PT_INTERP`.
+
+## Helpers-first preflight
+
+| Prepared GN label | Chromium output | Helium output |
+| --- | --- | --- |
+| `//sandbox/linux:chrome_sandbox` | `chrome_sandbox` | `chrome_sandbox` |
+| `//components/crash/core/app:chrome_crashpad_handler` | `chrome_crashpad_handler` | `helium_crashpad_handler` |
+
+The pinned Helium Linux
+[`rename-chrome-binary.patch`](https://github.com/imputnet/helium-linux/blob/83027a19267e526f08e25a3af1a30b45ee7e3e2e/patches/helium/linux/rename-chrome-binary.patch)
+sets the Crashpad target's `output_name` and updates its invocation path.
+Both products retain the same GN label. The sandbox is a C-source executable
+with its own Ninja target. Crashpad is a C++ executable with dependencies on
+its Chromium main and `//third_party/crashpad/crashpad/handler`. The fixture
+C++ libraries establish the static link mechanism. The actual handler still
+needs its prepared Chromium in-tree C++ and third-party link closure verified.
+
+1. In a separate prepared amd64 desktop output directory, add a private
+   executable link config to the two labels only. Supply `-static-pie` and
+   the pinned target CRT/archive search paths to those links. Keep the
+   existing global `LDFLAGS` and C++ runtime selection. Capture `gn desc OUT
+   LABEL outputs` and `gn desc OUT LABEL ldflags --blame` before and after.
+   Run `ninja -C OUT -t commands OUTPUT` and `ninja -C OUT -n OUTPUT` for each
+   resolved executable. The browser's own link line, shared-module links and
+   host-tool links must match the control. Review whether the handler's
+   closure requires any library beyond the verified static archives before
+   allowing an actual target link.
+2. On the maintained builder, compile only the two named Ninja outputs
+   after Gate D. The existing `build-target` phase takes `chrome_sandbox` and
+   the product-specific Crashpad output from the table. Pass output names
+   for a fresh directory because the current label resolver expects the file
+   to exist. Capture actual linker `--trace` output and maps per helper, and
+   retain the final response files with `ninja -d keeprsp`. Use the product's
+   actual compiler-rt and `rcrt1.o`/`libc.a`, and compare the bytes and
+   provenance of the unchanged browser and modules to the control package.
+3. The desktop stage requires both helper paths and preserves `chrome_sandbox`
+   at mode `4755`. The package records each file's digest and intended mode.
+   Existing archive verification checks re-extracted file hashes and the ELF
+   closure. Existing install validation checks the manifest inventory and
+   closure. Both accept an architecture-matching musl interpreter, so neither
+   proves static helpers. Add an opt-in preflight after the existing desktop
+   archive verification, with one explicit helper path and its own executed
+   trace per invocation of `verify-static-elf --trace`. Also require each
+   helper's expected machine, manifest digest equality to the linked output,
+   and archive-header mode equality to the control. Read the tar mode before
+   safe extraction masks special permission bits. Retain the existing browser
+   audit and acceptance receipt. The helper-only preflight is separate evidence
+   for an intermediate package that still has a dynamic browser.
+4. Use an already provisioned owner test host for existing sandbox and Crashpad
+   behavior. Confirm the real sandbox helper and handler from the candidate
+   package retain their existing invocation and modes. Record the normal
+   namespace/seccomp proof, a local Crashpad minidump from a disposable
+   process, and clean process-tree shutdown. Compare against the current
+   dynamic control. The later browser migration still has to resolve the
+   native module conflicts described above.
+
+No helper or browser product link was run for this review. The documentation
+and ordinary fixtures establish a reproducible preflight path. Product link,
+package and behavior proof remain open.
 
 ## Owner acceptance on Linux
 
