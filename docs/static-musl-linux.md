@@ -231,9 +231,9 @@ needs its prepared Chromium in-tree C++ and third-party link closure verified.
    Existing archive verification checks re-extracted file hashes and the ELF
    closure. Existing install validation checks the manifest inventory and
    closure. Both accept an architecture-matching musl interpreter, so neither
-   proves static helpers. Add an opt-in preflight after the existing desktop
-   archive verification, with one explicit helper path and its own executed
-   trace per invocation of `verify-static-elf --trace`. Also require each
+   proves static helpers. Run the opt-in preflight below on the desktop archive,
+   with one explicit helper path and its own executed trace per invocation of
+   `verify-static-elf --trace`. Also require each
    helper's expected machine, manifest digest equality to the linked output,
    and archive-header mode equality to the control. Read the tar mode before
    safe extraction masks special permission bits. Retain the existing browser
@@ -247,9 +247,43 @@ needs its prepared Chromium in-tree C++ and third-party link closure verified.
    dynamic control. The later browser migration still has to resolve the
    native module conflicts described above.
 
-No helper or browser product link was run for this review. The documentation
-and ordinary fixtures establish a reproducible preflight path. Product link,
-package and behavior proof remain open.
+### Verify a helper-only candidate
+
+```sh
+python3 scripts/qualify-package.py --archive "$candidate_archive" \
+  --verify-static-helpers "$builder_evidence/provenance.json" \
+  --helper-architecture amd64 --helper-source-revision "$producer_revision" \
+  --static-elf-verifier "$pinned_stuff_checkout/docker/musl/verify-static-elf"
+```
+
+Use the Stuff policy revision and image pinned above. Supply the full expected
+producer Git revision independently of the evidence file. The trusted builder
+supplies the executed LLD traces outside the archive as `<helper>.link` files
+beside the evidence JSON. That JSON uses `schema: 1`, `source_revision`,
+`product`, `architecture`, `musl_image` (the digest-qualified image reference),
+and `clang_sha256` (the producer lock's Clang archive digest). Its `helpers`
+object maps the two output names from the table to records with `sha256` for
+the linked helper bytes and `trace_sha256` for the trace bytes. Keep any
+stripping in the trusted builder pipeline and record the digest of the final
+packaged helper there. The check binds the supplied evidence to the archive and
+the expected source and pins. The builder remains the trust source for which
+commands and inputs actually produced those bytes.
+
+The command checks the archive checksum and reads only the manifest and the
+two bounded helper members into temporary files. It checks the recorded size,
+hash and archive-header mode, then uses the existing ELF reader for machine
+and executable kind and the pinned Stuff verifier for static ELF and linker
+trace checks. A mode mismatch rejects the archive as supplied. This mode
+verifies helper artifacts without installing the package, running its binaries
+or issuing a browser acceptance receipt. Ordinary `--report` qualification
+continues through its existing checks.
+
+The public dynamic r6 archive failed on `chrome_sandbox`'s interpreter. A
+synthetic Chromium archive containing the policy-pinned C and C++ fixtures
+passed with their actual executed traces. Missing helper or provenance, a
+wrong machine, mode or source revision, and altered manifest, linked-byte
+or trace digests all failed. Product helper links and native behavior proof
+remain open.
 
 ## Owner acceptance on Linux
 

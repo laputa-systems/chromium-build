@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
-"""Bind a passing Helium browser report to the package archive it exercised."""
+"""Bind browser acceptance to an archive or verify its static native helpers."""
 
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import lzma
 import os
+import subprocess
 import sys
 import tarfile
 import tempfile
 from pathlib import Path
 
 import linux_product
+import linux_runtime
 import runtime_install
+import static_package_helpers
 from script_support import JsonObject
 
 
@@ -141,10 +145,32 @@ def read_manifest(archive: Path) -> JsonObject:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--archive", required=True, type=Path)
-    parser.add_argument("--report", required=True, type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--report", type=Path)
+    mode.add_argument("--verify-static-helpers", type=Path, metavar="PROVENANCE",
+                      help="verify the archive's two native helpers using separate builder link evidence")
+    parser.add_argument("--helper-architecture", choices=("amd64", "arm64"))
+    parser.add_argument("--helper-source-revision", help="expected full build-source Git revision")
+    parser.add_argument("--static-elf-verifier", type=Path, help="local canonical Stuff verify-static-elf")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--host-headless-report", type=Path, help="helium_test_fast.py --headless-only result from the extracted archive on a host")
     args = parser.parse_args()
+    if args.verify_static_helpers is not None:
+        if not (args.helper_architecture and args.helper_source_revision and args.static_elf_verifier):
+            parser.error("static helper verification needs --helper-architecture, --helper-source-revision and --static-elf-verifier")
+        if args.output is not None or args.host_headless_report is not None:
+            parser.error("static helper verification does not write a browser acceptance receipt")
+        try:
+            static_package_helpers.verify(args.archive, args.helper_architecture, args.helper_source_revision,
+                                          args.static_elf_verifier, args.verify_static_helpers)
+        except (runtime_install.InstallError, linux_runtime.RuntimeAuditError, OSError, ValueError,
+                EOFError, lzma.LZMAError, tarfile.TarError, subprocess.SubprocessError) as error:
+            print(f"qualify-package: {error}", file=sys.stderr)
+            return 1
+        print(f"qualify-package: verified static helpers in {args.archive}")
+        return 0
+    if args.helper_architecture or args.helper_source_revision or args.static_elf_verifier:
+        parser.error("static helper options require --verify-static-helpers")
     try:
         report = json.loads(args.report.read_text(encoding="utf-8"))
         manifest = read_manifest(args.archive)

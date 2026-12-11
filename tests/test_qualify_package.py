@@ -1,17 +1,22 @@
 """Package qualification requires the headed Wayland and headless browser evidence."""
 
 import copy
+import hashlib
+import io
 import json
 import runpy
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import linux_product
 import runtime_install
+import static_package_helpers
 from test_helium_runtime import HOST_ARCH, INSTALL, fake_home, file_digest, make_archive
 
 QUALIFY = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/qualify-package.py"))
@@ -146,6 +151,82 @@ class ChromiumQualificationTest(unittest.TestCase):
             self.assertEqual(acceptance["architecture"], HOST_ARCH)
             self.assertEqual(acceptance["archive_sha256"], file_digest(archive))
             self.assertTrue(all(acceptance["host_headless"]["checks"].values()))
+
+
+class StaticHelpersTest(unittest.TestCase):
+    def test_archive_and_link_evidence_are_both_required(self):
+        source = "1" * 40
+        arch = "amd64"
+        modes = {"chrome_sandbox": 0o4755, "chrome_crashpad_handler": 0o755}
+        cases = {
+            "complete": None,
+            "missing helper": "archive is missing chrome_crashpad_handler",
+            "wrong ELF machine": "expected amd64 ELF machine",
+            "missing provenance": "provenance.json is missing",
+            "wrong archive mode": "package mode differs",
+            "wrong linked digest": "do not match the linked helper digest",
+            "wrong trace digest": "linker trace digest does not match",
+        }
+        for case, failure in cases.items():
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                version = "156.0.8078.79"
+                archive_root = f"chromium-{version}-r2-linux-x86_64-musl"
+                archive = root / f"{archive_root}.tar.xz"
+                payloads = {name: name.encode() for name in modes}
+                digests = {name: hashlib.sha256(payload).hexdigest() for name, payload in payloads.items()}
+                manifest = {
+                    "schema": 1, "status": "complete", "product": "chromium", "product_version": version,
+                    "architecture": arch, "executable": "chrome", "launcher": "chromium",
+                    "files": [{"path": name, "sha256": digests[name], "size": len(payload), "mode": oct(modes[name])}
+                              for name, payload in payloads.items()],
+                }
+                payloads["package-manifest.json"] = json.dumps(manifest).encode()
+                with tarfile.open(archive, "w:xz") as bundle:
+                    for name, payload in payloads.items():
+                        if case == "missing helper" and name == "chrome_crashpad_handler":
+                            continue
+                        member = tarfile.TarInfo(f"{archive_root}/{name}")
+                        member.size = len(payload)
+                        member.mode = 0o644 if case == "wrong archive mode" else modes.get(name, 0o644)
+                        bundle.addfile(member, io.BytesIO(payload))
+                archive_hash = file_digest(archive)
+                archive.with_name(archive.name + ".sha256").write_text(archive_hash)
+
+                provenance = root / "provenance.json"
+                verifier = root / "verify-static-elf"
+                verifier.write_bytes(b"verifier test input")
+                lock = Path(__file__).resolve().parents[1] / "config/inputs.lock"
+                clang = json.loads(lock.read_text())["toolchain"]["architectures"][arch]["archive_sha256"]
+                trace = b"linker trace test input"
+                evidence: dict[str, Any] = {
+                    "schema": 1, "source_revision": source, "musl_image": static_package_helpers.MUSL_IMAGE,
+                    "architecture": arch, "product": "chromium", "clang_sha256": clang,
+                    "helpers": {name: {"sha256": digests[name], "trace_sha256": hashlib.sha256(trace).hexdigest()}
+                                for name in modes},
+                }
+                if case == "wrong linked digest":
+                    evidence["helpers"]["chrome_crashpad_handler"]["sha256"] = "0" * 64
+                if case != "missing provenance":
+                    provenance.write_text(json.dumps(evidence))
+                for name in modes:
+                    (root / f"{name}.link").write_bytes(trace + (b"changed" if case == "wrong trace digest" else b""))
+                machine = "AArch64" if case == "wrong ELF machine" else "Advanced Micro Devices X86-64"
+                readelf = f"Class: ELF64\nType: DYN (Position-Independent Executable file)\nMachine: {machine}\n(FLAGS_1) PIE\n"
+                with (patch.object(static_package_helpers, "VERIFIER_SHA256", file_digest(verifier)),
+                      patch.object(static_package_helpers.linux_runtime, "readelf_output", return_value=readelf),
+                      patch.object(static_package_helpers, "run_verifier") as verify_elf):
+                    if failure is None:
+                        static_package_helpers.verify(archive, arch, source, verifier, provenance)
+                        checked = [call.args[1] for call in verify_elf.call_args_list]
+                        self.assertEqual([path.name for path in checked[0]], list(modes))
+                        self.assertEqual([args[0] for args in checked[1:]], ["--trace", "--trace"])
+                        self.assertEqual([args[-1].name for args in checked[1:]], list(modes))
+                    else:
+                        with self.assertRaisesRegex(runtime_install.InstallError, failure):
+                            static_package_helpers.verify(archive, arch, source, verifier, provenance)
+                self.assertEqual(file_digest(archive), archive_hash)
+                self.assertFalse(archive.with_name(archive.name + ".acceptance.json").exists())
 
 
 class ChromiumInstallTest(unittest.TestCase):
