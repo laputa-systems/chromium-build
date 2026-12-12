@@ -206,6 +206,56 @@ Run the probe once with no arguments to check raw `close()` and ordinary
 termination with the log `Crashing due to FD ownership violation`. The static
 binary must have no `PT_INTERP` or `DT_NEEDED`.
 
+### amd64 static headless browser
+
+The static Hydrogen builder seeds a dedicated source tree from the prepared
+Chromium Wayland source. It uses the pinned musl sysroot and matching Expat
+headers and archive. Its output and kache volume are persistent across S2
+and S3. Both slices are non-official builds. S2 links the browser with
+Chrome roots and no NSS. S3 links SwiftShader through ANGLE.
+
+On Threadripper, use the build-slot lock and the configured job limit.
+Run the S2 browser gates before changing the graph to S3.
+
+```sh
+export CHROMIUM_STATIC_HEADLESS_INPUTS=1
+flock /tmp/stuff-build-slot-5.lock ./chromium-build --arch amd64 --profile chromium-wayland-release image --jobs 12
+flock /tmp/stuff-build-slot-5.lock ./chromium-build --arch amd64 --profile chromium-wayland-release ensure-source
+flock /tmp/stuff-build-slot-5.lock ./chromium-build --arch amd64 --profile chromium-wayland-release update-integration
+flock /tmp/stuff-build-slot-5.lock ./chromium-build --arch amd64 --profile chromium-wayland-release static-headless s2 --jobs 12
+```
+
+The link trace, provenance and per-attempt compiler cache statistics are
+under `/work/metadata/headless-static/s2`. Verify the executed linker
+trace and the executable with the pinned Stuff `verify-static-elf --trace`.
+Run the browser as a non-root user in a loader-free or glibc-only environment.
+Record renderer namespaces, seccomp, runtime RELRO, the syscall census
+against r2, the three-instance load check, the CDP and Onefile capture,
+and clean shutdown. Preserve the S2 executable and evidence before S3
+replaces it.
+
+```sh
+flock /tmp/stuff-build-slot-5.lock ./chromium-build --arch amd64 --profile chromium-wayland-release static-headless s3 --jobs 12
+```
+
+For S3, confirm the GN closure contains `swiftshader_libvulkan_static`.
+Repeat the S2 checks, verify SwiftShader WebGL and GPU seccomp, and observe
+browser `openat` calls from the host. A shared-object open fails S3.
+Package the recorded S3 link in the builder using `package-runtime.py`:
+
+```sh
+python3 /opt/chromium-build/scripts/package-runtime.py --product chromium \
+    --stage /work/out/headless-static --output /work/package/headless-static-r4 \
+    --artifacts /work/artifacts/headless-static \
+    --static-headless-revision 4 \
+    --build-provenance /work/metadata/headless-static/s3/provenance.json
+```
+
+Run consumer qualification from an extraction of the resulting archive.
+Bind the reviewed result to the archive SHA-256 in the
+`<archive>.acceptance.json` sidecar and include the archive and sidecar
+hashes in `SHA256SUMS`. The launcher sets the bundled Fontconfig paths.
+
 ## Helium desktop package
 
 The Helium product is a Linux musl desktop build (amd64 and arm64). The image, source

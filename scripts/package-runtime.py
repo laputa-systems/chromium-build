@@ -56,6 +56,16 @@ export LD_LIBRARY_PATH FONTCONFIG_FILE FONTCONFIG_PATH
 exec "$root/helium" "$@"
 """
 
+HEADLESS_LAUNCHER = """#!/bin/sh
+set -eu
+self=$(readlink -f -- "$0")
+root=${self%/*}
+FONTCONFIG_FILE="$root/fontconfig/fonts.conf"
+FONTCONFIG_PATH="$root/fontconfig"
+export FONTCONFIG_FILE FONTCONFIG_PATH
+exec "$root/headless_shell" "$@"
+"""
+
 
 def digest(path: Path) -> str:
     hasher = hashlib.sha256()
@@ -254,6 +264,70 @@ def verify_archive(archive: Path, archive_root: str, expected: JsonObject) -> No
         )
 
 
+def package_static_headless(
+    stage: Path, output: Path, artifacts: Path, provenance: Path, revision: int,
+) -> None:
+    binary = stage / "headless_shell"
+    link = json.loads(provenance.read_text(encoding="utf-8"))
+    if link.get("slice") != "s3" or link.get("executable_sha256") != digest(binary):
+        raise RuntimeError("static headless archive requires the S3 executable recorded by the build")
+    if link.get("trace_sha256") != digest(provenance.with_name("headless_shell.link")):
+        raise RuntimeError("static headless linker trace does not match the S3 build")
+    headers = linux_runtime.readelf_output(binary)
+    browser = linux_runtime.parse_readelf(binary, PurePosixPath(binary.name), headers)
+    if browser.interpreter is not None or browser.needed or browser.soname:
+        raise RuntimeError("static headless executable has dynamic runtime dependencies")
+    elf_type = browser.elf_type.split()[0]
+    if elf_type != "EXEC" and (elf_type != "DYN" or not re.search(r"\(FLAGS_1\)[^\n]*\bPIE\b", headers)):
+        raise RuntimeError("static headless package requires a native executable or PIE")
+
+    version = linux_product.resolve("chromium", "amd64", "chromium-wayland-release").chromium_version
+    archive_root = archive_name(version, revision, "amd64", "chromium-headless-shell")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    if output.exists():
+        raise RuntimeError(f"static headless package output already exists: {output}")
+    with tempfile.TemporaryDirectory(prefix="headless-package-", dir=output.parent) as directory:
+        package = Path(directory) / "package"
+        package.mkdir()
+        executable = package / binary.name
+        shutil.copyfile(binary, executable)
+        executable.chmod(0o755)
+        if digest(executable) != link["executable_sha256"]:
+            raise RuntimeError("static headless executable changed while packaging")
+        launcher = package / "chromium-headless"
+        launcher.write_text(HEADLESS_LAUNCHER, encoding="utf-8")
+        launcher.chmod(0o755)
+        bundle_fonts(package)
+        manifest = {
+            "schema": 1,
+            "status": "complete",
+            "product": "chromium-headless-shell",
+            "product_version": version,
+            "package_revision": revision,
+            "architecture": "amd64",
+            "launcher": launcher.name,
+            "executable": executable.name,
+            "host_requirements": [],
+            "bundled_libraries": [],
+            "build": link,
+            "files": [
+                {
+                    "path": path.relative_to(package).as_posix(),
+                    "size": path.stat().st_size,
+                    "sha256": digest(path),
+                    "mode": oct(path.stat().st_mode & 0o7777),
+                }
+                for path in sorted(package.rglob("*")) if path.is_file()
+            ],
+        }
+        (package / "package-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        archive, checksum = archive_package(
+            package, archive_root, artifacts, lambda path: verify_archive(path, archive_root, manifest),
+        )
+        package.rename(output)
+    print(f"package: {archive} ({checksum})")
+
+
 def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_product.Desktop | None = None) -> None:
     desktop = desktop or linux_product.desktop("helium", "helium-wayland-release")
     assert desktop is not None
@@ -337,7 +411,16 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--product", choices=("chromium", "helium"), default=os.environ.get("CHROMIUM_PRODUCT", "chromium"))
     parser.add_argument("--artifacts", type=Path, default=Path(os.environ.get("CHROMIUM_ARTIFACTS_ROOT", "/work/artifacts")))
+    parser.add_argument("--static-headless-revision", type=int, help="package the recorded S3 static headless build as this revision")
+    parser.add_argument("--build-provenance", type=Path, help="S3 provenance.json beside its recorded linker trace")
     args = parser.parse_args()
+    if args.static_headless_revision is not None:
+        if args.static_headless_revision <= 0 or args.build_provenance is None or args.product != "chromium":
+            parser.error("static headless packaging requires Chromium, a positive revision and S3 build provenance")
+        package_static_headless(args.stage, args.output, args.artifacts, args.build_provenance, args.static_headless_revision)
+        return
+    if args.build_provenance is not None:
+        parser.error("--build-provenance requires --static-headless-revision")
     profile = os.environ.get("CHROMIUM_PROFILE", linux_product.DEFAULT_PROFILES[args.product])
     desktop = linux_product.desktop(args.product, profile)
     if desktop:
