@@ -1,0 +1,89 @@
+diff --git a/chrome/BUILD.gn b/chrome/BUILD.gn
+--- a/chrome/BUILD.gn
++++ b/chrome/BUILD.gn
+@@ -336,8 +336,6 @@
+         "//chrome/common:buildflags",
+       ]
+ 
+-      data_deps += [ "//components/crash/core/app:chrome_crashpad_handler" ]
+-
+       ldflags = []
+ 
+       # On Chrome OS builds put priority to the library in the installed
+diff --git a/chrome/app/chrome_main_delegate.cc b/chrome/app/chrome_main_delegate.cc
+--- a/chrome/app/chrome_main_delegate.cc
++++ b/chrome/app/chrome_main_delegate.cc
+@@ -1697,9 +1697,10 @@
+       base::android::InitJavaExceptionReporterForChildProcess();
+     }
+ #else
+-    crash_reporter::InitializeCrashpad(process_type.empty(), process_type);
+-    crash_reporter::SetFirstChanceExceptionHandler(
+-        v8::TryHandleWebAssemblyTrapPosix);
++    if (crash_reporter::InitializeCrashpad(process_type.empty(), process_type)) {
++      crash_reporter::SetFirstChanceExceptionHandler(
++          v8::TryHandleWebAssemblyTrapPosix);
++    }
+ #endif  // BUILDFLAG(IS_ANDROID)
+   }
+ #endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_MAC)
+diff --git a/components/crash/core/app/BUILD.gn b/components/crash/core/app/BUILD.gn
+--- a/components/crash/core/app/BUILD.gn
++++ b/components/crash/core/app/BUILD.gn
+@@ -122,7 +122,6 @@
+ 
+   if (is_linux || is_chromeos) {
+     sources += [ "crashpad_linux.cc" ]
+-    data_deps = [ ":chrome_crashpad_handler" ]
+   }
+ 
+   if (is_ios) {
+diff --git a/components/crash/core/app/crashpad_linux.cc b/components/crash/core/app/crashpad_linux.cc
+--- a/components/crash/core/app/crashpad_linux.cc
++++ b/components/crash/core/app/crashpad_linux.cc
+@@ -144,6 +144,9 @@
+     base::FilePath* database_path) {
+   DCHECK_EQ(initial_client, browser_process);
+   DCHECK(initial_arguments.empty());
++#if !BUILDFLAG(IS_CHROMEOS)
++  return false;
++#endif
+ 
+   // Not used on Linux.
+   DCHECK(!embedded_handler);
+diff --git a/headless/BUILD.gn b/headless/BUILD.gn
+--- a/headless/BUILD.gn
++++ b/headless/BUILD.gn
+@@ -2,9 +2,9 @@
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
+-import("//build/config/linux/static_musl.gni")
+ import("//build/config/c++/c++.gni")
+ import("//build/config/chrome_build.gni")
++import("//build/config/linux/static_musl.gni")
+ import("//build/config/python.gni")
+ import("//build/util/lastchange.gni")
+ import("//build/util/process_version.gni")
+@@ -503,9 +503,6 @@
+     deps += [ "//components/os_crypt/browser:dpapi_key_provider" ]
+   }
+ 
+-  if (is_linux || is_chromeos) {
+-    data_deps += [ "//components/crash/core/app:chrome_crashpad_handler" ]
+-  }
+ 
+   if (use_dbus) {
+     deps += [
+@@ -885,9 +882,10 @@
+ }
+ 
+ executable("headless_shell") {
+-  if (is_linux && static_musl_sysroot != "") {
++  if (use_linker_wrapped_close) {
+     configs += [ "//build/config/linux:static_musl_executable" ]
+   }
++
+   configs -= [ "//build/config/compiler:thinlto_optimize_default" ]
+   configs += [ "//build/config/compiler:thinlto_optimize_max" ]
+ 

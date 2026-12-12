@@ -1,0 +1,46 @@
+diff --git a/third_party/expat/BUILD.gn b/third_party/expat/BUILD.gn
+--- a/third_party/expat/BUILD.gn
++++ b/third_party/expat/BUILD.gn
+@@ -3,6 +3,7 @@
+ # found in the LICENSE file.
+ 
+ import("//build/config/cast.gni")
++import("//build/config/linux/static_musl.gni")
+ import("//testing/libfuzzer/fuzzer_test.gni")
+ 
+ # New dependencies should use `xml-rs` (potentially via `xml_dom.h`) instead of
+@@ -21,6 +22,9 @@
+ if (((is_linux && !is_castos) || is_chromeos) && !use_fuzzing_engine) {
+   config("expat_config") {
+     libs = [ "expat" ]
++    if (is_linux && static_musl_sysroot != "") {
++      include_dirs = [ "$static_musl_sysroot/usr/include/expat" ]
++    }
+   }
+ 
+   group("expat") {
+diff --git a/third_party/skia/src/ports/SkFontMgr_android_parser.cpp b/third_party/skia/src/ports/SkFontMgr_android_parser.cpp
+--- a/third_party/skia/src/ports/SkFontMgr_android_parser.cpp
++++ b/third_party/skia/src/ports/SkFontMgr_android_parser.cpp
+@@ -138,8 +138,8 @@
+ #define SK_FONTCONFIGPARSER_WARNING(message, ...)                                 \
+     SkDebugf(SK_FONTMGR_ANDROID_PARSER_PREFIX "%s:%d:%d: warning: " message "\n", \
+              self->fFilename,                                                     \
+-             (int)XML_GetCurrentLineNumber(self->fParser),                        \
+-             (int)XML_GetCurrentColumnNumber(self->fParser),                      \
++             (int)XML_GetCurrentLineNumber64(self->fParser),                        \
++             (int)XML_GetCurrentColumnNumber64(self->fParser),                      \
+              ##__VA_ARGS__)
+ 
+ static bool is_whitespace(char c) {
+@@ -758,8 +758,8 @@
+         XML_Status status = XML_ParseBuffer(parser, len, done);
+         if (XML_STATUS_ERROR == status) {
+             XML_Error error = XML_GetErrorCode(parser);
+-            int line = XML_GetCurrentLineNumber(parser);
+-            int column = XML_GetCurrentColumnNumber(parser);
++            int line = XML_GetCurrentLineNumber64(parser);
++            int column = XML_GetCurrentColumnNumber64(parser);
+             const XML_LChar* errorString = XML_ErrorString(error);
+             SkDebugf(SK_FONTMGR_ANDROID_PARSER_PREFIX "%s:%d:%d error %d: %s.\n",
+                      filename, line, column, error, errorString);

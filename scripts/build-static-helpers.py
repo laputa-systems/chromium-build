@@ -14,31 +14,15 @@ from pathlib import Path
 import linux_product
 import linux_runtime
 from script_support import (
+    EDGE_STATUS,
     ScriptFailure,
     atomic_json,
     command_path,
     fail_main,
+    link_trace,
     require_directory,
     require_file,
 )
-
-EDGE_STATUS = "@@chromium-build-edge@@ "
-
-
-def link_trace(output: str, helper: str) -> str:
-    traces = []
-    current: list[str] | None = None
-    for line in output.splitlines():
-        if line.startswith(EDGE_STATUS):
-            current = [] if line == f"{EDGE_STATUS}LINK ./{helper}" else None
-            if current is not None:
-                traces.append(current)
-        elif current is not None:
-            current.append(line)
-    if len(traces) != 1 or not traces[0]:
-        raise ScriptFailure(f"{helper}: expected one linker trace in the Ninja output, found {len(traces)}")
-    return "\n".join(traces[0]) + "\n"
-
 
 def digest(path: Path) -> str:
     with path.open("rb") as stream:

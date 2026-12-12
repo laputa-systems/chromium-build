@@ -132,7 +132,7 @@ RUN set -eux; \
 
 ARG STATIC_MUSL_IMAGE
 COPY --from=static-musl /usr/lib/libc.a /usr/lib/rcrt1.o /usr/lib/crti.o /usr/lib/crtn.o \
-    /usr/lib/libdl.a /usr/lib/libm.a /usr/lib/libpthread.a /usr/lib/librt.a /opt/static-musl/usr/lib/
+    /usr/lib/libdl.a /usr/lib/libm.a /usr/lib/libpthread.a /usr/lib/librt.a /usr/lib/libresolv.a /opt/static-musl/usr/lib/
 RUN set -eux; \
     mkdir /opt/static-musl/unused-libs; \
     for name in glib-2.0 gmodule-2.0 gobject-2.0 gthread-2.0 intl atomic; do \
@@ -210,6 +210,13 @@ ARG PROFILE
 ARG INPUTS_LOCK=config/inputs.lock
 ARG PACKAGE_LOCK=config/packages.amd64.lock
 ARG SYSTEM_LIBRARY_POLICY=config/system-library-preflight.schema.json
+ARG BUILD_STATIC_HEADLESS_INPUTS=0
+ARG PURE_RUNTIME_JOBS
+RUN if [ "$BUILD_STATIC_HEADLESS_INPUTS" = 1 ]; then \
+        test "$PRODUCT/$PROFILE/$TARGET_ARCH" = chromium/chromium-wayland-release/amd64 && \
+        python3 /opt/chromium-build/scripts/build-static-headless-inputs.py \
+            --inputs-lock "/opt/chromium-build/$INPUTS_LOCK" --jobs "${PURE_RUNTIME_JOBS:-1}"; \
+    fi
 COPY --from=pure-runtime /opt/pure-runtime /opt/pure-runtime
 RUN set -eux; \
     if { [ "$PRODUCT" = "helium" ] || [ "$PROFILE" = "chromium-wayland-release" ]; } && [ "$TARGET_ARCH" = "arm64" ]; then \

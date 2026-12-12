@@ -1,0 +1,110 @@
+diff --git a/headless/BUILD.gn b/headless/BUILD.gn
+--- a/headless/BUILD.gn
++++ b/headless/BUILD.gn
+@@ -2,6 +2,7 @@
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
++import("//build/config/linux/static_musl.gni")
+ import("//build/config/c++/c++.gni")
+ import("//build/config/chrome_build.gni")
+ import("//build/config/python.gni")
+@@ -881,6 +882,9 @@
+ }
+ 
+ executable("headless_shell") {
++  if (is_linux && static_musl_sysroot != "") {
++    configs += [ "//build/config/linux:static_musl_executable" ]
++  }
+   configs -= [ "//build/config/compiler:thinlto_optimize_default" ]
+   configs += [ "//build/config/compiler:thinlto_optimize_max" ]
+ 
+diff --git a/net/cert/internal/system_trust_store.cc b/net/cert/internal/system_trust_store.cc
+--- a/net/cert/internal/system_trust_store.cc
++++ b/net/cert/internal/system_trust_store.cc
+@@ -427,6 +427,13 @@
+ 
+ #endif  // CHROME_ROOT_STORE_SUPPORTED
+ 
++#elif BUILDFLAG(IS_LINUX) && BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED)
++
++std::unique_ptr<SystemTrustStore> CreateSslSystemTrustStoreChromeRoot(
++    std::unique_ptr<TrustStoreChrome> chrome_root) {
++  return CreateChromeOnlySystemTrustStore(std::move(chrome_root));
++}
++
+ #endif
+ 
+ }  // namespace net
+diff --git a/headless/BUILD.gn b/headless/BUILD.gn
+--- a/headless/BUILD.gn
++++ b/headless/BUILD.gn
+@@ -367,6 +367,9 @@
+   data_deps = []
+   data = []
+   defines = []
++  if (is_linux && use_linker_wrapped_close) {
++    defines += [ "HEADLESS_STATIC_STRICT_SITE_ISOLATION" ]
++  }
+ 
+   deps = [
+     ":backend_cdp_bindings",
+diff --git a/headless/lib/browser/headless_content_browser_client.cc b/headless/lib/browser/headless_content_browser_client.cc
+--- a/headless/lib/browser/headless_content_browser_client.cc
++++ b/headless/lib/browser/headless_content_browser_client.cc
+@@ -393,16 +393,24 @@
+ }
+ 
+ bool HeadlessContentBrowserClient::ShouldEnableStrictSiteIsolation() {
++#if defined(HEADLESS_STATIC_STRICT_SITE_ISOLATION)
++  return true;
++#else
+   // Use --site-per-process as the only source of truth for enabling site
+   // isolation, see SiteIsolationPolicy::UseDedicatedProcessesForAllSites()
+   // in content/public/browser/site_isolation_policy.cc.
+   return false;
++#endif
+ }
+ 
+ bool HeadlessContentBrowserClient::ShouldIsolateErrorPage(bool in_main_frame) {
++#if defined(HEADLESS_STATIC_STRICT_SITE_ISOLATION)
++  return content::ContentBrowserClient::ShouldIsolateErrorPage(in_main_frame);
++#else
+   // Explicitly turn off subframe error page isolation, since headless tests
+   // currently rely on not having OOPIFs.
+   return in_main_frame;
++#endif
+ }
+ 
+ bool HeadlessContentBrowserClient::
+diff --git a/third_party/fontconfig/BUILD.gn b/third_party/fontconfig/BUILD.gn
+--- a/third_party/fontconfig/BUILD.gn
++++ b/third_party/fontconfig/BUILD.gn
+@@ -163,10 +163,6 @@
+         "-Wno-pointer-bool-conversion",
+       ]
+     }
+-
+-    if (!is_win) {
+-      libs = [ "uuid" ]
+-    }
+   }
+ } else {
+   config("fontconfig_config") {
+diff --git a/net/cert/internal/system_trust_store.h b/net/cert/internal/system_trust_store.h
+--- a/net/cert/internal/system_trust_store.h
++++ b/net/cert/internal/system_trust_store.h
+@@ -115,10 +115,9 @@
+
+ #if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED)
+ #if BUILDFLAG(USE_NSS_SERVER_CERTS) || BUILDFLAG(IS_MAC) || \
+-    BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID)
+-// Creates an instance of SystemTrustStore that wraps the current platform's SSL
+-// trust store for user added roots, but uses the Chrome Root Store trust
+-// anchors. This cannot return nullptr.
++    BUILDFLAG(IS_WIN) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
++// Uses the Chrome Root Store trust anchors and platform user-added roots when
++// available. This cannot return nullptr.
+ NET_EXPORT std::unique_ptr<SystemTrustStore>
+ CreateSslSystemTrustStoreChromeRoot(
+     std::unique_ptr<TrustStoreChrome> chrome_root);

@@ -38,6 +38,7 @@ usage() {
         '       chromium-build install [--product chromium|helium] [--profile PROFILE] [--prefix DIR] [--bin-dir DIR] [--archive PATH] [--rollback]' \
         '       chromium-build build-target <ninja-output-or-label> [--arch amd64] [--jobs N]' \
         '       chromium-build --profile chromium-wayland-release update-integration|static-helpers [--jobs N]' \
+        '       chromium-build --profile chromium-wayland-release static-headless <s2|s3> [--jobs N]' \
         '       chromium-build --platform macos doctor|smoke-preflight|update-lock|fetch|prepare|configure|build|cache-stats|stage-runtime|package|verify-release|test-staged [--arch arm64]' \
         '       chromium-build --platform macos test-staged [--headed-reference OBSERVATIONS.json]'
 }
@@ -110,6 +111,14 @@ while [ "$#" -gt 0 ]; do
         image|ensure-source|install|fetch|prepare|update-integration|static-helpers|gate-a|gate-b|gate-c|gate-d|gate-e|gate-f|poc|build|cache-stats|stage-runtime|package|verify-release|test-fast|test|test-staged|doctor|smoke-preflight|update-lock|configure|reset|status)
             [ -z "$command_name" ] || fail 'only one command may be selected'
             command_name=$1
+            shift
+            ;;
+        static-headless)
+            [ -z "$command_name" ] || fail 'only one command may be selected'
+            command_name=$1
+            shift
+            [ "$#" -gt 0 ] || fail 'static-headless needs s2 or s3'
+            case "$1" in s2|s3) HEADLESS_SLICE=$1 ;; *) fail 'static-headless needs s2 or s3' ;; esac
             shift
             ;;
         build-target)
@@ -309,6 +318,7 @@ if [ "$command_name" = image ]; then
         --build-arg PRODUCT="$PRODUCT"
         --build-arg PROFILE="$PROFILE"
         --build-arg PURE_RUNTIME_JOBS="${JOBS:-}"
+        --build-arg BUILD_STATIC_HEADLESS_INPUTS="${CHROMIUM_STATIC_HEADLESS_INPUTS:-0}"
     )
     apk_context=$(NETWORK_MODE=fetch "${CHROMIUM_PYTHON:-python3}" "$ROOT/scripts/fetch-inputs.py" \
         --lock "$PACKAGE_LOCK" --inputs-root "$ROOT/.work/cache/$PRODUCT-apks" --builder-apks "$ARCH") \
@@ -389,6 +399,9 @@ run_gate() {
         browser_resources+=(--tmpfs /dev/shm:rw,nosuid,nodev,noexec,size=1g)
         browser_resources+=(--tmpfs /tmp:rw,nosuid,nodev,size=256m)
     fi
+    if [ "$gate" = build-static-headless.py ]; then
+        browser_resources+=(--cpus "${JOBS:-1}")
+    fi
     local script_command=("/opt/chromium-build/scripts/$gate")
     case "$gate" in
         *.py) script_command=(python3 "${script_command[0]}") ;;
@@ -398,7 +411,7 @@ run_gate() {
     if [ -n "$JOBS" ]; then
         build_environment+=(-e "JOBS=$JOBS")
     fi
-    if [ "$command_name" = static-helpers ]; then
+    if [ "$command_name" = static-helpers ] || [ "$command_name" = static-headless ]; then
         build_environment+=(-e "CHROMIUM_SOURCE_REVISION=$source_revision")
     fi
     build_environment+=(-e "GN_OUT=/work/out/$PROFILE")
@@ -522,6 +535,13 @@ case "$command_name" in
         [ -z "$(git -C "$ROOT" status --porcelain)" ] || fail 'static-helpers needs a clean producer checkout'
         source_revision=$(git -C "$ROOT" rev-parse HEAD)
         run_gate build-static-helpers.py
+        ;;
+    static-headless)
+        [ "$PRODUCT" = chromium ] && [ "$PROFILE" = chromium-wayland-release ] && [ "$ARCH" = amd64 ] \
+            || fail 'static-headless requires the amd64 Chromium Wayland builder'
+        [ -z "$(git -C "$ROOT" status --porcelain)" ] || fail 'static-headless needs a clean producer checkout'
+        source_revision=$(git -C "$ROOT" rev-parse HEAD)
+        run_gate build-static-headless.py "$HEADLESS_SLICE"
         ;;
     gate-a) run_gate verify-environment.py ;;
     gate-b) run_gate run-probes.py ;;
