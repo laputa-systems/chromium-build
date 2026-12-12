@@ -456,8 +456,13 @@ def update_integration(root: Path, work: Path, metadata: Path, source: Path, arc
     if not new_names:
         print("update-integration: no new local patches")
         return
+    inventory_paths = {
+        entry["name"]: entry["patch_path"]
+        for entry in report.get("entries", [])
+        if entry.get("project") == "portablelinux" and entry.get("result") == "applied"
+    }
     for entry in report["local_patches"]:
-        path = Path(entry["patch_path"])
+        path = Path(entry.get("patch_path") or inventory_paths[entry["name"]])
         if not path.is_file() or __import__("hashlib").sha256(path.read_bytes()).hexdigest() != entry["sha256"]:
             raise ScriptFailure(f"recorded local patch changed: {path}")
     backup = Path(tempfile.mkdtemp(prefix="integration.", dir=work))
