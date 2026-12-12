@@ -132,6 +132,424 @@ product needs interchangeable modules and a supported loader-free module ABI
 cannot preserve them, keep that producer migration open. A packaged ELF
 interpreter or a dynamically linked helper fails the executable requirement.
 
+## Static browser design
+
+This section decides the runtime module blockers above for both Linux
+products and orders the work. It is a plan. Nothing below has been built.
+Status: open. The design is unreviewed, every experiment below is unrun, and
+the roadmap Status entry for it is not yet written.
+
+- **Cloud capture product:** headless x86-64 Hydrogen for the extensions
+  research campaign (R0 setup check, R3 Onefile capture) in Codex Cloud.
+- **bctl headed product:** Wayland Hydrogen for the bctl appliance on
+  Reactor. It follows the Cloud product and keeps its own gates.
+
+Both products take the same static runtime, graphics backend and certificate
+decisions. They differ in Ozone platforms, xkbcommon, libwayland and libffi,
+Crashpad, and the GN output they ship.
+
+### Sources and baseline
+
+Paths are relative to read-only checkouts at these revisions. `path:N` is a
+line number in that tree.
+
+| Tree | Revision |
+| --- | --- |
+| [Chromium](https://github.com/chromium/chromium/tree/156.0.8078.79) | `156.0.8078.79` (`a21ce95c`) |
+| [ANGLE](https://chromium.googlesource.com/angle/angle/+/127e783de33425c27a70a3f48da9d9202d6a0745) | `127e783d` (Chromium DEPS) |
+| [SwiftShader](https://swiftshader.googlesource.com/SwiftShader/+/1e80438d2b93ef36a7c05f8d2b81233bac0e3d16) | `1e80438d` (Chromium DEPS) |
+| [Vulkan-Loader](https://github.com/KhronosGroup/Vulkan-Loader/tree/3270cf8a1349306f0ddee1b500ee2b0d552e1c82) | `3270cf8a` (Chromium DEPS) |
+| [musl](https://git.musl-libc.org/cgit/musl/tree/?h=v1.2.6) | `v1.2.6`, the version Stuff's musl image builds unpatched |
+
+The two Hydrogen r2 archives in the
+[bctl receipt](https://github.com/joshuarli/bctl/blob/8d1c4200/tests/qualification/results/2026-11-22-release-candidate/README.md#tuple)
+matched their SHA-256 sidecars and were inspected with `objdump -p`.
+Both passed the same eleven checks in their `.acceptance.json` sidecars.
+
+| Archive | `chrome` `DT_NEEDED` | Bundled shared objects |
+| --- | --- | --- |
+| amd64 r2 (`0103d7fd`) | 16: `libglib-2.0`, `libgobject-2.0`, `libgio-2.0`, `libnspr4`, `libnss3`, `libnssutil3`, `libsmime3`, `libatk-1.0`, `libatk-bridge-2.0`, `libatspi`, `libexpat`, `libxkbcommon`, `libffi`, `libgbm`, `libudev`, `libc.musl-x86_64` | 69: 63 in `lib/`, including Mesa 26.1.6 (`libgallium`, `libLLVM.so.22.1`), X11/xcb, `libdrm*`, `libstdc++.so.6` and `libgcc_s.so.1`, plus six beside `chrome` |
+| arm64 r2 (`04f262a2`) | 8: `libminigbm.so`, `libnspr4`, `libnss3`, `libnssutil3`, `libsmime3`, `libexpat`, `libxkbcommon`, `libc.musl-aarch64` | 13 in `lib/` (the NSS closure with SQLite, expat, xkbcommon) plus the same six and `libminigbm.so` |
+
+The arm64 archive is the
+[pure branch](../scripts/generate-gn-args.py) of `chromium-wayland-release`:
+`use_glib`, `use_gio`, `use_udev`, `use_system_libffi`, `use_system_minigbm`
+and `use_vaapi` false, SwiftShader on. On this source tree that branch
+already removes GLib, GIO, ATK, AT-SPI, udev, libffi and Mesa from a
+qualified Wayland browser. The six objects beside `chrome` in both
+archives are `libEGL.so` and `libGLESv2.so` (two identical stubs),
+`libvulkan.so.1`, `libvk_swiftshader.so`, `libVkICD_mock_icd.so` and
+`libVkLayer_khronos_validation.so`.
+
+### Dependency dispositions
+
+Every remaining edge is removed or linked into the executable. Nothing is
+loaded at run time.
+
+| Edge | Disposition | Mechanism | Product impact |
+| --- | --- | --- | --- |
+| `libglib-2.0`, `libgobject-2.0` | Removed | `use_glib=false` | `MessagePumpEpoll` replaces `MessagePumpGlib` (`base/message_loop/message_pump_for_ui.h:44-47`). |
+| `libgio-2.0` | Removed | `use_gio=false` | No GNOME proxy settings through GSettings (`net/proxy_resolution/proxy_config_service_linux.cc:242-`). `--proxy-server` and the proxy environment variables still apply. |
+| `libatk-1.0`, `libatk-bridge-2.0`, `libatspi`, bundled `libdbus-1` | Removed | `use_atk = use_glib` (`build/config/ui.gni:42`) | No AT-SPI accessibility. It already had no session bus with `use_dbus=false`. |
+| `libudev` | Removed | `use_udev=false` | No Gamepad API, WebHID, WebUSB or WebSerial devices. Their Linux backends need udev (`device/gamepad/BUILD.gn:112`, `services/device/hid/BUILD.gn:50`, `services/device/usb/BUILD.gn:124`, `services/device/serial/BUILD.gn:11`). |
+| `libffi` | Static archive, headed only | `use_system_libffi=false` links `-lffi_pic` (`build/config/linux/libffi/BUILD.gn`), which `scripts/build-pure-runtime.sh` already builds for arm64 | None. In-tree libwayland is its only user. |
+| `libexpat` | Static archive | `scripts/build-pure-runtime.sh` already builds the pinned expat, with `--disable-static`. Build a PIC `libexpat.a` instead. `third_party/expat/BUILD.gn:21` keeps `libs = [ "expat" ]` on Linux, which a `-static-pie` link resolves to the archive, so Chromium needs no patch. | None. Bundled fontconfig parses its configuration with it. |
+| `libxkbcommon` | Static archive, headed only | The same script builds the pinned xkbcommon with Meson's default shared library. Add `-Ddefault_library=static`. | None. Wayland keymaps arrive from the compositor. The Cloud product sets `use_xkbcommon=false`. |
+| `libgbm` (amd64), `libminigbm.so` (arm64) | Removed | `use_wayland_gbm=false` (`ui/ozone/platform/wayland/wayland.gni:12`) and `use_system_minigbm=false`. In-tree minigbm is a `shared_library` (`third_party/minigbm/BUILD.gn:60`), so it cannot stay. | No dmabuf buffers on Wayland. Presentation uses `wl_shm`, below. |
+| NSS and NSPR, with `libsoftokn3`, `libfreebl*`, `libnssckbi`, `libplc4`, `libplds4`, `libsqlite3` | Removed | [Certificates](#certificates-without-nss) | Client certificates and user trust anchors |
+| Mesa and its closure | Removed | [Graphics](#graphics) | Software rendering only |
+| `libstdc++.so.6`, `libgcc_s.so.1` | Removed | Only Mesa's `libgallium`, `libLLVM` and `libSPIRV-Tools` need them. Chromium links its in-tree libc++, libc++abi and libunwind (`use_custom_libcxx`, `use_custom_libunwind`), the path the C++ preflight fixture proved. | None. The link trace must name no `libstdc++`, `libgcc_s` or `libgcc_eh`. |
+| `libvulkan.so.1`, `libvk_swiftshader.so`, `vk_swiftshader_icd.json` | Linked | [Graphics](#graphics) | None |
+| `libEGL.so`, `libGLESv2.so`, `libVkICD_mock_icd.so`, `libVkLayer_khronos_validation.so` | Not shipped | The EGL and GLES files are `use_angle_stubs` placeholders (`ui/gl/BUILD.gn:62`). The Vulkan files are ANGLE data dependencies for tests and debug layers. | None. Nothing loads them in a release browser. |
+| `libc.musl-*.so.1` | Static | `-static-pie` with Stuff's Clang-built `libc.a` and `rcrt1.o` | [Runtime](#static-runtime-sandbox-and-zygote) |
+
+`scripts/build-pure-runtime.sh` runs only for arm64 Wayland builds today (line 4). The static
+builds run it on both architectures, for `headless-release` too, and drop its
+NSS, NSPR, SQLite and zlib shared libraries.
+
+`use_glib` and `use_udev` also set global defines
+(`USE_GLIB=1`, `USE_UDEV`, `build/config/BUILD.gn:54-62`). See
+[build strategy](#build-strategy) for what that costs.
+
+### Graphics
+
+**Decision:** ANGLE stays linked into the executable and uses only its Vulkan
+backend, with SwiftShader linked in as that backend's Vulkan implementation.
+The Cloud product composites in software and renders WebGL on SwiftShader.
+The headed product does the same or composites on SwiftShader too, as E-G4
+decides. Native EGL, Mesa, hardware GPUs and VA-API are out.
+
+ANGLE is already static. `use_static_angle` defaults to true
+(`ui/gl/features.gni:10`), and `LoadDefaultEGLGLES2Bindings` binds
+ANGLE through the linked `EGL_GetProcAddress` unless
+`--use-dynamic-angle` is passed (`ui/ozone/common/egl_util.cc:141-170`).
+Only the native `kGLImplementationEGLGLES2` path in that function calls
+`dlopen` on `libEGL.so.1` and `libGLESv2.so.2`. The
+remaining runtime loads sit below ANGLE:
+
+| Load | Site | Static disposition |
+| --- | --- | --- |
+| ANGLE's GL backend opens the system EGL (Mesa in amd64 r2) | ANGLE `src/libANGLE/renderer/gl/egl/FunctionsEGLDL.cpp:46` | `angle_enable_gl=false` (ANGLE `gni/angle.gni:230`) compiles it out |
+| ANGLE's Vulkan backend opens `libvulkan.so.1` | `OpenLibVulkan`, ANGLE `src/common/vulkan/libvulkan_loader.cpp:18`, called only under `ANGLE_SHARED_LIBVULKAN` (`src/libANGLE/renderer/vulkan/vk_renderer.cpp:2529`) | `angle_shared_libvulkan=false` (`gni/angle.gni:190`) |
+| The Vulkan loader opens the ICD named by `vk_swiftshader_icd.json` | Vulkan-Loader `loader/vk_loader_platform.h:418` | No loader: `angle_vulkan_loader_dir` (a GN argument, `gni/angle.gni:395`) points at a first-party directory whose `libvulkan` target is SwiftShader's `swiftshader_libvulkan_static` (SwiftShader `src/Vulkan/BUILD.gn:234`) |
+| SwiftShader's Wayland surface looks up `wl_proxy_marshal` through `RTLD_DEFAULT`, then opens `libwayland-client.so.0` | SwiftShader `src/WSI/libWaylandClient.cpp:143-151` | Not used. Chromium presents through shared memory, below. |
+
+With `angle_shared_libvulkan=false`, ANGLE calls `vkGetInstanceProcAddr` and
+the core entry points as link-time symbols. SwiftShader's `libVulkan.cpp`
+defines them (`vkGetInstanceProcAddr` at line 760), so no loader and no
+manifest are needed and no ANGLE source changes. amd64 moves to
+`enable_swiftshader=true` with the pure branch. `//ui/gl` still lists
+`libvk_swiftshader.so` and `vk_swiftshader_icd.json` as data dependencies
+(`ui/gl/BUILD.gn:229-232`). Nothing loads them, and the package omits them.
+
+With SwiftShader selected, ANGLE's `ScopedVkLoaderEnvironment` changes into
+its module directory and sets loader environment variables (ANGLE
+`src/common/vulkan/vulkan_icd.cpp:131-160`). `angle::GetModuleDirectory`
+uses `dladdr`, which static musl stubs, so it returns the current directory
+(`src/common/system_utils_posix.cpp:42-60,151-186`). The change of directory
+still succeeds, no loader reads the variables, and ANGLE still selects the
+device by SwiftShader's vendor and device IDs (`vulkan_icd.cpp:73-96`). E-G2
+checks the device ANGLE reports.
+
+The fallback, if SwiftShader lacks an entry point ANGLE expects from a
+loader, is to link the Vulkan-Loader statically and pass SwiftShader's
+`vk_icdGetInstanceProcAddr` through `VK_LUNARG_direct_driver_loading`
+(supported at this loader revision, `loader/loader.c:1669`). That needs an
+ANGLE patch to chain the structure. Use it only if E-G2 fails on a missing
+symbol.
+
+**Presentation.** Neither product needs window-system GL. `headless_shell`
+defaults to `--use-gl=angle --use-angle=swiftshader-webgl`
+(`headless/lib/headless_content_main_delegate.cc:261-268`). For that switch
+`ComputeGpuFeatureInfoForSoftwareGL` turns GPU compositing off
+(`gpu/config/gpu_util.cc:635-637`), so the compositor draws in software and
+SwiftShader serves only WebGL. On Wayland, both SwiftShader modes present
+through shared memory with no GBM, `libwayland-egl` or SwiftShader surface:
+
+- `--use-angle=swiftshader-webgl`: software compositing into
+  `WaylandCanvasSurface` shared-memory buffers.
+- `--use-angle=swiftshader`: GPU compositing on SwiftShader.
+  `GLOzoneEGLWayland::CreateViewGLSurface` returns a
+  `GLSurfaceEglReadbackWayland`, which reads each frame back into shared
+  memory (`ui/ozone/platform/wayland/gpu/wayland_surface_factory.cc:113-122`).
+
+The amd64 r2 composited on Mesa through ANGLE's GL backend, which the static
+build compiles out. The headed product therefore passes one of these switches
+explicitly, and E-G4 chooses which.
+
+**Ozone.** The Cloud product builds `ozone_platform="headless"` only, as
+`build/args/headless.gn` does. The headed product keeps today's Wayland and
+headless platforms with X11 off. Drop `headless-native-egl-llvmpipe.patch`,
+which adds `kGLImplementationEGLGLES2` to the headless platform. Wayland
+already allows only ANGLE implementations
+(`ui/ozone/platform/wayland/gpu/wayland_surface_factory.cc:223-231`).
+
+**Loads that stay compiled and fail softly.** Static musl's `dlopen` returns
+null with an error, so these sites lose a feature without crashing. E-G1 and
+the slice gates check that.
+
+- `LoadLibrariesForGpu` (`content/common/gpu_pre_sandbox_hook_linux.cc:675-694`)
+  ignores failed Vulkan preloads. It returns false only for NVIDIA policies,
+  which need PCI detection that `use_libpci=false` removes.
+- Dawn's `libvulkan` load: WebGPU reports no adapter.
+- Component-delivered libraries (on-device ML, shape detection, SODA, WebNN
+  LiteRT) are absent because Hydrogen ships no component updates.
+
+**Rejected.**
+
+- Static Mesa (llvmpipe): Mesa's gallium and LLVM bring a GCC C++ runtime
+  beside Chromium's libc++ and an internal driver loader. Upstream supports
+  neither in one static image, and Mesa pulls X11, xcb and libdrm.
+- Hardware GPU and VA-API (`use_vaapi=false`): vendor drivers and libva
+  drivers are runtime-loaded modules.
+- In-process GPU (`--in-process-gpu`) to avoid loading: weakens process
+  isolation (owner constraint).
+
+**Impact.** WebGL vendor and renderer strings become SwiftShader's on amd64,
+as they already are on arm64 and on Reactor. bctl's honest-persona rule
+accepts that, and its GPU work stays deferred. `navigator.gpu` returns no
+adapter.
+
+### Certificates without NSS
+
+**Decision:** set `use_nss_client_certs=false` and
+`use_nss_server_certs=false` (`crypto/features.gni:9-18`). `use_nss_certs`
+follows. Server authentication uses the Chrome Root
+Store compiled into `TrustStoreChrome` and the builtin verifier, with no
+platform store. `chrome_root_store_only` is already true on Linux
+(`net/features.gni:56`). TLS and WebCrypto stay on BoringSSL.
+
+Upstream assumes NSS on Linux in two places:
+
+1. `net/cert/internal/system_trust_store.cc:251-430` defines
+   `CreateSslSystemTrustStoreChromeRoot` for NSS, macOS, Fuchsia, Windows
+   and Android only, so the Cloud product fails to link. Add a Linux branch
+   that returns the upstream `CreateChromeOnlySystemTrustStore` (line 220),
+   which already builds the trust store with a null platform store.
+2. `ProfileNetworkContextService::CreateClientCertStore` ends in
+   `#error Unknown platform.`
+   (`chrome/browser/net/profile_network_context_service.cc:1281-1307`). Add
+   the Android shape for Linux: `GetWrappedCertStore` over
+   `net::ClientCertStoreEmpty`. Only the headed `chrome` compiles it.
+
+The rest is already guarded. `crypto::EnsureNSPRInit` is under
+`USE_NSS_CERTS` (`content/browser/browser_main_loop.cc:592`), and
+`net/BUILD.gn:1687-1720` drops the NSS sources and configuration. E-NSS-1
+finds any compile fallout outside these two files.
+
+**What is lost:**
+
+- Trust anchors that users or administrators added to NSS databases such as
+  `~/.pki/nssdb`. The `CAPlatformIntegrationEnabled` policy
+  (`components/policy/resources/templates/policy_definitions/CertificateManagement/CAPlatformIntegrationEnabled.yaml`)
+  has nothing to read. The headed product can trust a local root through the
+  `CACertificates` policy (`CACertificates.yaml` in the same directory).
+  `headless_shell` reads no policy.
+- Client certificates from NSS databases, PKCS#11 tokens and smart cards
+  through `SECMOD_LoadUserModule`, and PKCS#12 import. A server that
+  requests a client certificate gets none.
+- The NSS sections of the certificate manager.
+
+Nothing in the Cloud capture workflow or bctl's named workflows uses those.
+Root store contents, CT enforcement and CRLSet handling are unchanged.
+
+This matches the fleet's NSS- and OpenSSL-free direction.
+[manganese](https://github.com/laputa-systems/manganese/tree/29a24c9ab27d920cfe831157d273aea28e69c246/crates)
+already has an NSS-free Rust stack: `cert-verify` on the owned webpki fork
+and graviola, whose `data/trust-data.txt` records Chrome
+`156.0.8078.79`, Chrome Root Store version 40 and the CT log list, and
+`tls-client` on the owned rustls fork with graviola. It does not replace
+Chromium's C++ network stack. Its trust data and the Chromium build carry the
+same root store version, so their anchor sets can be compared directly.
+
+### Static runtime, sandbox and zygote
+
+The owner requires the sandbox, zygote, seccomp-bpf policies, namespace and
+setuid sandboxes, and site and process isolation to stay as they are. These
+options are rejected:
+
+| Option | Reason |
+| --- | --- |
+| `--no-sandbox`, running the browser as root | Removes the sandbox. Cloud runs as root, so its setup must start the browser as an unprivileged user. |
+| `--no-zygote`, `--single-process` | Removes fork-without-exec isolation or process isolation |
+| `--disable-seccomp-filter-sandbox`, `use_seccomp_bpf=false` | Removes seccomp-bpf |
+| New syscalls or parameter rules in a policy for the static runtime | Relaxes a policy |
+| `--in-process-gpu`, in-process network service | Moves a sandboxed service into the browser process |
+
+**What static linking changes.** Process start differs. Sandboxed execution
+does not.
+
+- **Start, before any sandbox.** The kernel maps one `ET_DYN` image with no
+  `PT_INTERP`. `rcrt1.o` applies relative and `DT_RELR` relocations
+  without syscalls (musl `ldso/dlstart.c`). `static_init_tls` maps the
+  initial TLS block with one anonymous `mmap` when the executable's TLS
+  exceeds musl's built-in block, then `__init_tp` sets the thread pointer
+  and calls `set_tid_address` (musl `src/env/__init_tls.c:14-22,82-149`).
+  The dynamic loader makes the same calls through its own allocator. No
+  shared object is opened or mapped. The browser, zygote,
+  GPU and utility processes engage seccomp after start, and renderers fork
+  from an already initialized zygote image.
+- **After the sandbox engages.** Thread creation is the same libc code:
+  `mmap`, the guard `mprotect`, `clone` with the flag set
+  `musl-seccomp-clone-detached.patch` already allows, and the `membarrier`
+  registration `musl-seccomp-membarrier.patch` already allows. `dlopen`,
+  `dlsym` and `dladdr` become userspace stubs that make no syscall, so a
+  library load no longer reaches the policy or the broker. vDSO clock reads, PartitionAlloc's
+  replacement of `malloc`, and musl's internal allocator are the same code
+  in `libc.a` and `libc.so`.
+- **Stack guard on fork.** `--change-stack-guard-on-fork=enable` rewrites the
+  x86-64 thread control block canary at `%fs:0x28`. The block layout is
+  the same in static and dynamic musl.
+- **Paths.** `FILE_MODULE` and `DIR_MODULE` resolve through
+  `/proc/self/exe` (`base/base_paths_posix.cc:41`), so packs, ICU data and
+  locales are found as before, and the zygote re-executes the same file.
+  musl's static `dladdr` always returns 0, which affects only diagnostics:
+  in-process stack symbolization (`base/debug/stack_trace_posix.cc:268`),
+  the sampling profiler and memory instrumentation.
+- **RELRO.** musl applies `PT_GNU_RELRO` in its dynamic loader only.
+  `crt/rcrt1.c`, `ldso/dlstart.c` and `src/env/__libc_start_main.c`
+  never call `mprotect`, so a static PIE keeps its relocated read-only
+  data writable. That is a hardening regression for every fleet static PIE,
+  not a sandbox change. E-RT-2 confirms it. The fix belongs in Stuff's musl
+  image, the owned producer, and the browser waits for it.
+- **Setuid fallback.** `chrome_sandbox` becomes static in the helpers lane.
+  Content finds it through `CHROME_DEVEL_SANDBOX` or
+  `<exe dir>/chrome-sandbox` (`sandbox/linux/suid/client/setuid_sandbox_host.cc:110-138`).
+  The package ships it as `chrome_sandbox`, so a host without unprivileged
+  user namespaces installs it root-owned and setuid and names it through
+  `CHROME_DEVEL_SANDBOX`.
+
+**Proof of no relaxation.** A candidate passes only with all three:
+
+1. **Source.** The eight existing musl sandbox patches
+   (`musl-seccomp-clone-detached`, `musl-seccomp-membarrier`, `musl-seccomp-sched-get`, `musl-pwritev2-sandbox`, `musl-gpu-pwritev2-sandbox`, `musl-gpu-sched-affinity-errno`, `musl-gpu-sandbox-broker-tsync`, `musl-sandbox-cmsg-sign-compare`)
+   stay byte-identical. The static slices add no patch under `sandbox/`,
+   `content/zygote/`, `content/common/*sandbox_hook*` or
+   `services/*/*sandbox_hook*`. Diff the prepared tree against the
+   control tree over those paths.
+2. **Process state.** Renderers show `NoNewPrivs: 1`, `Seccomp: 2` and
+   their own PID, user and network namespaces. GPU and utility processes show
+   `Seccomp: 2`. The three-instance, 180-second load run reports no
+   `Target.targetCrashed` and no `SIGSYS` exit.
+3. **Syscall census.** Run the same fixture workload on the dynamic r2
+   control and the candidate. Record each sandboxed process type's syscall
+   numbers and error returns from outside the sandbox with `perf trace -s`
+   or a `raw_syscalls` bpftrace probe. The candidate's set must be a subset
+   of the control's, and any `EPERM`, `ENOSYS` or `SIGSYS` seen only in
+   the candidate fails it.
+
+**Crashpad.** The handler becomes static in the helpers lane. The client side
+changes too: `ProcessReaderLinux::InitializeModules`
+(`third_party/crashpad/crashpad/snapshot/linux/process_reader_linux.cc:424-500`)
+finds modules only through `DT_DEBUG` and the loader's `r_debug`. A static
+PIE has no loader to fill `r_debug`, so the function returns with no
+modules and the minidump has no `chrome` module or build ID. Patch it to
+record the executable found through `AT_PHDR` before the `DT_DEBUG`
+lookup, keeping the `r_debug` walk for dynamic processes (E-CR-1). The
+Cloud product keeps the existing `headless-no-crashpad-*` patches and has no
+handler. CHB-37 still owns Crashpad scope.
+
+### Fonts, ICU and data files
+
+- `headless_shell` under `build/args/headless.gn` embeds ICU
+  (`icu_use_data_file=false`), V8 startup data
+  (`v8_use_external_startup_data=false`) and resources
+  (`headless_use_embedded_resources=true`). Its package is the executable,
+  the `fonts/` tree, `fontconfig/` and a POSIX sh launcher that exports
+  `FONTCONFIG_FILE` and `FONTCONFIG_PATH`.
+- The headed `chrome` keeps `icudtl.dat`, `v8_context_snapshot.bin`, `snapshot_blob.bin`,
+  the packs and the en-US locale beside the executable.
+- Both use bundled fontconfig (`use_bundled_fontconfig=true`) with the
+  package's Noto tree. No launcher sets `LD_LIBRARY_PATH`. The packaging lane
+  owns the launcher and archive layout.
+- Name resolution, `/etc/hosts` and `/etc/passwd` behave as before: musl
+  reads them directly in both link modes and has no name-service modules.
+
+### Build strategy
+
+Owner direction, 2026-12-12: no multi-hour build per experiment.
+
+1. Keep one prepared source tree on threadripper, one persistent output
+   directory per configuration, and the builder's ccache volume between
+   runs. Never wipe an output directory between slices.
+2. Build only the target a slice needs: the two helpers, then
+   `//headless:headless_shell`, then `//chrome:chrome`.
+3. Make `headless_shell` with the headless platform and SwiftShader the first
+   browser checkpoint. The headed product comes later as a separate product.
+4. Use debug-free, non-official arguments for feasibility:
+   `is_official_build=false`, `use_thin_lto=false`, `chrome_pgo_phase=0`, `symbol_level=0`.
+   Build each product officially once, at final qualification.
+5. Settle runtime questions with small fixtures, as the preflight did, before
+   touching a browser build.
+
+GN arguments that set global defines or flags change every compile command:
+`use_glib`, `use_udev` (`build/config/BUILD.gn:54-62`),
+`is_official_build`, `use_thin_lto` and `symbol_level`. Fix them
+when an output directory is created and never flip them inside it. The
+incremental knobs are the ones confined to buildflag headers or target graphs:
+`use_nss_*`, `angle_*`, `enable_swiftshader`, `use_wayland_gbm`, `use_system_libffi`
+and the executable-scoped static link configuration. GN wraps compiles in
+ccache but not links, so every relink costs its full time.
+
+| Output directory | Arguments | Used by |
+| --- | --- | --- |
+| `headless-static` | `headless-release`, already debug-free and non-official, plus the incremental knobs | S2, S3 |
+| `chromium-wayland-static` | `chromium-wayland-release` pure branch on amd64 with the debug-free overrides | S4 |
+| `<profile>-official` | The release profile with static settings | S6 only |
+
+Recorded data points bound the estimates below: a near-cold official arm64
+Helium build took 8680 seconds at 17 jobs
+([CHB-11 arm64 smoke](chb11-arm64-smoke.md)), and an incremental
+native-adblock change took 494 Ninja steps and 14 minutes including the
+ThinLTO link ([Helium adblock-rust](helium-adblock-rust.md#first-native-build-2026-11-10)).
+The helpers lane reports measured wall time per step. Replace these estimates
+with it.
+
+### Experiments
+
+Each experiment names the cheapest test that settles it.
+
+| ID | Question | Cheapest decisive test | Pass |
+| --- | --- | --- | --- |
+| E0 | Can Cloud run a static ELF under a sandbox? | In Cloud, as an unprivileged user, run a static fixture that calls `unshare(CLONE_NEWUSER\|CLONE_NEWPID\|CLONE_NEWNET)`, sets `PR_SET_NO_NEW_PRIVS` and installs a seccomp filter. If user namespaces fail, retry through a root-owned mode-4755 static helper. | One path creates the namespaces and installs the filter. Otherwise Cloud capture stays parked, because linkage cannot fix it. |
+| E-RT-1 | Does PartitionAlloc's `malloc` replacement link statically? | Fixture that defines the `malloc` family as the shim does and calls `strdup`, `getline` and `pthread_create`, linked `-static-pie` against the pinned `libc.a` | No duplicate symbol, and every public allocation reaches the replacement. The shim's glibc symbols stay excluded (`allocator_shim.cc:53`). |
+| E-RT-2 | Is RELRO applied in a static PIE? | Fixture with a function-pointer table in `.data.rel.ro` that prints its `/proc/self/maps` permissions and writes the table | Expected to fail (writable). Fix in Stuff's musl image, then rerun. |
+| E-BC-1 | Does Reactor execute a static PIE? | Boot the preflight C fixture in a Reactor guest through bctl's harness. Its exec path starts an `ET_DYN` image without `PT_INTERP` at its entry point ([`kernel/nanos/src/unix/exec.c:1378-1397`](https://github.com/joshuarli/bctl/blob/7dc3f621aa5a9ac1aae39469c75f9f5a563dd7d0/kernel/nanos/src/unix/exec.c#L1378-L1397)). | Fixture output with no loader in the image |
+| E-G1 | How does the browser behave when every GL load fails? | On an extracted amd64 r2 copy, delete Mesa's EGL and GLES libraries, `libgallium`, `libvulkan.so.1` and `libvk_swiftshader.so`. Run the headless CDP page, screenshot and Onefile capture, and read `SystemInfo.getInfo` feature status. No build. | Capture and screenshot succeed with software compositing and no GPU process crash loop |
+| E-G2 | Does SwiftShader link as ANGLE's Vulkan? | First `gn desc` on `headless_shell` for its dependency graph, then the S3 build | `swiftshader_libvulkan_static` in the graph, no unresolved Vulkan symbol, and a WebGL fixture whose unmasked renderer names SwiftShader with `libvk_swiftshader.so` and `vk_swiftshader_icd.json` absent |
+| E-G4 | Which SwiftShader mode should the headed product pass? | Run the amd64 r2, which ships SwiftShader, in the Sway fixture ([Linux](linux.md)) twice: with `--use-angle=swiftshader-webgl` and with `--use-angle=swiftshader`. Compare `SystemInfo.getInfo` feature status, the bctl page suite's rendering and frame time, and GPU process `Seccomp: 2`. No build. | Picks the switch the product passes |
+| E-NSS-1 | What else assumes NSS on Linux? | In `headless-static`, `gn gen` with `use_nss_*=false`, then compile `//net`, `//services/cert_verifier` and `//content/browser`. Repeat for `//chrome/browser/net` in S4. | Only the two patched files fail before the patches, and `gn desc` lists no NSS, NSPR or SMIME library |
+| E-NSS-2 | Does TLS behave as designed? | A self-signed loopback origin, a public origin reachable from Cloud setup egress, a `CACertificates` root (headed), and a server that requests a client certificate | Rejected with `ERR_CERT_AUTHORITY_INVALID`, trusted, trusted, and handshake without a client certificate |
+| E-CR-1 | Does a static client's minidump name its module? | After the Crashpad patch, crash a renderer with CDP `Page.crash` in the headed build | The minidump lists `chrome` with the ELF's build ID |
+| E-HS-1 | Does `headless_shell` build with the Hydrogen patch set? | `gn gen`, `ninja -n headless_shell` and `gn desc out/headless-static //headless:headless_shell libs --all` | A finite step count, no new patch, and every listed library has a pinned static archive |
+
+### Slice order
+
+| Slice | Target and change | Gate | Expected rebuild cost |
+| --- | --- | --- | --- |
+| S0 | Fixtures and probes: E0, E-RT-1, E-RT-2, E-BC-1, E-G1, E-G4 | Each experiment's pass condition | Seconds to minutes, with no Chromium build |
+| S1 | Helpers (other lane): `chrome_sandbox` and the Crashpad handler | [Helpers-first preflight](#helpers-first-preflight) | Minutes once the tree is prepared |
+| S2 | **First checkpoint.** Static `headless_shell` with `use_nss_*=false`, the trust-store patch, static expat, the llvmpipe patch dropped and the static executable configuration. SwiftShader is not yet linked, so WebGL is unavailable. | `verify-static-elf --trace` passes with no `PT_INTERP` or `DT_NEEDED`. The executable starts in a runtime with no musl loader or host libc. The sandbox proof above passes. `/json/version` answers, a loopback page evaluates, Onefile captures byte-identical images, and `Browser.close` exits 0 with no survivors. | Warm `headless-release` objects: `headless_shell`-only objects, the consumers of the changed buildflag headers and a relink, tens of minutes. Cold: one non-official compile, about two hours. |
+| S3 | SwiftShader linked through ANGLE in `headless_shell` (E-G2) | S2 gates plus SwiftShader WebGL, GPU process `Seccomp: 2`, and no shared-object opens in an `openat` trace | SwiftShader and ANGLE Vulkan objects plus a relink, roughly 10 to 30 minutes |
+| S4 | Headed static `chrome` for bctl: pure branch on amd64, `use_wayland_gbm=false`, static `libffi_pic.a` and `libxkbcommon.a`, both NSS patches, the Crashpad patch, and the E-G4 compositing choice | S3 gates, the Sway fixture checks (window, rendering, sandbox, shutdown), keyboard input, E-CR-1, E-NSS-2, and bctl's Reactor browser suite | One non-official compile, since the global defines change, then incremental |
+| S5 | Consumer pins: the extensions R0 setup check and R3 capture in Cloud on the S3 archive, and bctl's image on the S4 archive | The consumers' own gates | None |
+| S6 | Final qualification: one official ThinLTO and PGO build per product | All gates on the official bytes, with executed link traces and archive-bound receipts | One full official build per product |
+
+S2 is the first measurable checkpoint: a static executable that passes the
+fleet verifier and captures a page under the normal sandbox. Linux arm64
+Hydrogen follows S4 with the same arguments when its lane resumes. Helium
+follows the Chromium decisions only if it still ships after CHB-21.
+
+**Consumer impact.** `headless_shell` answers `/json/version` as
+`HeadlessChrome/156.0.8078.79`
+(`headless/lib/browser/headless_browser_impl.cc:67,93`). It writes
+`DevToolsActivePort` under `--user-data-dir`
+(`headless/lib/browser/headless_devtools.cc:142`), which the extensions
+launcher reads. It has no `//chrome` layer: no native adblock, extensions or
+preferences. The extensions pin must accept that identity, or Cloud waits for
+S4's `chrome --headless` with the `Chrome/` identity. The owner
+decides which product Cloud pins.
+
 ## Bounded link proof
 
 The current Chromium amd64 lock's Clang 24.0.0git archive
