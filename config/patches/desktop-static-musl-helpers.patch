@@ -36,32 +36,9 @@ index 0000000..715211b
 @@ -0,0 +1,5 @@
 +declare_args() {
 +  # Sysroot holding the pinned Clang-built musl libc.a and CRT objects. When
-+  # set, the native Linux helper executables link as static PIEs against it.
++  # set, chrome_sandbox links as a static PIE against it.
 +  static_musl_sysroot = ""
 +}
-diff --git a/components/crash/core/app/BUILD.gn b/components/crash/core/app/BUILD.gn
-index 9223352..4e16846 100644
---- a/components/crash/core/app/BUILD.gn
-+++ b/components/crash/core/app/BUILD.gn
-@@ -6,6 +6,7 @@
- assert(!is_fuchsia)
- 
- import("//base/debug/debug.gni")
-+import("//build/config/linux/static_musl.gni")
- import("//components/gwp_asan/buildflags/buildflags.gni")
- 
- if (is_android) {
-@@ -312,6 +313,10 @@ if (is_mac || is_android || is_linux || is_chromeos) {
-       # recorder was enabled.
-       deps += [ "//components/allocation_recorder/crash_client" ]
-     }
-+
-+    if (static_musl_sysroot != "") {
-+      configs += [ "//build/config/linux:static_musl_executable" ]
-+    }
-   }
- }
- 
 diff --git a/sandbox/linux/BUILD.gn b/sandbox/linux/BUILD.gn
 index 05a65d2..a902919 100644
 --- a/sandbox/linux/BUILD.gn

@@ -3,7 +3,7 @@
 ARG GLIBC_IMAGE=debian@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251
 ARG BASE_IMAGE=alpine@sha256:d56c381f961d307a21b3ca004cf1e3910f106644aefb1f43e654c8a56c4fd395
 ARG TARGET_ARCH=amd64
-ARG STATIC_MUSL_IMAGE=ghcr.io/joshuarli/musl-toolchain@sha256:5f6f992eb3c671fde7f41bdd93b07da10ba96bb5a476d99544ad21d6f0dfe9f7
+ARG STATIC_MUSL_IMAGE=ghcr.io/joshuarli/musl-toolchain@sha256:b546c5462504b0d4c30c5eef39e4b68ae46e9aee829db68e0ee09ea9b746b6d9
 FROM scratch AS locked-apks
 FROM ${STATIC_MUSL_IMAGE} AS static-musl
 FROM ${GLIBC_IMAGE} AS host-runtime-amd64

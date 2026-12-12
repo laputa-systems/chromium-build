@@ -157,10 +157,10 @@ class StaticHelpersTest(unittest.TestCase):
     def test_archive_and_link_evidence_are_both_required(self):
         source = "1" * 40
         arch = "amd64"
-        modes = {"chrome_sandbox": 0o4755, "chrome_crashpad_handler": 0o755}
+        modes = {"chrome_sandbox": 0o4755}
         cases = {
             "complete": None,
-            "missing helper": "archive is missing chrome_crashpad_handler",
+            "missing helper": "archive is missing chrome_sandbox",
             "wrong ELF machine": "expected amd64 ELF machine",
             "missing provenance": "provenance.json is missing",
             "wrong archive mode": "package mode differs",
@@ -184,7 +184,7 @@ class StaticHelpersTest(unittest.TestCase):
                 payloads["package-manifest.json"] = json.dumps(manifest).encode()
                 with tarfile.open(archive, "w:xz") as bundle:
                     for name, payload in payloads.items():
-                        if case == "missing helper" and name == "chrome_crashpad_handler":
+                        if case == "missing helper" and name == "chrome_sandbox":
                             continue
                         member = tarfile.TarInfo(f"{archive_root}/{name}")
                         member.size = len(payload)
@@ -206,7 +206,7 @@ class StaticHelpersTest(unittest.TestCase):
                                 for name in modes},
                 }
                 if case == "wrong linked digest":
-                    evidence["helpers"]["chrome_crashpad_handler"]["sha256"] = "0" * 64
+                    evidence["helpers"]["chrome_sandbox"]["sha256"] = "0" * 64
                 if case != "missing provenance":
                     provenance.write_text(json.dumps(evidence))
                 for name in modes:
@@ -218,10 +218,11 @@ class StaticHelpersTest(unittest.TestCase):
                       patch.object(static_package_helpers, "run_verifier") as verify_elf):
                     if failure is None:
                         static_package_helpers.verify(archive, arch, source, verifier, provenance)
-                        checked = [call.args[1] for call in verify_elf.call_args_list]
-                        self.assertEqual([path.name for path in checked[0]], list(modes))
-                        self.assertEqual([args[0] for args in checked[1:]], ["--trace", "--trace"])
-                        self.assertEqual([args[-1].name for args in checked[1:]], list(modes))
+                        verify_elf.assert_called_once()
+                        args = verify_elf.call_args.args[1]
+                        self.assertEqual(args[:5], ["--machine", "x86_64", "--sha256", digests["chrome_sandbox"], "--trace"])
+                        self.assertEqual(args[5].name, "chrome_sandbox.link")
+                        self.assertEqual(args[6].name, "chrome_sandbox")
                     else:
                         with self.assertRaisesRegex(runtime_install.InstallError, failure):
                             static_package_helpers.verify(archive, arch, source, verifier, provenance)

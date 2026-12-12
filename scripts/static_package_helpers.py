@@ -1,4 +1,4 @@
-"""Verify the two native helpers in a desktop archive against builder link evidence."""
+"""Verify the setuid sandbox in a Chromium desktop archive against builder link evidence."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ MIB = 1024 * 1024
 MANIFEST = "package-manifest.json"
 # Stuff policy commit 41021d63d56cc9343e86954f060d1d1cf576daa4.
 VERIFIER_SHA256 = "fd5290a86575b23431508282379b174850cbe59aed99b5af2584a31e5801e631"
-MUSL_IMAGE = "ghcr.io/joshuarli/musl-toolchain@sha256:5f6f992eb3c671fde7f41bdd93b07da10ba96bb5a476d99544ad21d6f0dfe9f7"
+MUSL_IMAGE = "ghcr.io/joshuarli/musl-toolchain@sha256:b546c5462504b0d4c30c5eef39e4b68ae46e9aee829db68e0ee09ea9b746b6d9"
 
 
 def unique_object(pairs: list[tuple[str, object]]) -> JsonObject:
@@ -99,10 +99,13 @@ def run_verifier(verifier: Path, arguments: list[Path | str]) -> None:
 def verify(archive: Path, architecture: str, source_revision: str, verifier: Path, provenance: Path) -> None:
     if not re.fullmatch(r"[a-f0-9]{40}", source_revision):
         raise InstallError("expected a full producer Git source revision")
-    machine_suffix = {"amd64": "x86_64", "arm64": "aarch64"}[architecture]
-    if not archive.name.endswith(f"-linux-{machine_suffix}-musl.tar.xz"):
+    if architecture != "amd64":
+        raise InstallError("static helper verification is amd64-only")
+    if not archive.name.endswith("-linux-x86_64-musl.tar.xz"):
         raise InstallError(f"archive filename does not match expected architecture {architecture}")
     desktop = desktop_for(archive.name.partition("-")[0])
+    if desktop.name != "chromium":
+        raise InstallError("static helper verification requires a Chromium desktop archive")
     require_regular_file(archive, "archive")
     if archive.stat().st_size > 1024 * MIB:
         raise InstallError("archive exceeds the static helper compressed byte limit")
@@ -115,7 +118,7 @@ def verify(archive: Path, architecture: str, source_revision: str, verifier: Pat
     verifier_data = read_file(verifier, MIB)
     if hashlib.sha256(verifier_data).hexdigest() != VERIFIER_SHA256:
         raise InstallError("static ELF verifier does not match the pinned Stuff policy")
-    modes = {"chrome_sandbox": 0o4755, desktop.crashpad: 0o755}
+    modes = {"chrome_sandbox": 0o4755}
     with tempfile.TemporaryDirectory(prefix="static-helpers-", dir=os.environ.get("TMPDIR") or None) as directory:
         scratch = Path(directory)
         members = extract_helpers(archive, archive.name.removesuffix(".tar.xz"),
@@ -156,7 +159,6 @@ def verify(archive: Path, architecture: str, source_revision: str, verifier: Pat
             if kind != "EXEC" and (kind != "DYN" or not re.search(r"\(FLAGS_1\)[^\n]*\bPIE\b", output)):
                 raise InstallError(f"{name}: expected a native executable or PIE")
             helper_digests[name] = digest
-        run_verifier(pinned_verifier, [scratch / name for name in modes])
 
         evidence = read_object(provenance, MIB)
         lock = Path(__file__).resolve().parents[1] / linux_product.CONFIG_FILES[desktop.name]["inputs"]
@@ -169,7 +171,7 @@ def verify(archive: Path, architecture: str, source_revision: str, verifier: Pat
                 raise InstallError(f"link provenance has the wrong {key}, expected {expected}")
         helpers = evidence.get("helpers")
         if not isinstance(helpers, dict) or helpers.keys() != modes.keys():
-            raise InstallError("link provenance must cover both declared helpers")
+            raise InstallError("link provenance must cover only chrome_sandbox")
         for name, digest in helper_digests.items():
             proof = helpers[name]
             if not isinstance(proof, dict) or proof.get("sha256") != digest:
@@ -180,4 +182,4 @@ def verify(archive: Path, architecture: str, source_revision: str, verifier: Pat
                 raise InstallError(f"{name}: linker trace digest does not match the provenance")
             scratch_trace = scratch / trace.name
             scratch_trace.write_bytes(trace_data)
-            run_verifier(pinned_verifier, ["--trace", scratch_trace, scratch / name])
+            run_verifier(pinned_verifier, ["--machine", "x86_64", "--sha256", digest, "--trace", scratch_trace, scratch / name])

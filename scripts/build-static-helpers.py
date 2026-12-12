@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Link the desktop's native helpers as static PIEs and record their link evidence."""
+"""Link the desktop setuid sandbox as a static PIE and record its link evidence."""
 
 from __future__ import annotations
 
@@ -74,29 +74,28 @@ def main() -> None:
     evidence = metadata / "static-helpers"
     shutil.rmtree(evidence, ignore_errors=True)
     evidence.mkdir(parents=True)
-    helpers = {}
+    helper = "chrome_sandbox"
     environment = dict(os.environ, NINJA_STATUS=EDGE_STATUS)
-    for helper in ("chrome_sandbox", "chrome_crashpad_handler"):
-        (out / helper).unlink(missing_ok=True)
-        result = subprocess.run(
-            [ninja, "-C", str(out), "-d", "keeprsp", "-j", jobs, helper],
-            env=environment,
-            check=False,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
-        (evidence / f"{helper}.ninja.log").write_text(result.stdout, encoding="utf-8")
-        if result.returncode:
-            raise ScriptFailure(f"{helper}: Ninja failed; see {evidence / f'{helper}.ninja.log'}")
-        trace = evidence / f"{helper}.link"
-        trace.write_text(link_trace(result.stdout, helper), encoding="utf-8")
-        shutil.copy2(out / f"{helper}.rsp", evidence / f"{helper}.rsp")
-        info = linux_runtime.inspect_elf(out / helper, out)
-        if info.interpreter is not None or info.needed:
-            raise ScriptFailure(f"{helper}: expected a static executable, found {info.interpreter} {list(info.needed)}")
-        helpers[helper] = {"sha256": digest(out / helper), "trace_sha256": digest(trace)}
-        print(f"static-helpers: {helper} {helpers[helper]['sha256']}")
+    (out / helper).unlink(missing_ok=True)
+    result = subprocess.run(
+        [ninja, "-C", str(out), "-d", "keeprsp", "-j", jobs, helper],
+        env=environment,
+        check=False,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    (evidence / f"{helper}.ninja.log").write_text(result.stdout, encoding="utf-8")
+    if result.returncode:
+        raise ScriptFailure(f"{helper}: Ninja failed; see {evidence / f'{helper}.ninja.log'}")
+    trace = evidence / f"{helper}.link"
+    trace.write_text(link_trace(result.stdout, helper), encoding="utf-8")
+    shutil.copy2(out / f"{helper}.rsp", evidence / f"{helper}.rsp")
+    info = linux_runtime.inspect_elf(out / helper, out)
+    if info.interpreter is not None or info.needed:
+        raise ScriptFailure(f"{helper}: expected a static executable, found {info.interpreter} {list(info.needed)}")
+    proof = {"sha256": digest(out / helper), "trace_sha256": digest(trace)}
+    print(f"static-helpers: {helper} {proof['sha256']}")
     atomic_json(
         evidence / "provenance.json",
         {
@@ -106,7 +105,7 @@ def main() -> None:
             "architecture": architecture,
             "musl_image": musl_image,
             "clang_sha256": lock["toolchain"]["architectures"][architecture]["archive_sha256"],
-            "helpers": helpers,
+            "helpers": {helper: proof},
         },
     )
     print(f"static-helpers: link evidence in {evidence}")
