@@ -102,8 +102,8 @@ To release, after CI is green on the default branch:
 jit=$(gh api -X POST repos/laputa-systems/chromium-build/actions/runners/generate-jitconfig \
   -f name="m1-max-release-$(date +%s)" -F runner_group_id=1 -f work_folder=_work \
   -f 'labels[]=self-hosted' -f 'labels[]=macOS' -f 'labels[]=ARM64' -f 'labels[]=chromium-release')
-runner_id=$(printf '%s' "$jit" | jq -r .runner.id)
-printf '%s' "$jit" | jq -r .encoded_jit_config | ssh m1-max '~/actions-runner-chromium/bin/start-jit-runner'
+runner_id=$(printf '%s' "$jit" | jaq -r .runner.id)
+printf '%s' "$jit" | jaq -r .encoded_jit_config | ssh m1-max '~/actions-runner-chromium/bin/start-jit-runner'
 unset jit
 gh workflow run release.yml --repo laputa-systems/chromium-build --ref master
 ```
