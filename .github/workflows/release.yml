@@ -50,14 +50,14 @@ jobs:
   build:
     name: Build (aarch64-apple-darwin)
     needs: preflight
-    runs-on: xcode-27
-    timeout-minutes: 360
+    runs-on: [self-hosted, macOS, ARM64, chromium-release]
+    timeout-minutes: 720
     permissions:
       contents: read
     outputs:
       version: ${{ steps.package.outputs.version }}
     env:
-      CHROMIUM_WORK_ROOT: /Volumes/dev/d/chromium-build/.work/macos-arm64
+      CHROMIUM_WORK_ROOT: /Users/Shared/d/chromium-build/.work/macos-arm64
       MACOS_COMPILER_CACHE: off
       MACOS_MIN_FREE_GB: "80"
       MACOS_POST_FETCH_MIN_FREE_GB: "40"
@@ -66,35 +66,51 @@ jobs:
       MACOS_SKIP_ACCEPTANCE: "1"
       MACOS_INPUT_DOWNLOAD_WORKERS: "16"
       MACOS_INPUT_ENTRY_WORKERS: "4"
-      RUSTUP_HOME: /Volumes/dev/d/chromium-build/.work/macos-arm64/tools/rustup
-      CARGO_HOME: /Volumes/dev/d/chromium-build/.work/macos-arm64/cache/cargo
+      RUSTUP_HOME: /Users/Shared/d/chromium-build/.work/macos-arm64/tools/rustup
+      CARGO_HOME: /Users/Shared/d/chromium-build/.work/macos-arm64/cache/cargo
+      BUILDLIB_CACHE: /Users/Shared/d/buildlib-cache
+      UV_PYTHON_DOWNLOADS: never
+      UV_PYTHON_PREFERENCE: only-system
 
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+
+      - uses: laputa-systems/buildlib/setup@e17359d523dcc5eaa2639e675b98c40b3a17294d # v0.3.1 [pin:v0.5.0]
+        with:
+          tools: cpython
+          lock: .github/tools.lock.json
+
       - name: Clone the exact dispatched commit
         shell: bash
         run: |
           set -euo pipefail
-          sudo mkdir -p /Volumes/dev/d
-          sudo chown "$(id -u):$(id -g)" /Volumes/dev /Volumes/dev/d
+          if [ -e /Users/Shared/d/chromium-build ]; then
+            chmod -R u+w /Users/Shared/d/chromium-build
+            rm -rf /Users/Shared/d/chromium-build
+          fi
+          mkdir -p /Users/Shared/d
           git clone --no-checkout --depth=1 --no-tags --filter=blob:none \
             "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" \
-            /Volumes/dev/d/chromium-build
-          git -C /Volumes/dev/d/chromium-build fetch --depth=1 origin "$GITHUB_SHA"
-          git -C /Volumes/dev/d/chromium-build checkout "$GITHUB_SHA"
-          test "$(git -C /Volumes/dev/d/chromium-build rev-parse HEAD)" = "$GITHUB_SHA"
+            /Users/Shared/d/chromium-build
+          git -C /Users/Shared/d/chromium-build fetch --depth=1 origin "$GITHUB_SHA"
+          git -C /Users/Shared/d/chromium-build checkout "$GITHUB_SHA"
+          test "$(git -C /Users/Shared/d/chromium-build rev-parse HEAD)" = "$GITHUB_SHA"
 
       - name: Claim the policy work root
-        working-directory: /Volumes/dev/d/chromium-build
+        working-directory: /Users/Shared/d/chromium-build
         shell: bash
         run: |
           set -euo pipefail
           python3 scripts/verify_macos_ci.py claim-work-root \
-            --repo-root /Volumes/dev/d/chromium-build \
-            --work-root /Volumes/dev/d/chromium-build/.work/macos-arm64
+            --repo-root /Users/Shared/d/chromium-build \
+            --work-root /Users/Shared/d/chromium-build/.work/macos-arm64
 
       - name: Resolve locked input cache key
         id: input_cache_key
-        working-directory: /Volumes/dev/d/chromium-build
+        working-directory: /Users/Shared/d/chromium-build
         shell: bash
         run: |
           set -euo pipefail
@@ -105,12 +121,12 @@ jobs:
         id: restore_inputs
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: /Volumes/dev/d/chromium-build/.work/macos-arm64/inputs
+          path: /Users/Shared/d/chromium-build/.work/macos-arm64/inputs
           key: ${{ steps.input_cache_key.outputs.key }}
 
       - name: Fetch locked Chromium inputs
         id: fetch_inputs
-        working-directory: /Volumes/dev/d/chromium-build
+        working-directory: /Users/Shared/d/chromium-build
         shell: bash
         run: |
           set -euo pipefail
@@ -118,50 +134,50 @@ jobs:
           ./chromium-build --platform macos --arch arm64 --profile macos-release fetch
 
       - name: Run full-build host preflight
-        working-directory: /Volumes/dev/d/chromium-build
+        working-directory: /Users/Shared/d/chromium-build
         shell: bash
         run: |
           set -euo pipefail
           unset CCACHE_DIR SCCACHE_DIR RBE_service GOMA_service RECLIENT_service SISO_service || true
           ./chromium-build --platform macos --arch arm64 --profile macos-release smoke-preflight
           python3 scripts/verify_macos_ci.py verify-preflight \
-            --work-root /Volumes/dev/d/chromium-build/.work/macos-arm64 \
+            --work-root /Users/Shared/d/chromium-build/.work/macos-arm64 \
             --minimum-free-gb 80
 
       - name: Cache locked Chromium inputs
         if: steps.fetch_inputs.outcome == 'success' && steps.restore_inputs.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: /Volumes/dev/d/chromium-build/.work/macos-arm64/inputs
+          path: /Users/Shared/d/chromium-build/.work/macos-arm64/inputs
           key: ${{ steps.input_cache_key.outputs.key }}
 
       - name: Apply locked source preparation
-        working-directory: /Volumes/dev/d/chromium-build
+        working-directory: /Users/Shared/d/chromium-build
         shell: bash
         run: |
           set -euo pipefail
           ./chromium-build --platform macos --arch arm64 --profile macos-release prepare
 
       - name: Configure the native release graph
-        working-directory: /Volumes/dev/d/chromium-build
+        working-directory: /Users/Shared/d/chromium-build
         shell: bash
         run: |
           set -euo pipefail
           ./chromium-build --platform macos --arch arm64 --profile macos-release configure
           python3 scripts/verify_macos_ci.py verify-configure \
-            --work-root /Volumes/dev/d/chromium-build/.work/macos-arm64
+            --work-root /Users/Shared/d/chromium-build/.work/macos-arm64
 
       - name: Confirm compiler caching is disabled
-        working-directory: /Volumes/dev/d/chromium-build
+        working-directory: /Users/Shared/d/chromium-build
         shell: bash
         run: |
           set -euo pipefail
           ./chromium-build --platform macos --arch arm64 --profile macos-release cache-stats
           python3 scripts/verify_macos_ci.py verify-cache-disabled \
-            --work-root /Volumes/dev/d/chromium-build/.work/macos-arm64
+            --work-root /Users/Shared/d/chromium-build/.work/macos-arm64
 
       - name: Build Chromium for arm64
-        working-directory: /Volumes/dev/d/chromium-build
+        working-directory: /Users/Shared/d/chromium-build
         shell: bash
         run: |
           set -euo pipefail
@@ -171,7 +187,7 @@ jobs:
           ./chromium-build --platform macos --arch arm64 --profile macos-release --jobs "$jobs" build
 
       - name: Sign and audit the finished app bundle
-        working-directory: /Volumes/dev/d/chromium-build
+        working-directory: /Users/Shared/d/chromium-build
         shell: bash
         run: |
           set -euo pipefail
@@ -179,7 +195,7 @@ jobs:
 
       - name: Package the audited app bundle
         id: package
-        working-directory: /Volumes/dev/d/chromium-build
+        working-directory: /Users/Shared/d/chromium-build
         shell: bash
         run: |
           set -euo pipefail
@@ -194,10 +210,11 @@ jobs:
           version: 0.13.7
 
       - name: Assemble the release archive
-        working-directory: /Volumes/dev/d/chromium-build
+        working-directory: /Users/Shared/d/chromium-build
         shell: bash
         env:
           UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/release-venv
+          UV_CACHE_DIR: ${{ runner.temp }}/uv-cache
         run: |
           set -euo pipefail
           uv run --frozen --no-dev python scripts/release_assets.py macos \
@@ -261,7 +278,7 @@ jobs:
           export LC_ALL=C
           archive="chromium-$VERSION-aarch64-apple-darwin.tar.xz"
           manifest="chromium-$VERSION-aarch64-apple-darwin.manifest.json"
-          expected=$(printf '%s\n' "$archive" "$manifest")
+          expected=$(printf '%s\n' "$archive" "$manifest" | sort)
           actual=$(find dist -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)
           if [[ "$actual" != "$expected" ]]; then
             echo "Unexpected release assets:" >&2
