@@ -25,8 +25,8 @@ from script_support import JsonObject
 
 MIB = 1024 * 1024
 MANIFEST = "package-manifest.json"
-# Stuff policy commit 60d43257748adcb05253d72cba85b65e1f031034.
-VERIFIER_SHA256 = "0c39dffa79b666d3a7ff271b10aea9bffa1dd729cd23006d37bbd1e6f0086c83"
+# Stuff policy commit 41021d63d56cc9343e86954f060d1d1cf576daa4.
+VERIFIER_SHA256 = "fd5290a86575b23431508282379b174850cbe59aed99b5af2584a31e5801e631"
 MUSL_IMAGE = "ghcr.io/joshuarli/musl-toolchain@sha256:5f6f992eb3c671fde7f41bdd93b07da10ba96bb5a476d99544ad21d6f0dfe9f7"
 
 
