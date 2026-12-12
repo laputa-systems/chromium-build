@@ -193,6 +193,19 @@ then explicitly selects the setuid path for the second launch. It checks the
 reported sandbox layers and live renderer isolation in both runs. The usual
 browser qualification and acceptance receipt still apply.
 
+### ScopedFD link regression
+
+The prepared Chromium tree provides the `scoped_fd_link_smoke` Ninja target.
+For static verification, select `use_linker_wrapped_close=true` and
+`static_musl_sysroot="/opt/static-musl"` when generating the amd64 musl
+configuration. Omit `use_linker_wrapped_close` to exercise the dynamic
+interposer in a separate output directory.
+
+Run the probe once with no arguments to check raw `close()` and ordinary
+`ScopedFD` destruction. Run it again with `close-owned` and require fatal
+termination with the log `Crashing due to FD ownership violation`. The static
+binary must have no `PT_INTERP` or `DT_NEEDED`.
+
 ## Helium desktop package
 
 The Helium product is a Linux musl desktop build (amd64 and arm64). The image, source
