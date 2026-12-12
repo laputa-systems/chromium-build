@@ -278,7 +278,7 @@ jobs:
           export LC_ALL=C
           archive="chromium-$VERSION-aarch64-apple-darwin.tar.xz"
           manifest="chromium-$VERSION-aarch64-apple-darwin.manifest.json"
-          expected=$(printf '%s\n' "$archive" "$manifest")
+          expected=$(printf '%s\n' "$archive" "$manifest" | sort)
           actual=$(find dist -mindepth 1 -maxdepth 1 -printf '%f\n' | sort)
           if [[ "$actual" != "$expected" ]]; then
             echo "Unexpected release assets:" >&2
