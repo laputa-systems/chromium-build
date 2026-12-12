@@ -664,17 +664,6 @@
       "lock": "config/helium.packages.amd64.lock"
     },
     {
-      "name": "helium/builder_apks/amd64/ccache-4.13.6-r0",
-      "version": "4.13.6-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/ccache-4.13.6-r0.apk",
-      "sha256": "4b2c01553006d065ac89a3fe826efe5053174e20ff6b1f48de2766193fd8673b",
-      "sha512": "5356f279472cc84b7e73e79764cf820d9be96159522050cc5b44261c3291486e034bcf3d2f54c9ff84d984d71dcdc90657f4f8b6bc80ac48b7f85c8187bea098",
-      "size": 513483,
-      "role": "toolchain",
-      "target": "x86_64-unknown-linux-musl",
-      "lock": "config/helium.packages.amd64.lock"
-    },
-    {
       "name": "helium/builder_apks/amd64/cjson-1.7.19-r1",
       "version": "1.7.19-r1",
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/cjson-1.7.19-r1.apk",
@@ -4102,17 +4091,6 @@
       "sha256": "edb009c2331efe54a895468690c46d528ef2907025fc90ca9329950f41b87e61",
       "sha512": "4dc8283ccb24d01e464bc93057ce2e793c3c27b2b0758e8637678f7e81c0aff2450b92f7313ced62673dba81f41d2eabafa946ffe3e54004b778128c332e6a4f",
       "size": 513204,
-      "role": "toolchain",
-      "target": "aarch64-unknown-linux-musl",
-      "lock": "config/helium.packages.arm64.lock"
-    },
-    {
-      "name": "helium/builder_apks/arm64/ccache-4.13.6-r0",
-      "version": "4.13.6-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/ccache-4.13.6-r0.apk",
-      "sha256": "53acd5c5807858f0456257bbeec4667edf911a9646df074f140e3de9499c7134",
-      "sha512": "8b204e857766e09139ec2cb34a36419fd51d834bfc656d004703b4c94b6ed9507a9c5c15791c9e2ad2ab97897cc7b8f8d4f0f4944b2714f0a82fc2067f6c8484",
-      "size": 487863,
       "role": "toolchain",
       "target": "aarch64-unknown-linux-musl",
       "lock": "config/helium.packages.arm64.lock"
@@ -8135,17 +8113,6 @@
       "lock": "config/packages.amd64.lock"
     },
     {
-      "name": "linux/builder_apks/amd64/ccache-4.13.6-r0",
-      "version": "4.13.6-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/ccache-4.13.6-r0.apk",
-      "sha256": "4b2c01553006d065ac89a3fe826efe5053174e20ff6b1f48de2766193fd8673b",
-      "sha512": "5356f279472cc84b7e73e79764cf820d9be96159522050cc5b44261c3291486e034bcf3d2f54c9ff84d984d71dcdc90657f4f8b6bc80ac48b7f85c8187bea098",
-      "size": 513483,
-      "role": "toolchain",
-      "target": "x86_64-unknown-linux-musl",
-      "lock": "config/packages.amd64.lock"
-    },
-    {
       "name": "linux/builder_apks/amd64/cjson-1.7.19-r1",
       "version": "1.7.19-r1",
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/cjson-1.7.19-r1.apk",
@@ -11224,6 +11191,54 @@
       "lock": "config/macos.inputs.lock"
     },
     {
+      "name": "toolchain/buildlib-source",
+      "version": "e17359d523dcc5eaa2639e675b98c40b3a17294d",
+      "url": "https://codeload.github.com/laputa-systems/buildlib/tar.gz/e17359d523dcc5eaa2639e675b98c40b3a17294d",
+      "sha256": "934d9de71c6935eecfded7ea68ee7d37d5f60f60ca127a984b0bf5972abbb3f7",
+      "role": "toolchain",
+      "lock": "Dockerfile"
+    },
+    {
+      "name": "toolchain/kache-engine/aarch64-unknown-linux-musl",
+      "version": "release-d7e00e2c13a2da2c6fefe840e493fe32b8521071",
+      "url": "https://github.com/joshuarli/kache/releases/download/release-d7e00e2c13a2da2c6fefe840e493fe32b8521071/kache-engine-aarch64-unknown-linux-musl-static.tar.xz",
+      "sha256": "f6ad93407fd012399e74d177973bee4bc120e6fc6a4d9277ce0ad4fb858993e6",
+      "size": 3125136,
+      "role": "toolchain",
+      "target": "aarch64-unknown-linux-musl",
+      "lock": "config/linux-tools.lock.json"
+    },
+    {
+      "name": "toolchain/kache-engine/x86_64-unknown-linux-musl",
+      "version": "release-d7e00e2c13a2da2c6fefe840e493fe32b8521071",
+      "url": "https://github.com/joshuarli/kache/releases/download/release-d7e00e2c13a2da2c6fefe840e493fe32b8521071/kache-engine-x86_64-unknown-linux-musl-static.tar.xz",
+      "sha256": "55556776ce00059faa28c7a10768a5aff3dfb1fb541c0b4f59d832d37d97367d",
+      "size": 3671284,
+      "role": "toolchain",
+      "target": "x86_64-unknown-linux-musl",
+      "lock": "config/linux-tools.lock.json"
+    },
+    {
+      "name": "toolchain/kache/aarch64-unknown-linux-musl",
+      "version": "release-d7e00e2c13a2da2c6fefe840e493fe32b8521071",
+      "url": "https://github.com/joshuarli/kache/releases/download/release-d7e00e2c13a2da2c6fefe840e493fe32b8521071/kache-aarch64-unknown-linux-musl-static.tar.xz",
+      "sha256": "83f976972a90340c359581a97b6596a4ee850a532df68080255e9e0d8eb43853",
+      "size": 367060,
+      "role": "toolchain",
+      "target": "aarch64-unknown-linux-musl",
+      "lock": "config/linux-tools.lock.json"
+    },
+    {
+      "name": "toolchain/kache/x86_64-unknown-linux-musl",
+      "version": "release-d7e00e2c13a2da2c6fefe840e493fe32b8521071",
+      "url": "https://github.com/joshuarli/kache/releases/download/release-d7e00e2c13a2da2c6fefe840e493fe32b8521071/kache-x86_64-unknown-linux-musl-static.tar.xz",
+      "sha256": "f60e79db3fc9873acffae27bae3248f9e6da80ee4bcf94da79f3668da4d1828f",
+      "size": 413448,
+      "role": "toolchain",
+      "target": "x86_64-unknown-linux-musl",
+      "lock": "config/linux-tools.lock.json"
+    },
+    {
       "name": "toolchain/llvm-project-source",
       "version": "23.1.5",
       "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/llvm-project-23.1.5.src.tar.xz",
@@ -11447,17 +11462,6 @@
       "sha256": "5d5c394ba9805bc2af0cd7ffee8b66c9e541ff37a5629515cd2d3ce28aa0b5ac",
       "sha512": "3329bb551873792101ba60ff15aa8977702e15ff15152780fae46f1dce154f37138891ac93a01cf020e9686008457ac9fa4936da2ec7bd5853e8bf72cf067cdb",
       "size": 9885432,
-      "role": "toolchain",
-      "target": "x86_64-unknown-linux-musl",
-      "lock": "config/packages.wayland.amd64.lock"
-    },
-    {
-      "name": "wayland/builder_apks/amd64/ccache-4.13.6-r0",
-      "version": "4.13.6-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/ccache-4.13.6-r0.apk",
-      "sha256": "4b2c01553006d065ac89a3fe826efe5053174e20ff6b1f48de2766193fd8673b",
-      "sha512": "5356f279472cc84b7e73e79764cf820d9be96159522050cc5b44261c3291486e034bcf3d2f54c9ff84d984d71dcdc90657f4f8b6bc80ac48b7f85c8187bea098",
-      "size": 513483,
       "role": "toolchain",
       "target": "x86_64-unknown-linux-musl",
       "lock": "config/packages.wayland.amd64.lock"
@@ -14945,17 +14949,6 @@
       "sha256": "edb009c2331efe54a895468690c46d528ef2907025fc90ca9329950f41b87e61",
       "sha512": "4dc8283ccb24d01e464bc93057ce2e793c3c27b2b0758e8637678f7e81c0aff2450b92f7313ced62673dba81f41d2eabafa946ffe3e54004b778128c332e6a4f",
       "size": 513204,
-      "role": "toolchain",
-      "target": "aarch64-unknown-linux-musl",
-      "lock": "config/packages.wayland.arm64.lock"
-    },
-    {
-      "name": "wayland/builder_apks/arm64/ccache-4.13.6-r0",
-      "version": "4.13.6-r0",
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/ccache-4.13.6-r0.apk",
-      "sha256": "53acd5c5807858f0456257bbeec4667edf911a9646df074f140e3de9499c7134",
-      "sha512": "8b204e857766e09139ec2cb34a36419fd51d834bfc656d004703b4c94b6ed9507a9c5c15791c9e2ad2ab97897cc7b8f8d4f0f4944b2714f0a82fc2067f6c8484",
-      "size": 487863,
       "role": "toolchain",
       "target": "aarch64-unknown-linux-musl",
       "lock": "config/packages.wayland.arm64.lock"

@@ -19,7 +19,7 @@ ARCH ?= arm64
 PROFILE ?= macos-release
 IMAGE ?= ungoogled-chromium-builder:153.0.8010.52-$(ARCH)
 WORK_VOLUME ?= ungoogled-chromium-153-work-$(ARCH)
-CACHE_VOLUME ?= ungoogled-chromium-153-ccache-$(ARCH)
+CACHE_VOLUME ?= ungoogled-chromium-153-kache-$(ARCH)
 else ifeq ($(PRODUCT),helium)
 ARCH ?= amd64
 PROFILE ?= helium-wayland-release
@@ -33,7 +33,7 @@ ARCH ?= amd64
 PROFILE ?= headless-debug
 IMAGE ?= ungoogled-chromium-builder:153.0.8010.52-$(ARCH)
 WORK_VOLUME ?= ungoogled-chromium-153-work-$(ARCH)
-CACHE_VOLUME ?= ungoogled-chromium-153-ccache-$(ARCH)
+CACHE_VOLUME ?= ungoogled-chromium-153-kache-$(ARCH)
 endif
 # Ninja parallelism for build steps; empty keeps build.py's default of min(CPUs, 8).
 JOBS ?=
@@ -185,8 +185,7 @@ release-linux:
 	$(CHROMIUM_BUILD) install
 
 cache-stats:
-	$(DOCKER) run --rm --network=none -v $(CACHE_VOLUME):/ccache $(IMAGE) \
-		sh -c 'CCACHE_DIR=/ccache ccache -s'
+	$(CHROMIUM_BUILD) cache-stats
 
 resume-check:
 	$(DOCKER) run --rm --network=none -v $(WORK_VOLUME):/work $(IMAGE) \

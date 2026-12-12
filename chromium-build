@@ -243,7 +243,7 @@ else
     PACKAGE_LOCK="$ROOT/config/packages.$ARCH.lock"
     IMAGE=${IMAGE:-ungoogled-chromium-builder:153.0.8010.52-$ARCH}
     WORK_VOLUME=${WORK_VOLUME:-ungoogled-chromium-153-work-$ARCH}
-    CACHE_VOLUME=${CACHE_VOLUME:-ungoogled-chromium-153-ccache-$ARCH}
+    CACHE_VOLUME=${CACHE_VOLUME:-ungoogled-chromium-153-kache-$ARCH}
 fi
 
 if { [ "$PRODUCT" = helium ] || [ "$PROFILE" = chromium-wayland-release ]; } && [ "$command_name" = install ]; then
@@ -291,9 +291,9 @@ esac
 
 docker_mem_bytes=$(docker info --format '{{.MemTotal}}' 2>/dev/null || echo 0)
 docker_mem_gib=$((docker_mem_bytes / 1073741824))
-ccache_gib=$((docker_mem_gib / 2))
-[ "$ccache_gib" -lt 10 ] && ccache_gib=10
-CCACHE_MAXSIZE="${ccache_gib}G"
+cache_gib=$((docker_mem_gib / 2))
+[ "$cache_gib" -lt 10 ] && cache_gib=10
+KACHE_MAX_SIZE="${cache_gib}GiB"
 
 if [ "$command_name" = image ]; then
     image_args=(
@@ -305,7 +305,7 @@ if [ "$command_name" = image ]; then
         --build-arg LLVM_SIZE="$llvm_size"
         --build-arg LLVM_REVISION="$llvm_revision"
         --build-arg RUST_HOST_LINKER="$rust_host_linker"
-        --build-arg CCACHE_MAXSIZE="$CCACHE_MAXSIZE"
+        --build-arg KACHE_MAX_SIZE="$KACHE_MAX_SIZE"
         --build-arg PRODUCT="$PRODUCT"
         --build-arg PROFILE="$PROFILE"
         --build-arg PURE_RUNTIME_JOBS="${JOBS:-}"
@@ -416,12 +416,12 @@ run_gate() {
         -e ENVIRONMENT_METADATA="/opt/chromium-build-metadata/environment.json" \
         -e SYSTEM_LIBRARY_PREFLIGHT="/opt/chromium-build-metadata/system-library-preflight.json" \
         -e EGL_PLATFORM=surfaceless \
-        -e CCACHE_VOLUME="$CACHE_VOLUME" \
-        -e CCACHE_MAXSIZE="$CCACHE_MAXSIZE" \
+        -e KACHE_VOLUME="$CACHE_VOLUME" \
+        -e KACHE_MAX_SIZE="$KACHE_MAX_SIZE" \
         ${test_environment[@]+"${test_environment[@]}"} \
         ${build_environment[@]+"${build_environment[@]}"} \
         -v "$WORK_VOLUME:/work" \
-        -v "$CACHE_VOLUME:/ccache" \
+        -v "$CACHE_VOLUME:/kache" \
         "$IMAGE" "${script_command[@]}" "$@"
 }
 
@@ -532,7 +532,7 @@ case "$command_name" in
     build) run_gate build.py ;;
     build-target) run_gate build-target.py "$BUILD_TARGET" ;;
     cache-stats)
-        docker run --rm --network=none -v "$CACHE_VOLUME:/ccache" "$IMAGE" ccache --show-stats
+        docker run --rm --network=none -v "$CACHE_VOLUME:/kache" "$IMAGE" kache stats --full
         ;;
     stage-runtime) run_gate stage-runtime.py --chrome "/work/out/$PROFILE/$EXECUTABLE" --output "/work/stage/$PROFILE" ;;
     package) run_gate package-runtime.py --stage "/work/stage/$PROFILE" --output "/work/package/$PROFILE" ;;

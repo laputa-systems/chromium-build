@@ -39,8 +39,8 @@ CONFIG_FILES = {
     },
 }
 CACHE_VOLUMES = {
-    "chromium": "ungoogled-chromium-153-ccache-{arch}",
-    "helium": "ungoogled-chromium-153-ccache-{arch}",
+    "chromium": "ungoogled-chromium-153-kache-{arch}",
+    "helium": "ungoogled-chromium-153-kache-{arch}",
 }
 
 
@@ -153,7 +153,7 @@ def resolve(product: str, arch: str, profile: str | None = None, root: Path | No
     cache_volume = os.environ.get("CHROMIUM_CACHE_VOLUME") or (
         os.environ.get("HELIUM_CACHE") if product == "helium" else ""
     ) or (
-        f"ungoogled-chromium-{chromium_version.split('.')[0]}-ccache-{arch}"
+        f"ungoogled-chromium-{chromium_version.split('.')[0]}-kache-{arch}"
         if product == "chromium" and profile == "chromium-wayland-release"
         else CACHE_VOLUMES[product].format(arch=arch)
     )

@@ -109,7 +109,7 @@ def main() -> None:
         "unclassified_edges": unclassified_edges,
         "glibc_entries": glibc_entries,
         "exception_leaks": exception_leaks,
-        "ccache_runtime_classification": "builder-only",
+        "kache_runtime_classification": "builder-only",
         "classification_counts": classifications,
         "edges": edges,
     }

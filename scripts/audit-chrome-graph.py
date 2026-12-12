@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 TOOLCHAIN = "/opt/chromium-llvm"
-CCACHE = "/usr/bin/ccache"
+KACHE = "/opt/kache/kache"
 
 
 def ffmpeg_bundled(unbundle_report):
@@ -89,7 +89,7 @@ def audit_command_lines(lines):
         "ranlib_commands": 0,
         "assembly_commands": 0,
     }
-    ccache_failures = []
+    kache_failures = []
     compiler_failures = []
     linker_failures = []
     archive_failures = []
@@ -125,12 +125,12 @@ def audit_command_lines(lines):
                 counts["assembly_commands"] += 1
             else:
                 counts["compile_commands"] += 1
-            if not is_assembler(tokens) and CCACHE not in tokens:
-                ccache_failures.append(f"line {number}: compile command omits {CCACHE}")
+            if not is_assembler(tokens) and KACHE not in tokens:
+                kache_failures.append(f"line {number}: compile command omits {KACHE}")
         else:
             counts["link_commands"] += 1
-            if CCACHE in tokens:
-                linker_failures.append(f"line {number}: link command is wrapped by ccache")
+            if KACHE in tokens:
+                linker_failures.append(f"line {number}: link command is wrapped by kache")
             if not any(
                 flag in tokens
                 for flag in (
@@ -143,7 +143,7 @@ def audit_command_lines(lines):
         if not BUNDLED_FFMPEG and "third_party/ffmpeg" in line:
             direct_failures.append(f"line {number}: bundled FFmpeg path in a compiler/link command")
 
-    return counts, direct_failures, ccache_failures, compiler_failures, linker_failures, archive_failures
+    return counts, direct_failures, kache_failures, compiler_failures, linker_failures, archive_failures
 
 
 _COMMAND_LINES = []
@@ -199,7 +199,7 @@ def audit_commands(commands, failures):
         )
     }
     direct_failures = []
-    ccache_failures = []
+    kache_failures = []
     compiler_failures = []
     linker_failures = []
     archive_failures = []
@@ -207,15 +207,15 @@ def audit_commands(commands, failures):
         result_counts, *result_failures = result
         for name, value in result_counts.items():
             counts[name] += value
-        direct, ccache, compiler, linker, archive = result_failures
+        direct, kache, compiler, linker, archive = result_failures
         direct_failures.extend(direct)
-        ccache_failures.extend(ccache)
+        kache_failures.extend(kache)
         compiler_failures.extend(compiler)
         linker_failures.extend(linker)
         archive_failures.extend(archive)
 
     failures.extend(direct_failures)
-    failures.extend(ccache_failures)
+    failures.extend(kache_failures)
     failures.extend(compiler_failures)
     failures.extend(linker_failures)
     failures.extend(archive_failures)
@@ -309,7 +309,7 @@ def main():
         "commands": counts,
         "response_files": response_report,
         "checks": {
-            "ccache_compile_wrapper": not any("ccache" in item for item in failures),
+            "kache_compile_wrapper": not any("kache" in item for item in failures),
             "absolute_chromium_compilers": not any("compiler is not" in item for item in failures),
             "direct_chromium_archives_and_ranlib": not any("archive tool" in item or "ranlib tool" in item for item in failures),
             "ffmpeg_mode": "bundled" if BUNDLED_FFMPEG else "system",

@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def copy_inputs(destination: Path) -> None:
     for relative in (
         *sources_lock.LOCKS.values(), *sources_lock.BUILDER_APK_LOCKS.values(),
+        sources_lock.LINUX_TOOLS_LOCK, sources_lock.LINUX_BUILDER,
         sources_lock.RUST_TOOLCHAIN_SCRIPT, sources_lock.SOURCES_LOCK,
     ):
         target = destination / relative

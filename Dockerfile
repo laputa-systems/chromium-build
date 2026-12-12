@@ -26,7 +26,7 @@ ARG LLVM_SHA256=86d53b33007a35695645e3867589a20f6f8aeedd146331e1a2ec8fd371e05ea2
 ARG LLVM_SIZE=59131228
 ARG LLVM_REVISION=llvmorg-24-init-3796-g20e97c4b-2
 ARG RUST_HOST_LINKER=
-ARG CCACHE_MAXSIZE=10G
+ARG KACHE_MAX_SIZE=10GiB
 
 COPY --from=host-runtime /rootfs/ /
 COPY --from=oci.17166969.xyz/owned-tools@sha256:df23a1a8a44386afea9a5c5325809f2dfb4c6657021a7c8eb839a435354015cb /opt/laputa /opt/laputa
@@ -39,6 +39,15 @@ RUN --network=none --mount=type=bind,from=locked-apks,target=/locked-apks set -e
         exit 1; \
     fi; \
     apk add --no-cache --repositories-file /dev/null "$@"
+ADD --checksum=sha256:934d9de71c6935eecfded7ea68ee7d37d5f60f60ca127a984b0bf5972abbb3f7 https://codeload.github.com/laputa-systems/buildlib/tar.gz/e17359d523dcc5eaa2639e675b98c40b3a17294d /buildlib.tar.gz
+COPY config/linux-tools.lock.json /linux-tools.lock.json
+RUN set -eux; \
+    case "$TARGET_ARCH" in amd64) target=x86_64-unknown-linux-musl ;; arm64) target=aarch64-unknown-linux-musl ;; esac; \
+    mkdir /buildlib /opt/kache; \
+    tar -xf /buildlib.tar.gz -C /buildlib --strip-components=1; \
+    bindir=$(PYTHONPATH=/buildlib/src python3 -m buildlib tools install kache --lock /linux-tools.lock.json --cache /tools --target "$target"); \
+    cp "$bindir/kache" "$bindir/kache-engine" /opt/kache/; \
+    rm -rf /buildlib /tools
 COPY scripts/helium-crt.sh /opt/chromium-build/scripts/helium-crt.sh
 RUN set -eux; \
     if [ "$PRODUCT" = helium ] || { [ "$PROFILE" = chromium-wayland-release ] && [ "$TARGET_ARCH" = arm64 ]; }; then \
@@ -140,7 +149,7 @@ COPY tests/test_browser_test_support.py /opt/chromium-build/tests/test_browser_t
 COPY tests/test_fetch_inputs.py /opt/chromium-build/tests/test_fetch_inputs.py
 COPY tests/test_helium_runtime.py /opt/chromium-build/tests/test_helium_runtime.py
 
-ENV PATH="/opt/chromium-llvm/bin:$PATH" \
+ENV PATH="/opt/chromium-llvm/bin:/opt/kache:$PATH" \
     LIBRARY_PATH=/opt/chromium-llvm/lib \
     CC=/opt/chromium-llvm/bin/clang \
     CXX=/opt/chromium-llvm/bin/clang++ \
@@ -156,13 +165,8 @@ ENV PATH="/opt/chromium-llvm/bin:$PATH" \
     BUILD_NM=/opt/chromium-llvm/bin/llvm-nm \
     BUILD_STRIP=/opt/chromium-llvm/bin/llvm-strip \
     BUILD_OBJCOPY=/opt/chromium-llvm/bin/llvm-objcopy \
-    CCACHE_DIR=/ccache \
-    CCACHE_TEMPDIR=/ccache/tmp \
-    CCACHE_COMPILERCHECK=content \
-    CCACHE_COMPRESS=true \
-    CCACHE_COMPRESSLEVEL=1 \
-    CCACHE_MAXSIZE=${CCACHE_MAXSIZE} \
-    CCACHE_NAMESPACE=${TARGET_ARCH}-${LLVM_SHA256}-compiler-command-v2 \
+    KACHE_CACHE_DIR=/kache \
+    KACHE_MAX_SIZE=${KACHE_MAX_SIZE} \
     STATIC_MUSL_IMAGE=${STATIC_MUSL_IMAGE} \
     RUST_HOST_LINKER=${RUST_HOST_LINKER} \
     CFLAGS=-Wno-unknown-warning-option \

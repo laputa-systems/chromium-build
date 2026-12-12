@@ -7,7 +7,7 @@
     "unclassified_edges",
     "glibc_entries",
     "exception_leaks",
-    "ccache_runtime_classification"
+    "kache_runtime_classification"
   ],
   "proposed_roots": [
     "libEGL.so",
@@ -68,5 +68,5 @@
     "glibc_entries",
     "exception_leaks"
   ],
-  "ccache_runtime_classification": "builder-only"
+  "kache_runtime_classification": "builder-only"
 }

@@ -1,7 +1,7 @@
 {
   "architecture": "amd64",
   "base_release": "3.24.2",
-  "manifest_sha256": "8d63b759d7f0924efcaf81adba279493fed96111ae6510bdc891ba0117ecc771",
+  "manifest_sha256": "403c2b1f24fd058d4d36470af5761e18ba5a034d4509d38834a723ebd10e5e44",
   "repositories": [
     "https://dl-cdn.alpinelinux.org/alpine/v3.24/main",
     "https://dl-cdn.alpinelinux.org/alpine/v3.24/community"
@@ -35,7 +35,6 @@
     "ca-certificates-bundle-20260909-r0",
     "cairo-1.18.4-r1",
     "cargo-1.96.1-r0",
-    "ccache-4.13.6-r0",
     "cjson-1.7.19-r1",
     "clang22-headers-22.1.3-r2",
     "clang22-libclang-22.1.3-r2",
@@ -352,7 +351,6 @@
     "bsd-compat-headers=0.7.2-r6",
     "ca-certificates=20261020-r0",
     "cargo=1.96.1-r0",
-    "ccache=4.13.6-r0",
     "clang22-libclang=22.1.3-r2",
     "curl=8.23.0-r0",
     "eudev-dev=3.2.14-r6",
@@ -535,13 +533,6 @@
       "sha256": "5d5c394ba9805bc2af0cd7ffee8b66c9e541ff37a5629515cd2d3ce28aa0b5ac",
       "size": 9885432,
       "version": "1.96.1-r0"
-    },
-    "ccache-4.13.6-r0": {
-      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/ccache-4.13.6-r0.apk",
-      "sha512": "5356f279472cc84b7e73e79764cf820d9be96159522050cc5b44261c3291486e034bcf3d2f54c9ff84d984d71dcdc90657f4f8b6bc80ac48b7f85c8187bea098",
-      "sha256": "4b2c01553006d065ac89a3fe826efe5053174e20ff6b1f48de2766193fd8673b",
-      "size": 513483,
-      "version": "4.13.6-r0"
     },
     "cjson-1.7.19-r1": {
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/cjson-1.7.19-r1.apk",

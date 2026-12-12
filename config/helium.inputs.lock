@@ -219,20 +219,6 @@
       }
     }
   },
-  "ccache": {
-    "path": "/usr/bin/ccache",
-    "package": "ccache=4.13.6-r0",
-    "license": "GPL-3.0-or-later",
-    "cache_root": "/ccache",
-    "temp_root": "/ccache/tmp",
-    "min_size": "10G",
-    "compiler_check": "content",
-    "compress": true,
-    "compress_level": 1,
-    "sloppiness": null,
-    "base_dir": null,
-    "namespace": "{architecture}-{toolchain_sha256}"
-  },
   "system_library_policy": {
     "schema": 1,
     "ffmpeg_roots": [

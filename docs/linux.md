@@ -70,8 +70,10 @@ profile.
 
 Gate A checks direct cache reuse for C and C++ objects. Gate F checks the
 target-scoped compiler and link commands; its separate oracle is described in
-[Gate F oracle](gate-f-oracle.md). Linux GN uses `/usr/bin/ccache` for compile
-commands and does not wrap link commands.
+[Gate F oracle](gate-f-oracle.md). Linux GN wraps C and C++ compile commands with `/opt/kache/kache` and invokes the
+linker directly. The image installs kache and its companion engine with buildlib
+from `config/linux-tools.lock.json`. Offline build phases mount the named cache
+volume at `/kache`. Run `./chromium-build cache-stats` to inspect the store.
 
 ### Helium Rust toolchain
 
