@@ -190,6 +190,7 @@ DESKTOP_PATCHES = (
     "adblock-offline-desktop.patch",
     "desktop-static-musl-helpers.patch",
     "musl-base-linker-wrap-close.patch",
+    "headless-static-webrtc-ecn-warning.patch",
 )
 
 
