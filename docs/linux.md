@@ -154,6 +154,43 @@ verifies the acceptance and manifest identities, installs under
 Use `./chromium-build --product chromium --profile chromium-wayland-release install`
 to install the qualified builder archive or pass `--archive` for a local one.
 
+### amd64 static setuid helper
+
+For a prepared r2 desktop build, apply the new patch and relink just the
+setuid helper. Keep the existing r2 `chrome` and `chrome_crashpad_handler` in
+the build output. `update-integration` appends patches to a prepared tree;
+use ordinary `prepare` for a fresh tree.
+
+```sh
+./chromium-build --product chromium --profile chromium-wayland-release image --jobs 12
+./chromium-build --product chromium --profile chromium-wayland-release update-integration
+./chromium-build --product chromium --profile chromium-wayland-release gate-c
+./chromium-build --product chromium --profile chromium-wayland-release gate-d
+./chromium-build --product chromium --profile chromium-wayland-release static-helpers --jobs 12
+./chromium-build --product chromium --profile chromium-wayland-release stage-runtime
+./chromium-build --product chromium --profile chromium-wayland-release package
+```
+
+On an amd64 Linux test host, run the
+[archive preflight](static-musl-linux.md#verify-a-helper-only-candidate) before
+extracting the trusted candidate. For the native smoke gate use a host with
+unprivileged user namespaces, a musl loader, GDB and a filesystem that honors
+setuid. Run the browser as an ordinary user. Install a temporary root-owned
+copy of the archive's validated `chrome_sandbox` at an administrator-controlled
+test path and remove it after the run.
+
+```sh
+doas install -o root -g root -m 4755 "$extracted/chrome_sandbox" "$test_helper"
+python3 scripts/verify-static-sandbox.py --package "$extracted" \
+  --setuid-helper "$test_helper" --output "$evidence"
+doas rm -- "$test_helper"
+```
+
+The smoke gate starts headless Chromium with its normal namespace selection,
+then explicitly selects the setuid path for the second launch. It checks the
+reported sandbox layers and live renderer isolation in both runs. The usual
+browser qualification and acceptance receipt still apply.
+
 ## Helium desktop package
 
 The Helium product is a Linux musl desktop build (amd64 and arm64). The image, source

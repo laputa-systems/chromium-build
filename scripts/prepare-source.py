@@ -413,7 +413,7 @@ def main():
         "musl-clang23-unused-template-global.patch": "Clang 23 diagnoses intentionally uninstantiated type-dependent templates across the musl Chromium graph; suppress only this warning for the Clang musl compiler config while retaining -Werror for other diagnostics.",
         "musl-clang23-lifetime-capture.patch": "Clang 23 deprecates Chromium's lifetime_capture_by(this) spelling; use lifetime_capture_by_this when available while retaining the legacy fallback for older compilers.",
         "musl-clang23-function-view-pointer-bool.patch": "Clang 23 diagnoses the always-true function-reference branch in WebRTC's nullable function-pointer view constructor; keep null handling for pointer arguments without applying pointer-bool conversion to function references.",
-        "desktop-static-musl-helpers.patch": "The fleet requires static musl executables; link chrome_sandbox and chrome_crashpad_handler as static PIEs against the pinned Clang-built musl sysroot when static_musl_sysroot is set, leaving the browser and shared-module links unchanged.",
+        "desktop-static-musl-helpers.patch": "The fleet requires static musl executables; link chrome_sandbox as a static PIE against the pinned Clang-built musl sysroot when static_musl_sysroot is set.",
         "musl-clang23-omnibox-nodiscard.patch": "Clang 23 diagnoses the intentionally discarded iterator returned by Omnibox's action-match insertion as nodiscard; explicitly discard the insertion result while preserving the existing match insertion.",
     }
     for local_patch in args.local_patch:

@@ -1,6 +1,6 @@
 # Static musl for Linux Chromium
 
-**Review only.** Producer baseline `62511048` on `master`. The
+Producer review baseline `62511048` on `master`. The
 [Stuff policy at `60d43257`](https://github.com/laputa-systems/stuff/blob/60d43257748adcb05253d72cba85b65e1f031034/docs/policy-development.md#static-musl-for-owned-linux-builds)
 requires static musl for every shipped Linux executable, including helpers and
 private builds. Shared modules have their own runtime ABI and dependency-closure
@@ -53,16 +53,11 @@ bytes establish the public release's linkage only.
 
 ## Producer changes to review
 
-1. **Start with the two native desktop helpers on amd64.** The staged Chromium
-   executable is `chrome`, re-executed for process roles. The separate native
-   helpers are `chrome_crashpad_handler` and `chrome_sandbox`. Helium's first
-   two names are `helium` and `helium_crashpad_handler`. Add an executable
-   link config to the actual helper GN targets (`//sandbox/linux:chrome_sandbox`
-   and `//components/crash/core/app:chrome_crashpad_handler`, with Helium's
-   prepared output name). Keep their current code, transport, launch method,
-   and installed modes. Exercise the real crash handler before changing the
-   browser link. CHB-37 is a separate Crashpad scope decision. This migration
-   preserves the currently shipped helper.
+1. **Start with the desktop setuid helper on amd64.** Apply the static
+   link configuration to `//sandbox/linux:chrome_sandbox`. Keep Chromium's
+   launch method and the helper's installed mode. The r3 checkpoint reuses
+   the r2 dynamic browser and Crashpad handler. [CHB-37](../TODO.md#chb-37--p3--hydrogen-still-builds-and-ships-crashpad-which-the-owner-ruled-out-of-scope)
+   tracks removing crash reporting from the desktop product.
 2. **Pin a target-side static sysroot.** Use Clang/LLD and the approved
    Clang-built musl `libc.a`/CRT from the Stuff toolchain. Pin the per-architecture
    source or image digest and inventory the actual archives used at link time.
@@ -192,60 +187,34 @@ same musl also passed both ELF checks and confirmed that the static `dlopen`
 stub still rejects the DSO. The previously extracted r6 helpers remain
 negative controls for `PT_INTERP`.
 
-## Helpers-first preflight
+## Hydrogen amd64 setuid helper checkpoint
 
-| Prepared GN label | Chromium output | Helium output |
-| --- | --- | --- |
-| `//sandbox/linux:chrome_sandbox` | `chrome_sandbox` | `chrome_sandbox` |
-| `//components/crash/core/app:chrome_crashpad_handler` | `chrome_crashpad_handler` | `helium_crashpad_handler` |
+The `chromium-wayland-release` profile sets `static_musl_sysroot` to
+`/opt/static-musl` on amd64. Only `//sandbox/linux:chrome_sandbox` uses its
+Clang-built musl CRT and archives with `-static-pie`. GN's inherited system
+library list includes GLib, GModule, GObject, GThread, intl and atomic even
+though this helper calls none of them. The private sysroot supplies empty
+compatibility archives for those names. The executed linker trace verifies
+which archives actually provide object members. Shared-module and host-tool
+links retain their original configurations.
 
-The pinned Helium Linux
-[`rename-chrome-binary.patch`](https://github.com/imputnet/helium-linux/blob/83027a19267e526f08e25a3af1a30b45ee7e3e2e/patches/helium/linux/rename-chrome-binary.patch)
-sets the Crashpad target's `output_name` and updates its invocation path.
-Both products retain the same GN label. The sandbox is a C-source executable
-with its own Ninja target. Crashpad is a C++ executable with dependencies on
-its Chromium main and `//third_party/crashpad/crashpad/handler`. The fixture
-C++ libraries establish the static link mechanism. The actual handler still
-needs its prepared Chromium in-tree C++ and third-party link closure verified.
+The helper image pin is
+`ghcr.io/joshuarli/musl-toolchain@sha256:b546c5462504b0d4c30c5eef39e4b68ae46e9aee829db68e0ee09ea9b746b6d9`.
+Its amd64 manifest is
+`sha256:113b63f03091d8d1f847ffbd42dfc1a2b12017bcc977aea6fd427e94b2fcc0dd`.
+[Stuff #334](https://github.com/laputa-systems/stuff/pull/334) fixes the musl
+startup path that left the static PIE's RELRO pages writable. The archive
+gate uses [Stuff `verify-static-elf` at `41021d63`](https://github.com/laputa-systems/stuff/blob/41021d63d56cc9343e86954f060d1d1cf576daa4/docker/musl/verify-static-elf),
+SHA-256 `fd5290a86575b23431508282379b174850cbe59aed99b5af2584a31e5801e631`.
+That verifier accepts in-tree Rust standard library archives under its
+provenance rule and still checks the packaged executable and linker trace.
 
-1. In a separate prepared amd64 desktop output directory, add a private
-   executable link config to the two labels only. Supply `-static-pie` and
-   the pinned target CRT/archive search paths to those links. Keep the
-   existing global `LDFLAGS` and C++ runtime selection. Capture `gn desc OUT
-   LABEL outputs` and `gn desc OUT LABEL ldflags --blame` before and after.
-   Run `ninja -C OUT -t commands OUTPUT` and `ninja -C OUT -n OUTPUT` for each
-   resolved executable. The browser's own link line, shared-module links and
-   host-tool links must match the control. Review whether the handler's
-   closure requires any library beyond the verified static archives before
-   allowing an actual target link.
-2. On the maintained builder, compile only the two named Ninja outputs
-   after Gate D. The existing `build-target` phase takes `chrome_sandbox` and
-   the product-specific Crashpad output from the table. Pass output names
-   for a fresh directory because the current label resolver expects the file
-   to exist. Capture actual linker `--trace` output and maps per helper, and
-   retain the final response files with `ninja -d keeprsp`. Use the product's
-   actual compiler-rt and `rcrt1.o`/`libc.a`, and compare the bytes and
-   provenance of the unchanged browser and modules to the control package.
-3. The desktop stage requires both helper paths and preserves `chrome_sandbox`
-   at mode `4755`. The package records each file's digest and intended mode.
-   Existing archive verification checks re-extracted file hashes and the ELF
-   closure. Existing install validation checks the manifest inventory and
-   closure. Both accept an architecture-matching musl interpreter, so neither
-   proves static helpers. Run the opt-in preflight below on the desktop archive,
-   with one explicit helper path and its own executed trace per invocation of
-   `verify-static-elf --trace`. Also require each
-   helper's expected machine, manifest digest equality to the linked output,
-   and archive-header mode equality to the control. Read the tar mode before
-   safe extraction masks special permission bits. Retain the existing browser
-   audit and acceptance receipt. The helper-only preflight is separate evidence
-   for an intermediate package that still has a dynamic browser.
-4. Use an already provisioned owner test host for existing sandbox and Crashpad
-   behavior. Confirm the real sandbox helper and handler from the candidate
-   package retain their existing invocation and modes. Record the normal
-   namespace/seccomp proof, a local Crashpad minidump from a disposable
-   process, and clean process-tree shutdown. Compare against the current
-   dynamic control. The later browser migration still has to resolve the
-   native module conflicts described above.
+Run the [Linux build phases](linux.md#amd64-static-setuid-helper) on a prepared
+r2 tree. Gate D regenerates GN files and `static-helpers` builds only
+`chrome_sandbox`. The r3 package keeps the r2 `chrome` and dynamic
+`chrome_crashpad_handler`; CHB-37 owns the handler's removal. A passing helper
+gate qualifies this executable only. The package still requires a musl
+interpreter and the original browser acceptance checks.
 
 ### Verify a helper-only candidate
 
@@ -256,34 +225,36 @@ python3 scripts/qualify-package.py --archive "$candidate_archive" \
   --static-elf-verifier "$pinned_stuff_checkout/docker/musl/verify-static-elf"
 ```
 
-Use the Stuff policy revision and image pinned above. Supply the full expected
-producer Git revision independently of the evidence file. The trusted builder
-supplies the executed LLD traces outside the archive as `<helper>.link` files
-beside the evidence JSON. That JSON uses `schema: 1`, `source_revision`,
-`product`, `architecture`, `musl_image` (the digest-qualified image reference),
-and `clang_sha256` (the producer lock's Clang archive digest). Its `helpers`
-object maps the two output names from the table to records with `sha256` for
-the linked helper bytes and `trace_sha256` for the trace bytes. Keep any
-stripping in the trusted builder pipeline and record the digest of the final
-packaged helper there. The check binds the supplied evidence to the archive and
-the expected source and pins. The builder remains the trust source for which
-commands and inputs actually produced those bytes.
+Supply the full expected producer Git revision independently of the evidence
+file. The builder records the actual LLD trace and Ninja response file under
+`/work/metadata/static-helpers/`. The preflight checks the archive checksum,
+checks the manifest hash and size and tar mode `4755` against the sandbox
+member, then runs the pinned verifier with `--machine x86_64`, `--sha256`
+and that member's executed trace. The schema 1 `provenance.json` binds the
+source revision, toolchain image, Clang archive, helper bytes and trace.
+Ordinary `--report` qualification still issues the browser acceptance receipt.
 
-The command checks the archive checksum and reads only the manifest and the
-two bounded helper members into temporary files. It checks the recorded size,
-hash and archive-header mode, then uses the existing ELF reader for machine
-and executable kind and the pinned Stuff verifier for static ELF and linker
-trace checks. A mode mismatch rejects the archive as supplied. This mode
-verifies helper artifacts without installing the package, running its binaries
-or issuing a browser acceptance receipt. Ordinary `--report` qualification
-continues through its existing checks.
+The extracted-package gate checks the full page-aligned `PT_GNU_RELRO` span
+at `main`, after startup has applied protections and before helper code
+executes. On Threadripper, r3 mapped `[0x15000, 0x16000)` as `r--p`,
+matching r2's permissions on `[0x11000, 0x12000)`. These addresses are
+relative to each executable's load bias. The old static-toolchain control
+mapped its RELRO page `rw-p`.
 
-The public dynamic r6 archive failed on `chrome_sandbox`'s interpreter. A
-synthetic Chromium archive containing the policy-pinned C and C++ fixtures
-passed with their actual executed traces. Missing helper or provenance, a
-wrong machine, mode or source revision, and altered manifest, linked-byte
-or trace digests all failed. Product helper links and native behavior proof
-remain open.
+The gate also starts the extracted package headless in each sandbox mode,
+requires renderer `NoNewPrivs=1`, `Seccomp=2` and a nested PID namespace, and
+checks clean CDP shutdown. See the [host commands](linux.md#amd64-static-setuid-helper).
+
+## Static browser startup constraint
+
+`base/files/scoped_file_linux.cc` interposes `close()` and resolves libc's
+implementation through `dlsym(RTLD_NEXT, "close")`. Static musl returns NULL.
+A static executable that pulls the interposer from `//base`, including a
+future static browser, can exit 133 during startup. The experimental
+`chrome_crashpad_handler` linked at producer `3525b8a` reproduced this with
+the diagnostic `close symbol missing` when started by the browser.
+[CHB-40](../TODO.md#chb-40--p2--make-chromiums-close-interposer-work-in-static-linux-executables)
+tracks preserving the descriptor ownership checks in the static browser.
 
 ## Owner acceptance on Linux
 

@@ -166,6 +166,7 @@ class StaticHelpersTest(unittest.TestCase):
             "wrong archive mode": "package mode differs",
             "wrong linked digest": "do not match the linked helper digest",
             "wrong trace digest": "linker trace digest does not match",
+            "extra linked helper": "link provenance must cover only chrome_sandbox",
         }
         for case, failure in cases.items():
             with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
@@ -207,6 +208,8 @@ class StaticHelpersTest(unittest.TestCase):
                 }
                 if case == "wrong linked digest":
                     evidence["helpers"]["chrome_sandbox"]["sha256"] = "0" * 64
+                if case == "extra linked helper":
+                    evidence["helpers"]["chrome_crashpad_handler"] = evidence["helpers"]["chrome_sandbox"]
                 if case != "missing provenance":
                     provenance.write_text(json.dumps(evidence))
                 for name in modes:
