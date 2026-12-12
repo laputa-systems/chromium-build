@@ -14,7 +14,13 @@ from pathlib import Path, PurePosixPath
 
 import linux_product
 import linux_runtime
-from runtime_install import InstallError, desktop_for, require_regular_file, safe_member, sidecar_digest
+from runtime_install import (
+    InstallError,
+    desktop_for,
+    require_regular_file,
+    safe_member,
+    sidecar_digest,
+)
 from script_support import JsonObject
 
 MIB = 1024 * 1024
