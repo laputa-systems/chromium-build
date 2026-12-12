@@ -623,9 +623,11 @@ follows the Chromium decisions only if it still ships after CHB-21.
 `DevToolsActivePort` under `--user-data-dir`
 (`headless/lib/browser/headless_devtools.cc:142`), which the extensions
 launcher reads. It has no `//chrome` layer: no native adblock, extensions or
-preferences. The extensions pin must accept that identity, or Cloud waits for
-S4's `chrome --headless` with the `Chrome/` identity. The owner
-decides which product Cloud pins.
+preferences. Owner decision, 2026-12-12: Cloud pins `headless_shell` from
+S2/S3 and accepts the `HeadlessChrome/` identity. The extensions research
+capture drives Onefile over CDP (`onefile-cli` and `research-acquire`), so it
+needs no `//chrome` layer. Suites that load the extension with
+`--load-extension` wait for S4's `chrome --headless`.
 
 ## Bounded link proof
 
