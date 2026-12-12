@@ -26,6 +26,7 @@ Next: 39
 - **Where:** .github/workflows/release.yml, scripts/verify_macos_ci.py, https://github.com/laputa-systems/chromium-build/actions/runs/46216129122
 - **Problem:** The native macOS release job reached the full-build preflight with 5.4 GiB free below /Volumes/dev/d/chromium-build/.work/macos-arm64 after fetching locked inputs. The job needs 80 GiB at that point and refused to build or publish.
 - **Recommendation:** Provide an eligible aarch64 macOS runner with at least 80 GiB free on the work volume after input fetch. Dispatch the default-branch release once CI is green, wait for publication, and verify the release archive and SHA256SUMS.
+- **Status (2026-12-12):** The build job now targets a just-in-time runner on m1-max (`chromium-release` label, work root `/Users/Shared/d`, no sudo); the procedure is in [macOS builds](docs/macos.md#release-runner). Open: merge the change, start the runner, dispatch the release, and verify the archive and SHA256SUMS.
 - **Fix with:** none
 - **Effort:** M
 

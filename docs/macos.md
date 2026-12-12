@@ -77,6 +77,44 @@ writes `SHA256SUMS`, and publishes a pre-release tagged `release-<commit>`.
 `macos-26-smoke.yml` runs the same build and keeps the zip as a seven-day
 workflow artifact without publishing.
 
+### Release runner
+
+The release build job runs on a repository-level just-in-time ephemeral runner labelled
+`self-hosted, macOS, ARM64, chromium-release`, on the owner's m1-max (Apple M1 Max, 10 cores, 64 GiB,
+macOS 27.2.1, Xcode 27.2). The repository is public, so a runner exists only while a release runs: it takes
+one job, then GitHub deregisters it. Never register a persistent runner for this label.
+
+The job needs no administrator rights. It builds under `/Users/Shared/d/chromium-build`, deletes any tree
+a previous run left there, and expects at least 80 GiB free on the data volume after the input fetch. The
+Python it runs is the `cpython` pinned in `.github/tools.lock.json`, installed by `buildlib/setup` into
+`/Users/Shared/d/buildlib-cache`. The job's 720-minute limit is about twice a full build at 8 jobs on 10 cores
+(3 to 6 hours, plus fetch and the Rust toolchain).
+
+The runner (actions/runner 2.339.0 osx-arm64, SHA-256 checked against its release notes) lives in
+`~/actions-runner-chromium/runner` on m1-max. `~/actions-runner-chromium/bin` holds `start-jit-runner`,
+`run-jit-runner` (runs `caffeinate -ims ./run.sh` with the JIT config in
+`ACTIONS_RUNNER_INPUT_JITCONFIG`, so it never appears in argv) and a `sha256sum` wrapper over
+`shasum -a 256`, which `buildlib/setup` requires and macOS lacks.
+
+To release, after CI is green on the default branch:
+
+```sh
+jit=$(gh api -X POST repos/laputa-systems/chromium-build/actions/runners/generate-jitconfig \
+  -f name="m1-max-release-$(date +%s)" -F runner_group_id=1 -f work_folder=_work \
+  -f 'labels[]=self-hosted' -f 'labels[]=macOS' -f 'labels[]=ARM64' -f 'labels[]=chromium-release')
+runner_id=$(printf '%s' "$jit" | jq -r .runner.id)
+printf '%s' "$jit" | jq -r .encoded_jit_config | ssh m1-max '~/actions-runner-chromium/bin/start-jit-runner'
+unset jit
+gh workflow run release.yml --repo laputa-systems/chromium-build --ref master
+```
+
+`start-jit-runner` keeps the runner in the tmux session `chromium-release-runner`, which survives the ssh
+session. If no job arrives, remove the registration with
+`gh api -X DELETE repos/laputa-systems/chromium-build/actions/runners/$runner_id` and
+`ssh m1-max 'tmux kill-session -t chromium-release-runner'`. After the job, delete
+`/Users/Shared/d/chromium-build`, and `.runner`, `.credentials` and `.credentials_rsaparams` in
+`~/actions-runner-chromium/runner`.
+
 `release_assets.py` and `sources_lock.py` import `laputa-buildlib` (pinned in `pyproject.toml`
 and `uv.lock`), so they run under `uv run`; the release job installs uv for that step. The
 archive is created by `buildlib.release.create_archive` with every mtime 0 and root ownership.
