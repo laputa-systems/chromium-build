@@ -134,10 +134,9 @@ interpreter or a dynamically linked helper fails the executable requirement.
 
 ## Static browser design
 
-This section decides the runtime module blockers above for both Linux
-products and orders the work. It is a plan. Nothing below has been built.
-Status: open. The design is unreviewed, every experiment below is unrun, and
-the roadmap Status entry for it is not yet written.
+Status: open. The owner has yet to review the design. The experiment table
+records the Threadripper results from standalone fixtures and the existing
+Hydrogen r2 archive. Static browser builds and Cloud proof are pending.
 
 - **Cloud capture product:** headless x86-64 Hydrogen for the extensions
   research campaign (R0 setup check, R3 Onefile capture) in Codex Cloud.
@@ -159,6 +158,7 @@ line number in that tree.
 | [ANGLE](https://chromium.googlesource.com/angle/angle/+/127e783de33425c27a70a3f48da9d9202d6a0745) | `127e783d` (Chromium DEPS) |
 | [SwiftShader](https://swiftshader.googlesource.com/SwiftShader/+/1e80438d2b93ef36a7c05f8d2b81233bac0e3d16) | `1e80438d` (Chromium DEPS) |
 | [Vulkan-Loader](https://github.com/KhronosGroup/Vulkan-Loader/tree/3270cf8a1349306f0ddee1b500ee2b0d552e1c82) | `3270cf8a` (Chromium DEPS) |
+| [Dawn](https://dawn.googlesource.com/dawn/+/8114a24a35eed1db88d1d897e8bd193a8c334712) | `8114a24a` (Chromium DEPS) |
 | [musl](https://git.musl-libc.org/cgit/musl/tree/?h=v1.2.6) | `v1.2.6`, the version Stuff's musl image builds unpatched |
 
 The two Hydrogen r2 archives in the
@@ -291,7 +291,11 @@ the slice gates check that.
 - `LoadLibrariesForGpu` (`content/common/gpu_pre_sandbox_hook_linux.cc:675-694`)
   ignores failed Vulkan preloads. It returns false only for NVIDIA policies,
   which need PCI detection that `use_libpci=false` removes.
-- Dawn's `libvulkan` load: WebGPU reports no adapter.
+- Dawn returns an error when opening `libvulkan.so.1` or SwiftShader's
+  library fails. Device discovery consumes the error, logs a warning once,
+  and skips the failed Vulkan instance. This removes Vulkan adapters when
+  both opens fail. WebGPU enumeration across Chromium's configured backends
+  remains a product check. [Dawn `BackendVk.cpp` lines 349–383 and 590–615](https://dawn.googlesource.com/dawn/+/8114a24a35eed1db88d1d897e8bd193a8c334712/src/dawn/native/vulkan/BackendVk.cpp#349).
 - Component-delivered libraries (on-device ML, shape detection, SODA, WebNN
   LiteRT) are absent because Hydrogen ships no component updates.
 
@@ -307,8 +311,8 @@ the slice gates check that.
 
 **Impact.** WebGL vendor and renderer strings become SwiftShader's on amd64,
 as they already are on arm64 and on Reactor. bctl's honest-persona rule
-accepts that, and its GPU work stays deferred. `navigator.gpu` returns no
-adapter.
+accepts that, and its GPU work stays deferred. No Vulkan adapter is
+expected from Dawn with these library loads unavailable.
 
 ### Certificates without NSS
 
@@ -409,9 +413,11 @@ does not.
 - **RELRO.** musl applies `PT_GNU_RELRO` in its dynamic loader only.
   `crt/rcrt1.c`, `ldso/dlstart.c` and `src/env/__libc_start_main.c`
   never call `mprotect`, so a static PIE keeps its relocated read-only
-  data writable. That is a hardening regression for every fleet static PIE,
-  not a sandbox change. E-RT-2 confirms it. The fix belongs in Stuff's musl
-  image, the owned producer, and the browser waits for it.
+  data writable. E-RT-2 confirms the gap on the pinned amd64 toolchain.
+  The browser waits for a fixed musl pin from Stuff's
+  [musl-toolchain producer](https://github.com/laputa-systems/stuff/pull/236).
+  [Stuff #334](https://github.com/laputa-systems/stuff/pull/334) carries
+  the startup fix. A rebuilt, qualified image pin is still pending.
 - **Setuid fallback.** `chrome_sandbox` becomes static in the helpers lane.
   Content finds it through `CHROME_DEVEL_SANDBOX` or
   `<exe dir>/chrome-sandbox` (`sandbox/linux/suid/client/setuid_sandbox_host.cc:110-138`).
@@ -442,10 +448,10 @@ does not.
 changes too: `ProcessReaderLinux::InitializeModules`
 (`third_party/crashpad/crashpad/snapshot/linux/process_reader_linux.cc:424-500`)
 finds modules only through `DT_DEBUG` and the loader's `r_debug`. A static
-PIE has no loader to fill `r_debug`, so the function returns with no
-modules and the minidump has no `chrome` module or build ID. Patch it to
-record the executable found through `AT_PHDR` before the `DT_DEBUG`
-lookup, keeping the `r_debug` walk for dynamic processes (E-CR-1). The
+PIE has no loader to fill `r_debug`. E-CR-1 reproduced the empty module
+list with the packaged handler. [CHB-39](../TODO.md#chb-39--p2--include-the-static-main-executable-in-linux-crashpad-dumps)
+tracks reporting the executable found through `AT_PHDR` for static clients
+while preserving dynamic module discovery. The
 Cloud product keeps the existing `headless-no-crashpad-*` patches and has no
 handler. CHB-37 still owns Crashpad scope.
 
@@ -507,21 +513,92 @@ with it.
 
 ### Experiments
 
-Each experiment names the cheapest test that settles it.
+Each experiment has a focused test and a product gate where applicable.
+Local fixture and archive runs used amd64 Threadripper.
 
-| ID | Question | Cheapest decisive test | Pass |
+| ID | Question | Test | Result or pending gate |
 | --- | --- | --- | --- |
-| E0 | Can Cloud run a static ELF under a sandbox? | In Cloud, as an unprivileged user, run a static fixture that calls `unshare(CLONE_NEWUSER\|CLONE_NEWPID\|CLONE_NEWNET)`, sets `PR_SET_NO_NEW_PRIVS` and installs a seccomp filter. If user namespaces fail, retry through a root-owned mode-4755 static helper. | One path creates the namespaces and installs the filter. Otherwise Cloud capture stays parked, because linkage cannot fix it. |
-| E-RT-1 | Does PartitionAlloc's `malloc` replacement link statically? | Fixture that defines the `malloc` family as the shim does and calls `strdup`, `getline` and `pthread_create`, linked `-static-pie` against the pinned `libc.a` | No duplicate symbol, and every public allocation reaches the replacement. The shim's glibc symbols stay excluded (`allocator_shim.cc:53`). |
-| E-RT-2 | Is RELRO applied in a static PIE? | Fixture with a function-pointer table in `.data.rel.ro` that prints its `/proc/self/maps` permissions and writes the table | Expected to fail (writable). Fix in Stuff's musl image, then rerun. |
+| E0 | Can Cloud run a static ELF under a sandbox? | In Cloud, as an unprivileged user, run a static fixture that calls `unshare(CLONE_NEWUSER\|CLONE_NEWPID\|CLONE_NEWNET)`, sets `PR_SET_NO_NEW_PRIVS` and installs a seccomp filter. If user namespaces fail, retry through a root-owned mode-4755 static helper. | **Local pass, Cloud pending.** Run `env -i ./sandbox-static`. User, PID and network namespace IDs changed. The child printed `pid=1 no_new_privs=1 seccomp=2 getppid=-1 errno=1`. Cloud stays parked if neither sandbox path works. |
+| E-RT-1 | Does PartitionAlloc's `malloc` replacement link statically? | Fixture that defines the `malloc` family as the shim does and calls `strdup`, `getline` and `pthread_create`, linked `-static-pie` against the pinned `libc.a` | **Fixture passed.** Run `nm --defined-only allocator-static \| rg ' (malloc\|free\|calloc\|realloc)$'` and `env -i ./allocator-static`. Four strong definitions linked with the pinned archive. Output was `strdup=1 getline=2 thread=1 frees=3`. The full PartitionAlloc link and its glibc symbol guards (`allocator_shim.cc:53`) still need S2. |
+| E-RT-2 | Is RELRO applied in a static PIE? | Fixture with a live function-pointer table in `.data.rel.ro` that checks its `/proc/self/maps` permissions | **Gap confirmed.** Run `readelf -WS relro-static`, `readelf -Wl relro-static`, `env -i ./relro-static` (exit 1) and `env -i ./relro-dynamic` (exit 0). The static table was inside `PT_GNU_RELRO` and mapped `rw-p`. The dynamic control mapped it `r--p`. Both called the pointer and returned 42 from its target. |
 | E-BC-1 | Does Reactor execute a static PIE? | Boot the preflight C fixture in a Reactor guest through bctl's harness. Its exec path starts an `ET_DYN` image without `PT_INTERP` at its entry point ([`kernel/nanos/src/unix/exec.c:1378-1397`](https://github.com/joshuarli/bctl/blob/7dc3f621aa5a9ac1aae39469c75f9f5a563dd7d0/kernel/nanos/src/unix/exec.c#L1378-L1397)). | Fixture output with no loader in the image |
-| E-G1 | How does the browser behave when every GL load fails? | On an extracted amd64 r2 copy, delete Mesa's EGL and GLES libraries, `libgallium`, `libvulkan.so.1` and `libvk_swiftshader.so`. Run the headless CDP page, screenshot and Onefile capture, and read `SystemInfo.getInfo` feature status. No build. | Capture and screenshot succeed with software compositing and no GPU process crash loop |
+| E-G1 | Can headless r2 render without graphics DSOs? | Run the intact r2, remove EGL/GLES and gallium, then also remove the Vulkan loader and SwiftShader. Check page content, WebGL and the screenshot over CDP with `--use-gl=angle --use-angle=swiftshader-webgl`. | **CDP passed.** Run `sh graphics.sh "$archive" "$PWD/graphics-verified"`. All three variants produced the same 320×180 PNG (`f871902f2e910783d837502e6ab6f0a4a5cb491b182ac38bba362a6f1903354e`) and reported `gpu_compositing=disabled_software`. WebGL reported SwiftShader with EGL/GLES and gallium removed, then failed to create a context after both Vulkan DSOs were removed. Each GPU PID stayed stable at `Seccomp: 2` for three samples. `Browser.close` exited 0 with no process-group survivors. Onefile remains a product gate. |
 | E-G2 | Does SwiftShader link as ANGLE's Vulkan? | First `gn desc` on `headless_shell` for its dependency graph, then the S3 build | `swiftshader_libvulkan_static` in the graph, no unresolved Vulkan symbol, and a WebGL fixture whose unmasked renderer names SwiftShader with `libvk_swiftshader.so` and `vk_swiftshader_icd.json` absent |
 | E-G4 | Which SwiftShader mode should the headed product pass? | Run the amd64 r2, which ships SwiftShader, in the Sway fixture ([Linux](linux.md)) twice: with `--use-angle=swiftshader-webgl` and with `--use-angle=swiftshader`. Compare `SystemInfo.getInfo` feature status, the bctl page suite's rendering and frame time, and GPU process `Seccomp: 2`. No build. | Picks the switch the product passes |
 | E-NSS-1 | What else assumes NSS on Linux? | In `headless-static`, `gn gen` with `use_nss_*=false`, then compile `//net`, `//services/cert_verifier` and `//content/browser`. Repeat for `//chrome/browser/net` in S4. | Only the two patched files fail before the patches, and `gn desc` lists no NSS, NSPR or SMIME library |
 | E-NSS-2 | Does TLS behave as designed? | A self-signed loopback origin, a public origin reachable from Cloud setup egress, a `CACertificates` root (headed), and a server that requests a client certificate | Rejected with `ERR_CERT_AUTHORITY_INVALID`, trusted, trusted, and handshake without a client certificate |
-| E-CR-1 | Does a static client's minidump name its module? | After the Crashpad patch, crash a renderer with CDP `Page.crash` in the headed build | The minidump lists `chrome` with the ELF's build ID |
+| E-CR-1 | Does a static client's minidump name its module? | Run the packaged handler against the two fixture clients, then use CDP `Page.crash` in the headed build after the fix | **Gap reproduced.** Run the Crashpad commands below. The dynamic dump had three modules and matched the fixture build ID `e3678c9803738bc1178e4115745f7ec5073a8b57`. The static dump was valid and had zero modules, omitting fixture build ID `d7c79f6d69ada1939c792b764938f1fabdbe3bd8`. The headed gate requires `chrome` and its matching build ID. |
 | E-HS-1 | Does `headless_shell` build with the Hydrogen patch set? | `gn gen`, `ninja -n headless_shell` and `gn desc out/headless-static //headless:headless_shell libs --all` | A finite step count, no new patch, and every listed library has a pinned static archive |
+
+#### Reproduce the Threadripper results
+
+Use the [tracked fixtures](../tests/probes/static-design/linux) on amd64
+Threadripper. Copy them and `scripts/browser_test_support.py` from the
+checkout into `/home/josh/repos/chromium-build/.work/tmp/static-design`.
+The commands use the existing `ungoogled-chromium-builder:156.0.8078.79-amd64`
+image (Clang 24.0.0git, LLVM revision `20e97c4b113b79586c29ac57738548939a34d22e`)
+and the [policy-pinned musl sysroot](#policy-pinned-toolchain-proof).
+Populate `sysroot/usr/lib` with its `libc.a`, `rcrt1.o`, `Scrt1.o`,
+`crti.o`, `crtn.o` and empty compatibility archives. Extract only
+`usr/include` from the SHA-256-verified `musl-dev-1.2.6-r3.apk` and
+`linux-headers-7.0.0-r1.apk` in [the package lock](../config/packages.amd64.lock).
+The dynamic controls use Threadripper's musl interpreter copied into the
+sysroot as `libc.so` (SHA-256
+`3e3faba193b77394b1b96006eea5e4769673bb7a35deaabc84f81f6c26b94d25`).
+
+Start the remote shell with the shared build-slot lock and eight-CPU affinity.
+
+```sh
+ssh threadripper '/usr/bin/flock /tmp/stuff-build-slot-4.lock /usr/bin/taskset -c 0-7 /bin/sh'
+```
+
+In that shell, build only the fixtures. The linker traces identify the
+pinned `rcrt1.o` and `libc.a`. All four static ELFs were PIEs without
+`PT_INTERP` or `DT_NEEDED`.
+
+```sh
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+cd /home/josh/repos/chromium-build/.work/tmp/static-design
+export TMPDIR="$PWD"
+cp /lib/ld-musl-x86_64.so.1 sysroot/usr/lib/libc.so
+uid=$(id -u)
+gid=$(id -g)
+docker run --rm --network=none --cpuset-cpus=0-7 --user "$uid:$gid" \
+  -v "$PWD:$PWD" -w "$PWD" --entrypoint /bin/sh \
+  ungoogled-chromium-builder:156.0.8078.79-amd64 "$PWD/link.sh"
+for probe in relro allocator sandbox crashpad; do
+  readelf -W -hlnd "$probe-static"
+done
+```
+
+Run E0, E-RT-1 and E-RT-2 with the commands in the table. For E-G1, set
+`archive` to the absolute path of the amd64 r2 archive. The graphics script
+verifies the digest and uses a writable scratch copy, with host graphics
+DSOs masked inside a private mount namespace. It runs Chromium as UID 65534
+with the normal browser sandbox switches in a loopback-only network namespace.
+The GPU samples cover three seconds of the fixture.
+
+For E-CR-1, use that extracted r2 handler (SHA-256
+`f14467afddfa5856911b82b600e41c5f46627cefba9286c337b1d4ce968e4cf8`).
+Each fixture signals itself and lets its own handler child collect a local
+dump. The handler log for the static client included a `pread64` I/O error as it attempted
+to read the missing loader rendezvous. The dump itself was written.
+
+```sh
+r2="$PWD/graphics-verified/chromium-156.0.8078.79-r2-linux-x86_64-musl"
+mkdir "$PWD/dumps-verified"
+doas chown 65534:65534 "$PWD/dumps-verified"
+for link in dynamic static; do
+  doas unshare --net --pid --fork --mount-proc /bin/setpriv \
+    --reuid 65534 --regid 65534 --clear-groups /usr/bin/env -i \
+    HOME="$PWD/dumps-verified" LD_LIBRARY_PATH="$r2/lib" /usr/bin/timeout 15 \
+    "$PWD/crashpad-$link" "$r2/chrome_crashpad_handler" "$PWD/dumps-verified/$link"
+  readelf -n "crashpad-$link"
+done
+doas /bin/setpriv --reuid 65534 --regid 65534 --clear-groups /bin/sh -c '
+  /usr/bin/python3 -B minidump_modules.py dumps-verified/dynamic/pending/*.dmp dumps-verified/static/pending/*.dmp
+'
+```
 
 ### Slice order
 
