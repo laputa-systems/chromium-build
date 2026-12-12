@@ -37,6 +37,7 @@ usage() {
         '       chromium-build ensure-source|fetch|prepare|gate-a|gate-b|gate-c|gate-d|gate-e|gate-f|poc|build|cache-stats|stage-runtime|test-fast|test|test-staged|package [--product chromium|helium] [--arch amd64|arm64] [--profile PROFILE] [--jobs N]' \
         '       chromium-build install [--product chromium|helium] [--profile PROFILE] [--prefix DIR] [--bin-dir DIR] [--archive PATH] [--rollback]' \
         '       chromium-build build-target <ninja-output-or-label> [--arch amd64] [--jobs N]' \
+        '       chromium-build --profile chromium-wayland-release update-integration|static-helpers [--jobs N]' \
         '       chromium-build --platform macos doctor|smoke-preflight|update-lock|fetch|prepare|configure|build|cache-stats|stage-runtime|package|verify-release|test-staged [--arch arm64]' \
         '       chromium-build --platform macos test-staged [--headed-reference OBSERVATIONS.json]'
 }
@@ -106,7 +107,7 @@ while [ "$#" -gt 0 ]; do
             LATEST=1
             shift
             ;;
-        image|ensure-source|install|fetch|prepare|gate-a|gate-b|gate-c|gate-d|gate-e|gate-f|poc|build|cache-stats|stage-runtime|package|verify-release|test-fast|test|test-staged|doctor|smoke-preflight|update-lock|configure|reset|status)
+        image|ensure-source|install|fetch|prepare|update-integration|static-helpers|gate-a|gate-b|gate-c|gate-d|gate-e|gate-f|poc|build|cache-stats|stage-runtime|package|verify-release|test-fast|test|test-staged|doctor|smoke-preflight|update-lock|configure|reset|status)
             [ -z "$command_name" ] || fail 'only one command may be selected'
             command_name=$1
             shift
@@ -397,6 +398,9 @@ run_gate() {
     if [ -n "$JOBS" ]; then
         build_environment+=(-e "JOBS=$JOBS")
     fi
+    if [ "$command_name" = static-helpers ]; then
+        build_environment+=(-e "CHROMIUM_SOURCE_REVISION=$source_revision")
+    fi
     build_environment+=(-e "GN_OUT=/work/out/$PROFILE")
     if [ "$command_name" = test-staged ]; then
         test_environment+=(-e "CHROMIUM_TEST_CHROME=/work/stage/$PROFILE/$EXECUTABLE")
@@ -511,6 +515,14 @@ for directory, names, files in os.walk(target):
 case "$command_name" in
     fetch) run_fetch ;;
     prepare) run_gate prepare-source-driver.py ;;
+    update-integration) run_gate prepare-source-driver.py --update-integration ;;
+    static-helpers)
+        [ "$PRODUCT" = chromium ] && [ "$PROFILE" = chromium-wayland-release ] \
+            || fail 'static-helpers supports the chromium-wayland-release desktop only'
+        [ -z "$(git -C "$ROOT" status --porcelain)" ] || fail 'static-helpers needs a clean producer checkout'
+        source_revision=$(git -C "$ROOT" rev-parse HEAD)
+        run_gate build-static-helpers.py
+        ;;
     gate-a) run_gate verify-environment.py ;;
     gate-b) run_gate run-probes.py ;;
     gate-c) run_gate verify-source.py ;;

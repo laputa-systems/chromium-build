@@ -1,5 +1,5 @@
 Prefix: CHB
-Next: 39
+Next: 41
 
 ### CHB-11 · P1 · bound back-to-back begin frames sent to the browser UI compositor in unthrottled headless
 
@@ -56,6 +56,15 @@ Next: 39
 - **Recommendation:** After the rebuild, confirm in bctl that the packaged default shapes with HarfRust (the broken-layout control font differs from a `--disable-features=HarfRustShaping` run). Then audit the remaining HarfBuzz callers and fallback shaping paths and remove HarfBuzz compilation and dependencies only when replacement coverage is proven. Enabling the feature is not eliminating HarfBuzz. Preserve the sandbox and browser acceptance gates.
 - **Fix with:** `reference-parity`
 - **Effort:** L
+
+### CHB-40 · P2 · make Chromium's close interposer work in static Linux executables
+
+- **Area:** Linux · static linkage
+- **Where:** Chromium 156.0.8078.79 base/files/scoped_file_linux.cc and docs/static-musl-linux.md, Static browser startup constraint
+- **Problem:** The close() interposer resolves the underlying libc call with dlsym(RTLD_NEXT, "close"). Static musl returns NULL. Linking Chromium's //base into a static executable can terminate it at startup with status 133 and close symbol missing, as observed with the experimental static Crashpad handler.
+- **Recommendation:** Qualify a static-aware implementation that preserves Chromium's descriptor ownership checks. Keep a pinned //base static startup regression and verify existing close tracking on the dynamic control, then exercise the static browser's real startup and sandbox.
+- **Fix with:** none
+- **Effort:** M
 
 ### CHB-18 · P3 · qualify browser payload reductions against required appliance capabilities
 

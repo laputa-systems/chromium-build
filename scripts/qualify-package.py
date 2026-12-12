@@ -148,8 +148,8 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--report", type=Path)
     mode.add_argument("--verify-static-helpers", type=Path, metavar="PROVENANCE",
-                      help="verify the archive's two native helpers using separate builder link evidence")
-    parser.add_argument("--helper-architecture", choices=("amd64", "arm64"))
+                      help="verify the archive's setuid sandbox using separate builder link evidence")
+    parser.add_argument("--helper-architecture", choices=("amd64",))
     parser.add_argument("--helper-source-revision", help="expected full build-source Git revision")
     parser.add_argument("--static-elf-verifier", type=Path, help="local canonical Stuff verify-static-elf")
     parser.add_argument("--output", type=Path)
@@ -167,7 +167,7 @@ def main() -> int:
                 EOFError, lzma.LZMAError, tarfile.TarError, subprocess.SubprocessError) as error:
             print(f"qualify-package: {error}", file=sys.stderr)
             return 1
-        print(f"qualify-package: verified static helpers in {args.archive}")
+        print(f"qualify-package: verified static chrome_sandbox in {args.archive}")
         return 0
     if args.helper_architecture or args.helper_source_revision or args.static_elf_verifier:
         parser.error("static helper options require --verify-static-helpers")

@@ -155,7 +155,8 @@ def main():
     if args.profile == HELIUM_PROFILE:
         expected = helium_expected(args)
     elif args.profile == CHROMIUM_WAYLAND_PROFILE:
-        expected = helium_expected(args) | LEAN_DESKTOP
+        static_musl_sysroot = "" if args.target_cpu == "arm64" else "/opt/static-musl"
+        expected = helium_expected(args) | LEAN_DESKTOP | {"static_musl_sysroot": static_musl_sysroot}
     else:
         expected = {
             "target_os": "linux",

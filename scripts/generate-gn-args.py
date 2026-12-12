@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 OPTIONAL_ARGS = ("devtools_skip_typecheck", "devtools_bundle")
+STATIC_MUSL_SYSROOT = "/opt/static-musl"
 
 
 def write_atomic(path, content):
@@ -62,6 +63,7 @@ def main():
         .replace("@USE_SYSTEM_MINIGBM@", "false" if pure_arm64 else "true")
         .replace("@USE_VAAPI@", "false" if pure_arm64 else "true")
         .replace("@ENABLE_SWIFTSHADER@", "true" if pure_arm64 else "false")
+        .replace("@STATIC_MUSL_SYSROOT@", "" if pure_arm64 else STATIC_MUSL_SYSROOT)
     )
     probe = {
         "schema": 1,
