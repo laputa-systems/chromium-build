@@ -1,12 +1,19 @@
 diff --git a/mojo/public/cpp/platform/socket_utils_posix.cc b/mojo/public/cpp/platform/socket_utils_posix.cc
 --- a/mojo/public/cpp/platform/socket_utils_posix.cc
 +++ b/mojo/public/cpp/platform/socket_utils_posix.cc
-@@ -125,0 +125,4 @@
+@@ -119,8 +119,15 @@
+   const bool missing_fds = msg.msg_flags & MSG_CTRUNC;
+   if (msg.msg_controllen != 0) {
+     descriptors->clear();
 +#if defined(__linux__) && !defined(__GLIBC__)
 +#pragma GCC diagnostic push
 +#pragma GCC diagnostic ignored "-Wsign-compare"
 +#endif
-@@ -141,0 +145,3 @@
+     for (cmsghdr* cmsg = CMSG_FIRSTHDR(&msg); cmsg;
+          cmsg = UNSAFE_TODO(CMSG_NXTHDR(&msg, cmsg))) {
 +#if defined(__linux__) && !defined(__GLIBC__)
 +#pragma GCC diagnostic pop
 +#endif
+       if (cmsg->cmsg_level == SOL_SOCKET && cmsg->cmsg_type == SCM_RIGHTS) {
+         size_t payload_length = cmsg->cmsg_len - CMSG_LEN(0);
+         DCHECK_EQ(payload_length % sizeof(int), 0u);
