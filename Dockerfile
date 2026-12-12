@@ -3,7 +3,9 @@
 ARG GLIBC_IMAGE=debian@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251
 ARG BASE_IMAGE=alpine@sha256:d56c381f961d307a21b3ca004cf1e3910f106644aefb1f43e654c8a56c4fd395
 ARG TARGET_ARCH=amd64
+ARG STATIC_MUSL_IMAGE=ghcr.io/joshuarli/musl-toolchain@sha256:5f6f992eb3c671fde7f41bdd93b07da10ba96bb5a476d99544ad21d6f0dfe9f7
 FROM scratch AS locked-apks
+FROM ${STATIC_MUSL_IMAGE} AS static-musl
 FROM ${GLIBC_IMAGE} AS host-runtime-amd64
 RUN mkdir -p /rootfs/usr/lib /rootfs/lib64 \
     && cp -a /usr/lib/x86_64-linux-gnu /rootfs/usr/lib/ \
@@ -119,6 +121,15 @@ RUN set -eux; \
         done; \
     fi
 
+ARG STATIC_MUSL_IMAGE
+COPY --from=static-musl /usr/lib/libc.a /usr/lib/rcrt1.o /usr/lib/crti.o /usr/lib/crtn.o \
+    /usr/lib/libdl.a /usr/lib/libm.a /usr/lib/libpthread.a /usr/lib/librt.a /opt/static-musl/usr/lib/
+RUN set -eux; \
+    mkdir /opt/static-musl/unused-libs; \
+    for name in glib-2.0 gmodule-2.0 gobject-2.0 gthread-2.0 intl atomic; do \
+        printf '!<arch>\n' > "/opt/static-musl/unused-libs/lib$name.a"; \
+    done
+
 RUN addgroup -S chromium && adduser -S -D -H -G chromium chromium
 
 COPY config /opt/chromium-build/config
@@ -152,6 +163,7 @@ ENV PATH="/opt/chromium-llvm/bin:$PATH" \
     CCACHE_COMPRESSLEVEL=1 \
     CCACHE_MAXSIZE=${CCACHE_MAXSIZE} \
     CCACHE_NAMESPACE=${TARGET_ARCH}-${LLVM_SHA256}-compiler-command-v2 \
+    STATIC_MUSL_IMAGE=${STATIC_MUSL_IMAGE} \
     RUST_HOST_LINKER=${RUST_HOST_LINKER} \
     CFLAGS=-Wno-unknown-warning-option \
     CXXFLAGS=-Wno-unknown-warning-option \

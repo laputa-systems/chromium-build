@@ -33,6 +33,7 @@ use_system_libffi = @USE_SYSTEM_LIBFFI@
 use_siso = false
 use_remoteexec = false
 crashpad_http_transport_impl = "socket"
+static_musl_sysroot = "@STATIC_MUSL_SYSROOT@"
 
 use_ozone = true
 ozone_auto_platforms = false

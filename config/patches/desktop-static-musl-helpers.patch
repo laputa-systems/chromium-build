@@ -1,0 +1,86 @@
+diff --git a/build/config/linux/BUILD.gn b/build/config/linux/BUILD.gn
+index e092782..138ae6d 100644
+--- a/build/config/linux/BUILD.gn
++++ b/build/config/linux/BUILD.gn
+@@ -4,6 +4,7 @@
+ 
+ import("//build/config/c++/c++.gni")
+ import("//build/config/linux/pkg_config.gni")
++import("//build/config/linux/static_musl.gni")
+ import("//build/config/ui.gni")
+ 
+ group("linux") {
+@@ -67,3 +68,17 @@ if (use_glib) {
+     ]
+   }
+ }
++
++if (static_musl_sysroot != "") {
++  config("static_musl_executable") {
++    assert(current_cpu == "x64")
++    ldflags = [
++      "--target=x86_64-unknown-linux-musl",
++      "--sysroot=$static_musl_sysroot",
++      "-L$static_musl_sysroot/unused-libs",
++      "-static-pie",
++      "-Wno-unused-command-line-argument",
++      "-Wl,--trace",
++    ]
++  }
++}
+diff --git b/build/config/linux/static_musl.gni b/build/config/linux/static_musl.gni
+new file mode 100644
+index 0000000..715211b
+--- /dev/null
++++ b/build/config/linux/static_musl.gni
+@@ -0,0 +1,5 @@
++declare_args() {
++  # Sysroot holding the pinned Clang-built musl libc.a and CRT objects. When
++  # set, the native Linux helper executables link as static PIEs against it.
++  static_musl_sysroot = ""
++}
+diff --git a/components/crash/core/app/BUILD.gn b/components/crash/core/app/BUILD.gn
+index 9223352..4e16846 100644
+--- a/components/crash/core/app/BUILD.gn
++++ b/components/crash/core/app/BUILD.gn
+@@ -6,6 +6,7 @@
+ assert(!is_fuchsia)
+ 
+ import("//base/debug/debug.gni")
++import("//build/config/linux/static_musl.gni")
+ import("//components/gwp_asan/buildflags/buildflags.gni")
+ 
+ if (is_android) {
+@@ -312,6 +313,10 @@ if (is_mac || is_android || is_linux || is_chromeos) {
+       # recorder was enabled.
+       deps += [ "//components/allocation_recorder/crash_client" ]
+     }
++
++    if (static_musl_sysroot != "") {
++      configs += [ "//build/config/linux:static_musl_executable" ]
++    }
+   }
+ }
+ 
+diff --git a/sandbox/linux/BUILD.gn b/sandbox/linux/BUILD.gn
+index 05a65d2..a902919 100644
+--- a/sandbox/linux/BUILD.gn
++++ b/sandbox/linux/BUILD.gn
+@@ -2,6 +2,7 @@
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
++import("//build/config/linux/static_musl.gni")
+ import("//sandbox/features.gni")
+ import("//testing/test.gni")
+ 
+@@ -310,6 +311,10 @@ if (is_linux || is_chromeos) {
+     ldflags = [
+       "-pie",
+     ]
++
++    if (static_musl_sysroot != "") {
++      configs += [ "//build/config/linux:static_musl_executable" ]
++    }
+   }
+ }

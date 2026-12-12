@@ -188,6 +188,7 @@ DESKTOP_PATCHES = (
     "adblock-review-fixes.patch",
     "adblock-native-cosmetic-css.patch",
     "adblock-offline-desktop.patch",
+    "desktop-static-musl-helpers.patch",
 )
 
 
@@ -396,10 +397,7 @@ def prepare_helium(root: Path, work: Path, inputs: Path, metadata: Path, source:
         shutil.rmtree(config, ignore_errors=True)
 
 
-def update_integration(root: Path, work: Path, metadata: Path, source: Path, arch: str) -> None:
-    product = os.environ.get("CHROMIUM_PRODUCT", "chromium")
-    if product != "helium":
-        raise ScriptFailure("--update-integration is Helium-only")
+def helium_integration(root: Path, metadata: Path, arch: str) -> tuple[list[str], list[Path], list[str]]:
     selected_lock = lock_path(root, "helium")
     json.loads(require_file(selected_lock, f"missing {selected_lock}").read_text(encoding="utf-8"))
     receipt = metadata / "source-complete.stamp"
@@ -412,13 +410,46 @@ def update_integration(root: Path, work: Path, metadata: Path, source: Path, arc
         raise ScriptFailure("prepared Helium source does not match the selected inputs")
     if recorded.get("architecture") not in (None, arch):
         raise ScriptFailure("prepared Helium source architecture does not match")
-    report_path = metadata / "patches.json"
-    report = json.loads(require_file(report_path, "patch report is missing").read_text(encoding="utf-8"))
     disposition = json.loads(
         Path(os.environ.get("PATCH_DISPOSITION", root / "config/helium.patch-disposition.json")).read_text(encoding="utf-8")
     )
+    return disposition["local_patches"], [root / "config/patches/helium", root / "config/patches"], ["alpine", "copium"]
+
+
+def desktop_integration(root: Path, metadata: Path) -> tuple[list[str], list[Path], list[str]]:
+    require_file(metadata / "source-complete.stamp", "prepared Chromium source receipt is missing")
+    inventory = json.loads((root / "config/patch-inventory.json").read_text(encoding="utf-8"))
+    disposition = json.loads((root / "config/patch-disposition.json").read_text(encoding="utf-8"))
+    applied = {
+        item["name"]
+        for layer in disposition["layers"]
+        if layer["project"] == "portablelinux"
+        for item in layer["patches"]
+        if item["state"] == "apply"
+    }
+    portable = [
+        name
+        for layer in inventory["layers"]
+        if layer["project"] == "portablelinux"
+        for name in layer["patches"]
+        if name in applied
+    ]
+    configured = portable + [Path(name).name for name in DESKTOP_PATCHES]
+    directories = sorted({(root / "config/patches" / name).parent for name in DESKTOP_PATCHES})
+    return configured, directories, ["alpine", "copium", "portablelinux"]
+
+
+def update_integration(root: Path, work: Path, metadata: Path, source: Path, arch: str) -> None:
+    product = os.environ.get("CHROMIUM_PRODUCT", "chromium")
+    if product == "helium":
+        configured, patch_directories, upstream_sets = helium_integration(root, metadata, arch)
+    elif os.environ.get("CHROMIUM_PROFILE") == "chromium-wayland-release":
+        configured, patch_directories, upstream_sets = desktop_integration(root, metadata)
+    else:
+        raise ScriptFailure("--update-integration supports Helium and the chromium-wayland-release desktop")
+    report_path = metadata / "patches.json"
+    report = json.loads(require_file(report_path, "patch report is missing").read_text(encoding="utf-8"))
     existing = [entry["name"] for entry in report.get("local_patches", [])]
-    configured = disposition["local_patches"]
     if configured[: len(existing)] != existing:
         raise ScriptFailure("configured local patch order changed; a fresh preparation is required")
     new_names = configured[len(existing) :]
@@ -431,12 +462,13 @@ def update_integration(root: Path, work: Path, metadata: Path, source: Path, arc
             raise ScriptFailure(f"recorded local patch changed: {path}")
     backup = Path(tempfile.mkdtemp(prefix="integration.", dir=work))
     applied: list[Path] = []
+    created: list[Path] = []
     try:
         for name in new_names:
-            candidates = [root / "config/patches/helium" / name, root / "config/patches" / name]
+            candidates = [directory / name for directory in patch_directories]
             patch = next((candidate for candidate in candidates if candidate.is_file()), None)
             if patch is None:
-                raise ScriptFailure(f"missing local Helium patch {name}")
+                raise ScriptFailure(f"missing local {product} patch {name}")
             dry = subprocess.run(
                 ["patch", "--batch", "--fuzz=0", "--ignore-whitespace", "-p1", "--dry-run", "-i", str(patch)],
                 cwd=source,
@@ -456,6 +488,8 @@ def update_integration(root: Path, work: Path, metadata: Path, source: Path, arc
                     destination = backup / relative
                     destination.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(origin, destination)
+                else:
+                    created.append(origin)
             result = subprocess.run(
                 ["patch", "--batch", "--fuzz=0", "--ignore-whitespace", "-p1", "-i", str(patch)],
                 cwd=source,
@@ -473,7 +507,7 @@ def update_integration(root: Path, work: Path, metadata: Path, source: Path, arc
                 {
                     "name": name,
                     "sha256": __import__("hashlib").sha256(recorded_patch.read_bytes()).hexdigest(),
-                    "conflict_record": {"upstream_sets": ["alpine", "copium"]},
+                    "conflict_record": {"upstream_sets": upstream_sets},
                     "result": "applied",
                     "fuzz": 0,
                     "offset": 0,
@@ -491,6 +525,8 @@ def update_integration(root: Path, work: Path, metadata: Path, source: Path, arc
     except BaseException:
         for relative in sorted({str(path.relative_to(backup)) for path in backup.rglob("*") if path.is_file()}):
             shutil.copy2(backup / relative, source / relative)
+        for path in created:
+            path.unlink(missing_ok=True)
         report["local_patches"] = report["local_patches"][: len(existing)]
         atomic_write(report_path, json.dumps(report, indent=2, sort_keys=True) + "\n")
         raise
