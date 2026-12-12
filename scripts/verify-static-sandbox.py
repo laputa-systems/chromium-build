@@ -17,8 +17,18 @@ from pathlib import Path
 from types import FrameType
 from typing import Literal
 
-from browser_test_support import CdpConnection, WebSocket, record_process_group, terminate_process
-from helium_test_fast import close_browser, headless_environment_for, sandbox_observations, wait_devtools_line
+from browser_test_support import (
+    CdpConnection,
+    WebSocket,
+    record_process_group,
+    terminate_process,
+)
+from helium_test_fast import (
+    close_browser,
+    headless_environment_for,
+    sandbox_observations,
+    wait_devtools_line,
+)
 from linux_runtime import RuntimeAuditError, readelf_output
 from runtime_install import InstallError, digest, require_regular_file
 from script_support import ScriptFailure, fail_main
@@ -41,6 +51,7 @@ def verify_relro(helper: Path) -> None:
          "-ex", "set disable-randomization off", "-ex", "set startup-with-shell off",
          "-ex", "break *main", "-ex", "run --get-api", "-ex", "info auxv", "-ex", "info proc mappings",
          "--args", str(helper)],
+        check=False,
         capture_output=True,
         text=True,
         timeout=30,
