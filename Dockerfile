@@ -243,5 +243,14 @@ RUN CHROMIUM_ARCH="$TARGET_ARCH" CHROMIUM_PRODUCT="$PRODUCT" \
     python3 /opt/chromium-build/scripts/preflight-system-libraries.py \
     --lock "/opt/chromium-build/$PACKAGE_LOCK" \
     --policy "/opt/chromium-build/$SYSTEM_LIBRARY_POLICY"
+ARG EMBEDDED_INPUTS_DIGEST=
+RUN set -eux; \
+    actual=$(python3 /opt/chromium-build/scripts/embedded_inputs.py /opt/chromium-build); \
+    if [ -n "$EMBEDDED_INPUTS_DIGEST" ] && [ "$actual" != "$EMBEDDED_INPUTS_DIGEST" ]; then \
+        echo "embedded inputs digest mismatch: expected=$EMBEDDED_INPUTS_DIGEST actual=$actual" >&2; \
+        exit 1; \
+    fi; \
+    printf '%s\n' "$actual" > /opt/chromium-build-metadata/embedded-inputs.sha256
+LABEL org.laputa.chromium-build.embedded-inputs="${EMBEDDED_INPUTS_DIGEST}"
 
 WORKDIR /work

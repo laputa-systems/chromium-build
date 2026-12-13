@@ -305,6 +305,8 @@ cache_gib=$((docker_mem_gib / 2))
 KACHE_MAX_SIZE="${cache_gib}GiB"
 
 if [ "$command_name" = image ]; then
+    embedded_inputs_digest=$("${CHROMIUM_PYTHON:-python3}" "$ROOT/scripts/embedded_inputs.py" "$ROOT") \
+        || fail "could not compute embedded config/scripts digest"
     image_args=(
         --platform "$platform"
         --build-arg TARGET_ARCH="$ARCH"
@@ -319,6 +321,7 @@ if [ "$command_name" = image ]; then
         --build-arg PROFILE="$PROFILE"
         --build-arg PURE_RUNTIME_JOBS="${JOBS:-}"
         --build-arg BUILD_STATIC_HEADLESS_INPUTS="${CHROMIUM_STATIC_HEADLESS_INPUTS:-0}"
+        --build-arg EMBEDDED_INPUTS_DIGEST="$embedded_inputs_digest"
     )
     apk_context=$(NETWORK_MODE=fetch "${CHROMIUM_PYTHON:-python3}" "$ROOT/scripts/fetch-inputs.py" \
         --lock "$PACKAGE_LOCK" --inputs-root "$ROOT/.work/cache/$PRODUCT-apks" --builder-apks "$ARCH") \
@@ -354,6 +357,20 @@ docker image inspect "$IMAGE" >/dev/null 2>&1 || fail "missing $IMAGE; run chrom
 docker volume create "$WORK_VOLUME" >/dev/null
 docker volume create "$CACHE_VOLUME" >/dev/null
 image_digest=$(docker image inspect "$IMAGE" --format '{{.Id}}')
+
+verify_image_inputs() {
+    local expected actual
+    expected=$("${CHROMIUM_PYTHON:-python3}" "$ROOT/scripts/embedded_inputs.py" "$ROOT") \
+        || fail "could not compute embedded config/scripts digest"
+    actual=$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.laputa.chromium-build.embedded-inputs"}}' 2>/dev/null || true)
+    if [ -z "$actual" ] || [ "$actual" != "$expected" ]; then
+        fail "builder image $IMAGE embedded config/scripts (${actual:-unrecorded}) do not match checkout ($expected); rebuild with chromium-build image"
+    fi
+}
+
+if [ "$command_name" != cache-stats ] && [ "$command_name" != install ]; then
+    verify_image_inputs
+fi
 
 image_path() {
     case "$1" in
