@@ -28,17 +28,6 @@ from script_support import (
     run,
 )
 
-PATCHES = (
-    "headless-static-musl.patch",
-    "headless-static-mojo-cmsg-warning.patch",
-    "headless-static-expat.patch",
-    "headless-static-dawn-drm.patch",
-    "headless-static-libc-interceptor.patch",
-    "headless-static-crashpad-cdefs.patch",
-    "headless-static-vulkan.patch",
-    "headless-static-crashpad.patch",
-)
-
 
 def digest(path: Path) -> str:
     with path.open("rb") as stream:
@@ -47,21 +36,11 @@ def digest(path: Path) -> str:
 
 def prepare_source(root: Path, work: Path, metadata: Path, source: Path) -> None:
     patches = root / "config/patches"
-    required_patches = (
-        "headless-static-webrtc-ecn-warning.patch",
-        "musl-base-linker-wrap-close.patch",
-        "musl-mojo-cmsg-sign-compare.patch",
-    )
     seed_report = require_file(metadata / "patches.json", "prepare the Chromium Wayland source first")
-    seed = json.loads(seed_report.read_text(encoding="utf-8"))
-    applied_patches = {item["name"]: item["sha256"] for item in seed["local_patches"]}
-    for name in required_patches:
-        if applied_patches.get(name) != digest(patches / name):
-            raise ScriptFailure(f"the prepared source needs the current {name}; run update-integration")
-    expected = {
-        "seed_patches_sha256": digest(seed_report),
-        "patches": {name: digest(patches / name) for name in PATCHES},
-    }
+    try:
+        expected, _ = static_package_helpers.static_headless_source_receipt(root, seed_report)
+    except (TypeError, ValueError) as error:
+        raise ScriptFailure(str(error)) from error
     receipt = source / ".static-headless-source.json"
     if source.exists():
         if not receipt.is_file() or json.loads(receipt.read_text(encoding="utf-8")) != expected:
@@ -72,7 +51,7 @@ def prepare_source(root: Path, work: Path, metadata: Path, source: Path) -> None
     with tempfile.TemporaryDirectory(prefix="source-", dir=source.parent) as directory:
         pending = Path(directory) / "src"
         shutil.copytree(work / "src", pending, symlinks=True)
-        for name in PATCHES:
+        for name in static_package_helpers.STATIC_HEADLESS_PATCHES:
             path = patches / name
             run(["/opt/laputa/bin/git", "-C", str(pending), "apply", str(path)])
         atomic_json(pending / receipt.name, expected)
@@ -98,12 +77,16 @@ def needs_relink(executable: Path, receipt: Path, trace: Path, expected_inputs: 
     if not receipt.is_file() or not trace.is_file():
         return True
     try:
+        executable_sha256 = digest(executable)
+        recorded_output_sha256, _ = static_package_helpers.parse_static_headless_trace_output(trace, executable.name)
+        if recorded_output_sha256 != executable_sha256:
+            return True
         old = json.loads(receipt.read_text(encoding="utf-8"))
         validate_retained_provenance(
             old,
             {
                 **expected_inputs,
-                "executable_sha256": digest(executable),
+                "executable_sha256": executable_sha256,
                 "trace_sha256": digest(trace),
             },
         )
@@ -191,7 +174,14 @@ def main() -> None:
     executable_sha256 = digest(executable)
     build_output = log.read_text(encoding="utf-8")
     if f"{EDGE_STATUS}LINK ./{executable.name}" in build_output:
-        trace.write_text(link_trace(build_output, executable.name), encoding="utf-8")
+        trace.write_text(
+            static_package_helpers.bind_static_headless_trace(
+                link_trace(build_output, executable.name),
+                executable.name,
+                executable_sha256,
+            ),
+            encoding="utf-8",
+        )
         shutil.copy2(out / "headless_shell.rsp", evidence / "headless_shell.rsp")
         atomic_json(receipt, {
             **expected_inputs,
@@ -202,12 +192,21 @@ def main() -> None:
         })
     else:
         old = json.loads(require_file(receipt).read_text(encoding="utf-8"))
+        try:
+            recorded_output_sha256, _ = static_package_helpers.parse_static_headless_trace_output(
+                require_file(trace),
+                executable.name,
+            )
+        except ValueError as error:
+            raise ScriptFailure(f"retained linker trace is invalid: {error}") from error
+        if recorded_output_sha256 != executable_sha256:
+            raise ScriptFailure("retained linker trace output digest does not match executable; relink required")
         validate_retained_provenance(
             old,
             {
                 **expected_inputs,
                 "executable_sha256": executable_sha256,
-                "trace_sha256": digest(require_file(trace)),
+                "trace_sha256": digest(trace),
             },
         )
     print(f"static headless {args.slice}: {executable_sha256} in {duration:.1f}s")

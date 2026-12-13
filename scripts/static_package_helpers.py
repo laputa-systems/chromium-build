@@ -28,6 +28,83 @@ MANIFEST = "package-manifest.json"
 # Stuff policy commit 41021d63d56cc9343e86954f060d1d1cf576daa4.
 VERIFIER_SHA256 = "fd5290a86575b23431508282379b174850cbe59aed99b5af2584a31e5801e631"
 MUSL_IMAGE = "ghcr.io/joshuarli/musl-toolchain@sha256:b546c5462504b0d4c30c5eef39e4b68ae46e9aee829db68e0ee09ea9b746b6d9"
+STATIC_HEADLESS_PATCHES = (
+    "headless-static-musl.patch",
+    "headless-static-mojo-cmsg-warning.patch",
+    "headless-static-expat.patch",
+    "headless-static-dawn-drm.patch",
+    "headless-static-libc-interceptor.patch",
+    "headless-static-crashpad-cdefs.patch",
+    "headless-static-vulkan.patch",
+    "headless-static-crashpad.patch",
+)
+STATIC_HEADLESS_REQUIRED_SEED_PATCHES = (
+    "headless-static-webrtc-ecn-warning.patch",
+    "musl-base-linker-wrap-close.patch",
+    "musl-mojo-cmsg-sign-compare.patch",
+)
+STATIC_HEADLESS_TRACE_OUTPUT_PREFIX = "# chromium-build-link-output: "
+
+
+def _file_sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def static_headless_source_receipt(
+    root: Path,
+    seed_patches: Path,
+    *,
+    check_seed_patches: bool = True,
+) -> tuple[JsonObject, str]:
+    if not seed_patches.is_file():
+        raise ValueError(f"missing seed patches report: {seed_patches}")
+    patches = root / "config/patches"
+    seed = json.loads(seed_patches.read_text(encoding="utf-8"))
+    if not isinstance(seed, dict) or not isinstance(seed.get("local_patches"), list):
+        raise TypeError(f"invalid seed patches report: {seed_patches}")
+    if check_seed_patches:
+        applied = {
+            item["name"]: item["sha256"]
+            for item in seed["local_patches"]
+            if isinstance(item, dict) and isinstance(item.get("name"), str) and isinstance(item.get("sha256"), str)
+        }
+        for name in STATIC_HEADLESS_REQUIRED_SEED_PATCHES:
+            if applied.get(name) != _file_sha256(patches / name):
+                raise ValueError(f"the prepared source needs the current {name}; run update-integration")
+    expected: JsonObject = {
+        "seed_patches_sha256": _file_sha256(seed_patches),
+        "patches": {name: _file_sha256(patches / name) for name in STATIC_HEADLESS_PATCHES},
+    }
+    canonical = (json.dumps(expected, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    return expected, hashlib.sha256(canonical).hexdigest()
+
+
+def bind_static_headless_trace(raw_trace: str, executable_name: str, executable_sha256: str) -> str:
+    if not re.fullmatch(r"[0-9a-f]{64}", executable_sha256):
+        raise ValueError("static headless trace binding requires a 64-hex executable sha256")
+    return f"{STATIC_HEADLESS_TRACE_OUTPUT_PREFIX}{executable_name} sha256={executable_sha256}\n{raw_trace}"
+
+
+def parse_static_headless_trace_output(trace: Path, executable_name: str = "headless_shell") -> tuple[str, list[str]]:
+    if not trace.is_file():
+        raise ValueError(f"missing static headless linker trace: {trace}")
+    lines = [line.strip() for line in trace.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip()]
+    if not lines:
+        raise ValueError("static headless linker trace is empty")
+    match = re.fullmatch(
+        re.escape(f"{STATIC_HEADLESS_TRACE_OUTPUT_PREFIX}{executable_name} sha256=") + r"([0-9a-f]{64})",
+        lines[0],
+    )
+    if match is None:
+        raise ValueError("static headless linker trace is missing its recorded link output binding")
+    body = lines[1:]
+    if not body:
+        raise ValueError("static headless linker trace has no linker inputs")
+    for line in body:
+        if line.startswith("#"):
+            raise ValueError(f"static headless linker trace contains unexpected comment line: {line}")
+    return match.group(1), body
 
 
 def static_headless_profile(root: Path, lock: JsonObject, slice_name: str) -> str:

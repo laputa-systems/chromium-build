@@ -282,12 +282,13 @@ STATIC_HEADLESS_TRACE_FORBIDDEN = (
 )
 
 
-def verify_static_headless_trace(trace: Path) -> None:
-    if not trace.is_file():
-        raise RuntimeError(f"missing static headless linker trace: {trace}")
-    lines = [line.strip() for line in trace.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip()]
-    if not lines:
-        raise RuntimeError("static headless linker trace is empty")
+def verify_static_headless_trace(trace: Path, expected_executable_sha256: str) -> None:
+    try:
+        recorded_sha256, lines = static_package_helpers.parse_static_headless_trace_output(trace, "headless_shell")
+    except ValueError as error:
+        raise RuntimeError(str(error)) from error
+    if recorded_sha256 != expected_executable_sha256:
+        raise RuntimeError("static headless linker trace output digest does not match the executable")
     for line in lines:
         for marker in STATIC_HEADLESS_TRACE_FORBIDDEN:
             if marker in line:
@@ -308,6 +309,10 @@ def verify_static_headless_provenance(
     binary: Path,
     trace: Path,
     root: Path | None = None,
+    *,
+    seed_patches: Path | None = None,
+    expected_builder_image: str | None = None,
+    expected_producer_revision: str | None = None,
 ) -> JsonObject:
     if not isinstance(link, dict):
         raise TypeError("static headless provenance must be a JSON object")
@@ -319,11 +324,26 @@ def verify_static_headless_provenance(
     producer_revision = link.get("producer_revision")
     if not isinstance(producer_revision, str) or not re.fullmatch(r"[0-9a-f]{40}", producer_revision):
         raise RuntimeError("static headless provenance requires a 40-hex producer_revision")
+    required_revision = (
+        expected_producer_revision
+        if expected_producer_revision is not None
+        else os.environ.get("CHROMIUM_SOURCE_REVISION", "")
+    )
+    if not isinstance(required_revision, str) or not re.fullmatch(r"[0-9a-f]{40}", required_revision):
+        raise RuntimeError("static headless packaging requires CHROMIUM_SOURCE_REVISION or --producer-revision")
+    if producer_revision != required_revision:
+        raise RuntimeError("static headless provenance producer_revision does not match the expected revision")
     builder_image = link.get("builder_image")
     if not isinstance(builder_image, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", builder_image):
         raise RuntimeError("static headless provenance requires a sha256 builder_image digest")
-    current_builder = os.environ.get("BUILDER_IMAGE_DIGEST")
-    if current_builder and builder_image != current_builder:
+    current_builder = (
+        expected_builder_image
+        if expected_builder_image is not None
+        else os.environ.get("BUILDER_IMAGE_DIGEST", "")
+    )
+    if not isinstance(current_builder, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", current_builder):
+        raise RuntimeError("static headless packaging requires BUILDER_IMAGE_DIGEST")
+    if builder_image != current_builder:
         raise RuntimeError("static headless provenance builder_image does not match BUILDER_IMAGE_DIGEST")
     if link.get("musl_image") != static_package_helpers.MUSL_IMAGE:
         raise RuntimeError("static headless provenance musl_image does not match the pinned musl image")
@@ -336,26 +356,53 @@ def verify_static_headless_provenance(
     source_receipt_sha256 = link.get("source_receipt_sha256")
     if not isinstance(source_receipt_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", source_receipt_sha256):
         raise RuntimeError("static headless provenance requires a 64-hex source_receipt_sha256")
+    seed_report = seed_patches or Path(os.environ.get("CHROMIUM_METADATA_ROOT", "/work/metadata")) / "patches.json"
+    try:
+        _, expected_source_receipt = static_package_helpers.static_headless_source_receipt(
+            repo_root, seed_report, check_seed_patches=False
+        )
+    except (OSError, TypeError, ValueError) as error:
+        raise RuntimeError(f"cannot verify static headless source_receipt_sha256: {error}") from error
+    if source_receipt_sha256 != expected_source_receipt:
+        raise RuntimeError("static headless provenance source_receipt_sha256 does not match the recorded source inputs")
     expected_profile = hashlib.sha256(
         static_package_helpers.static_headless_profile(repo_root, lock, slice_name).encode()
     ).hexdigest()
     if link.get("profile_sha256") != expected_profile:
         raise RuntimeError("static headless provenance profile_sha256 does not match the slice profile")
-    if not binary.is_file() or link.get("executable_sha256") != digest(binary):
+    if not binary.is_file():
+        raise RuntimeError("static headless archive requires the recorded static headless executable")
+    actual_executable_sha256 = digest(binary)
+    if link.get("executable_sha256") != actual_executable_sha256:
         raise RuntimeError("static headless archive requires the recorded static headless executable")
     if not trace.is_file() or link.get("trace_sha256") != digest(trace):
         raise RuntimeError("static headless linker trace does not match the recorded build")
-    verify_static_headless_trace(trace)
+    verify_static_headless_trace(trace, actual_executable_sha256)
     return link
 
 
 def package_static_headless(
-    stage: Path, output: Path, artifacts: Path, provenance: Path, revision: int,
+    stage: Path,
+    output: Path,
+    artifacts: Path,
+    provenance: Path,
+    revision: int,
+    *,
+    seed_patches: Path | None = None,
+    expected_builder_image: str | None = None,
+    expected_producer_revision: str | None = None,
 ) -> None:
     binary = stage / "headless_shell"
     trace = provenance.with_name("headless_shell.link")
     raw_link = json.loads(provenance.read_text(encoding="utf-8"))
-    link = verify_static_headless_provenance(raw_link, binary, trace)
+    link = verify_static_headless_provenance(
+        raw_link,
+        binary,
+        trace,
+        seed_patches=seed_patches,
+        expected_builder_image=expected_builder_image,
+        expected_producer_revision=expected_producer_revision,
+    )
     headers = linux_runtime.readelf_output(binary)
     browser = linux_runtime.parse_readelf(binary, PurePosixPath(binary.name), headers)
     if browser.elf_class != "ELF64" or browser.machine not in linux_runtime.MACHINES["amd64"]:
@@ -498,11 +545,23 @@ def main() -> None:
     parser.add_argument("--artifacts", type=Path, default=Path(os.environ.get("CHROMIUM_ARTIFACTS_ROOT", "/work/artifacts")))
     parser.add_argument("--static-headless-revision", type=int, help="package the recorded static headless build as this revision")
     parser.add_argument("--build-provenance", type=Path, help="static headless provenance.json beside its recorded linker trace")
+    parser.add_argument("--seed-patches", type=Path, help="prepared source patches.json report for static headless verification")
+    parser.add_argument("--builder-image-digest", help="expected sha256 builder image digest (defaults to BUILDER_IMAGE_DIGEST)")
+    parser.add_argument("--producer-revision", help="expected 40-hex producer Git revision (defaults to CHROMIUM_SOURCE_REVISION)")
     args = parser.parse_args()
     if args.static_headless_revision is not None:
         if args.static_headless_revision <= 0 or args.build_provenance is None or args.product != "chromium":
             parser.error("static headless packaging requires Chromium, a positive revision and build provenance")
-        package_static_headless(args.stage, args.output, args.artifacts, args.build_provenance, args.static_headless_revision)
+        package_static_headless(
+            args.stage,
+            args.output,
+            args.artifacts,
+            args.build_provenance,
+            args.static_headless_revision,
+            seed_patches=args.seed_patches,
+            expected_builder_image=args.builder_image_digest,
+            expected_producer_revision=args.producer_revision,
+        )
         return
     if args.build_provenance is not None:
         parser.error("--build-provenance requires --static-headless-revision")
