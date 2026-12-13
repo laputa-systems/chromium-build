@@ -241,20 +241,32 @@ flock /tmp/stuff-build-slot-5.lock ./chromium-build --arch amd64 --profile chrom
 For S3, confirm the GN closure contains `swiftshader_libvulkan_static`.
 Repeat the S2 checks, verify SwiftShader WebGL and GPU seccomp, and observe
 browser `openat` calls from the host. A shared-object open fails S3.
-Package the recorded S3 link in the builder using `package-runtime.py`:
+Package the recorded S2 or S3 link in the builder using `package-runtime.py`:
 
 ```sh
 python3 /opt/chromium-build/scripts/package-runtime.py --product chromium \
     --stage /work/out/headless-static --output /work/package/headless-static-r4 \
     --artifacts /work/artifacts/headless-static \
     --static-headless-revision 4 \
-    --build-provenance /work/metadata/headless-static/s3/provenance.json
+    --build-provenance /work/metadata/headless-static/s2/provenance.json
 ```
 
 Run consumer qualification from an extraction of the resulting archive.
 Bind the reviewed result to the archive SHA-256 in the
 `<archive>.acceptance.json` sidecar and include the archive and sidecar
 hashes in `SHA256SUMS`. The launcher sets the bundled Fontconfig paths.
+
+**Extensions live-capture consumption.** Extract
+`chromium-headless-shell-<version>-r<rev>-linux-x86_64-musl.tar.xz`, verify
+its SHA-256 and `package-manifest.json` (`product: "chromium-headless-shell"`,
+`launcher: "chromium-headless"`, `executable: "headless_shell"`, empty
+`host_requirements` and `bundled_libraries`, static PIE with no `PT_INTERP`
+or `DT_NEEDED`), and launch `<extracted>/chromium-headless` as an
+unprivileged user (not root) with `--remote-debugging-address=127.0.0.1
+--remote-debugging-port=0 --user-data-dir=<writable-dir> about:blank` and the
+normal sandbox enabled. Read `<user-data-dir>/DevToolsActivePort`, confirm
+`/json/version` reports `HeadlessChrome/156.0.8078.79`, and drive Onefile
+over `--cdp-url http://127.0.0.1:<port>`.
 
 ## Helium desktop package
 

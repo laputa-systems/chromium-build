@@ -30,6 +30,7 @@ PATCHES = (
     "headless-static-mojo-cmsg-warning.patch",
     "headless-static-expat.patch",
     "headless-static-dawn-drm.patch",
+    "headless-static-libc-interceptor.patch",
     "headless-static-crashpad-cdefs.patch",
     "headless-static-vulkan.patch",
     "headless-static-crashpad.patch",
@@ -107,7 +108,7 @@ def main() -> None:
         require_file(Path("/opt/static-musl/usr") / relative, "rebuild the static-headless builder image")
     prepare_source(root, work, metadata, source)
     profile = (root / "config/profiles/headless-static.gn").read_text(encoding="utf-8")
-    profile = profile.replace("@TARGET_CPU@", "x64").replace("@CLANG_MAJOR@", toolchain["version"].split(".")[0])
+    profile = profile.replace("@TARGET_CPU@", "x64").replace("@CLANG_MAJOR@", lock["toolchain"]["version"].split(".")[0])
     if args.slice == "s3":
         for name in ("enable_swiftshader", "angle_enable_vulkan", "angle_enable_swiftshader"):
             profile = profile.replace(f"{name} = false\n", f"{name} = true\n")

@@ -1,0 +1,197 @@
+diff --git a/sandbox/linux/BUILD.gn b/sandbox/linux/BUILD.gn
+--- a/sandbox/linux/BUILD.gn
++++ b/sandbox/linux/BUILD.gn
+@@ -318,6 +318,14 @@
+   }
+ }
+ 
++config("wrap_libc_interceptor") {
++  ldflags = [
++    "-Wl,--wrap=localtime",
++    "-Wl,--wrap=localtime_r",
++    "-Wl,--wrap=getaddrinfo",
++  ]
++}
++
+ component("sandbox_services") {
+   sources = [
+     "services/init_process_reaper.cc",
+@@ -388,6 +396,11 @@
+       "services/libc_interceptor.cc",
+       "services/libc_interceptor.h",
+     ]
++    if (use_linker_wrapped_close) {
++      assert(is_linux && is_musl && !is_component_build && !is_tsan)
++      assert(static_musl_sysroot != "")
++      all_dependent_configs = [ ":wrap_libc_interceptor" ]
++    }
+   }
+ }
+ 
+diff --git a/sandbox/linux/services/libc_interceptor.cc b/sandbox/linux/services/libc_interceptor.cc
+--- a/sandbox/linux/services/libc_interceptor.cc
++++ b/sandbox/linux/services/libc_interceptor.cc
+@@ -23,6 +23,7 @@
+ 
+ #include "base/compiler_specific.h"
+ #include "base/debug/dump_without_crashing.h"
++#include "base/feature_buildflags.h"
+ #include "base/lazy_instance.h"
+ #include "base/logging.h"
+ #include "base/numerics/safe_conversions.h"
+@@ -34,6 +35,16 @@
+ #include "base/synchronization/lock.h"
+ #include "base/time/time.h"
+ 
++#if BUILDFLAG(USE_LINKER_WRAPPED_CLOSE)
++extern "C" {
++struct tm* __real_localtime(const time_t* timep);
++struct tm* __real_localtime_r(const time_t* timep, struct tm* result);
++int __real_getaddrinfo(const char* node,
++                       const char* service,
++                       const struct addrinfo* hints,
++                       struct addrinfo** res);
++}
++#else
+ #if BUILDFLAG(USING_SANITIZER) && !defined(COMPONENT_BUILD)
+ // Sanitizers may override certain libc functions with a weak symbol that points
+ // the real symbol to an interceptor symbol. E.g. getaddrinfo ->
+@@ -103,6 +114,7 @@
+                 struct addrinfo** res) {
+   DLSYM_FUNC_BODY(getaddrinfo, EAI_SYSTEM, node, service, hints, res)
+ }
++#endif  // BUILDFLAG(USE_LINKER_WRAPPED_CLOSE)
+ 
+ namespace sandbox {
+ 
+@@ -245,6 +257,7 @@
+ 
+ }  // namespace
+ 
++#if !BUILDFLAG(USE_LINKER_WRAPPED_CLOSE)
+ typedef struct tm* (*LocaltimeFunction)(const time_t* timep);
+ typedef struct tm* (*LocaltimeRFunction)(const time_t* timep,
+                                          struct tm* result);
+@@ -286,13 +299,19 @@
+   if (!g_libc_localtime64_r)
+     g_libc_localtime64_r = g_libc_localtime_r;
+ }
++#endif  // !BUILDFLAG(USE_LINKER_WRAPPED_CLOSE)
+ 
+ // Define localtime_override() function with asm name "localtime", so that all
+ // references to localtime() will resolve to this function. Notice that we need
+ // to set visibility attribute to "default" to export the symbol, as it is set
+ // to "hidden" by default in chrome per build/common.gypi.
++#if BUILDFLAG(USE_LINKER_WRAPPED_CLOSE)
++__attribute__((__visibility__("default"))) struct tm* localtime_override(
++    const time_t* timep) __asm__("__wrap_localtime");
++#else
+ __attribute__((__visibility__("default"))) struct tm* localtime_override(
+     const time_t* timep) __asm__("localtime");
++#endif
+ 
+ NO_SANITIZE("cfi-icall")
+ __attribute__((__visibility__("default"))) struct tm* localtime_override(
+@@ -305,8 +324,12 @@
+     return &time_struct;
+   }
+ 
++#if BUILDFLAG(USE_LINKER_WRAPPED_CLOSE)
++  struct tm* res = __real_localtime(timep);
++#else
+   InitLibcLocaltimeFunctions();
+   struct tm* res = g_libc_localtime(timep);
++#endif
+ #if defined(MEMORY_SANITIZER)
+   if (res)
+     __msan_unpoison(res, sizeof(*res));
+@@ -331,8 +354,12 @@
+     return &time_struct;
+   }
+ 
++#if BUILDFLAG(USE_LINKER_WRAPPED_CLOSE)
++  struct tm* res = __real_localtime(timep);
++#else
+   InitLibcLocaltimeFunctions();
+   struct tm* res = g_libc_localtime64(timep);
++#endif
+ #if defined(MEMORY_SANITIZER)
+   if (res)
+     __msan_unpoison(res, sizeof(*res));
+@@ -342,9 +369,15 @@
+   return res;
+ }
+ 
++#if BUILDFLAG(USE_LINKER_WRAPPED_CLOSE)
++__attribute__((__visibility__("default"))) struct tm* localtime_r_override(
++    const time_t* timep,
++    struct tm* result) __asm__("__wrap_localtime_r");
++#else
+ __attribute__((__visibility__("default"))) struct tm* localtime_r_override(
+     const time_t* timep,
+     struct tm* result) __asm__("localtime_r");
++#endif
+ 
+ NO_SANITIZE("cfi-icall")
+ __attribute__((__visibility__("default"))) struct tm* localtime_r_override(
+@@ -355,8 +388,12 @@
+     return result;
+   }
+ 
++#if BUILDFLAG(USE_LINKER_WRAPPED_CLOSE)
++  struct tm* res = __real_localtime_r(timep, result);
++#else
+   InitLibcLocaltimeFunctions();
+   struct tm* res = g_libc_localtime_r(timep, result);
++#endif
+ #if defined(MEMORY_SANITIZER)
+   if (res)
+     __msan_unpoison(res, sizeof(*res));
+@@ -379,8 +416,12 @@
+     return result;
+   }
+ 
++#if BUILDFLAG(USE_LINKER_WRAPPED_CLOSE)
++  struct tm* res = __real_localtime_r(timep, result);
++#else
+   InitLibcLocaltimeFunctions();
+   struct tm* res = g_libc_localtime64_r(timep, result);
++#endif
+ #if defined(MEMORY_SANITIZER)
+   if (res)
+     __msan_unpoison(res, sizeof(*res));
+@@ -406,8 +447,10 @@
+ }
+ 
+ void InitLibcLocaltimeFunctions() {
++#if !BUILDFLAG(USE_LINKER_WRAPPED_CLOSE)
+   CHECK_EQ(0, pthread_once(&g_libc_localtime_funcs_guard,
+                            InitLibcLocaltimeFunctionsImpl));
++#endif
+ }
+ 
+ namespace {
+@@ -415,7 +458,11 @@
+ }  // namespace
+ 
+ extern "C" {
++#if BUILDFLAG(USE_LINKER_WRAPPED_CLOSE)
++__attribute__((visibility("default"), noinline)) int __wrap_getaddrinfo(
++#else
+ __attribute__((visibility("default"), noinline)) int getaddrinfo(
++#endif
+     const char* node,
+     const char* service,
+     const struct addrinfo* hints,
+@@ -426,7 +473,11 @@
+     // In non-debug builds, deliberately fall through to call the real version.
+   }
+ 
++#if BUILDFLAG(USE_LINKER_WRAPPED_CLOSE)
++  return __real_getaddrinfo(node, service, hints, res);
++#else
+   return CALL_FUNC(getaddrinfo, node, service, hints, res);
++#endif
+ }
+ }
+ 

@@ -269,10 +269,10 @@ def package_static_headless(
 ) -> None:
     binary = stage / "headless_shell"
     link = json.loads(provenance.read_text(encoding="utf-8"))
-    if link.get("slice") != "s3" or link.get("executable_sha256") != digest(binary):
-        raise RuntimeError("static headless archive requires the S3 executable recorded by the build")
+    if link.get("slice") not in ("s2", "s3") or link.get("executable_sha256") != digest(binary):
+        raise RuntimeError("static headless archive requires the recorded static headless executable")
     if link.get("trace_sha256") != digest(provenance.with_name("headless_shell.link")):
-        raise RuntimeError("static headless linker trace does not match the S3 build")
+        raise RuntimeError("static headless linker trace does not match the recorded build")
     headers = linux_runtime.readelf_output(binary)
     browser = linux_runtime.parse_readelf(binary, PurePosixPath(binary.name), headers)
     if browser.interpreter is not None or browser.needed or browser.soname:
@@ -411,12 +411,12 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--product", choices=("chromium", "helium"), default=os.environ.get("CHROMIUM_PRODUCT", "chromium"))
     parser.add_argument("--artifacts", type=Path, default=Path(os.environ.get("CHROMIUM_ARTIFACTS_ROOT", "/work/artifacts")))
-    parser.add_argument("--static-headless-revision", type=int, help="package the recorded S3 static headless build as this revision")
-    parser.add_argument("--build-provenance", type=Path, help="S3 provenance.json beside its recorded linker trace")
+    parser.add_argument("--static-headless-revision", type=int, help="package the recorded static headless build as this revision")
+    parser.add_argument("--build-provenance", type=Path, help="static headless provenance.json beside its recorded linker trace")
     args = parser.parse_args()
     if args.static_headless_revision is not None:
         if args.static_headless_revision <= 0 or args.build_provenance is None or args.product != "chromium":
-            parser.error("static headless packaging requires Chromium, a positive revision and S3 build provenance")
+            parser.error("static headless packaging requires Chromium, a positive revision and build provenance")
         package_static_headless(args.stage, args.output, args.artifacts, args.build_provenance, args.static_headless_revision)
         return
     if args.build_provenance is not None:
