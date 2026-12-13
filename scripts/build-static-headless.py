@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -14,8 +15,10 @@ import time
 from pathlib import Path
 
 import linux_runtime
+import static_package_helpers
 from script_support import (
     EDGE_STATUS,
+    JsonObject,
     ScriptFailure,
     atomic_json,
     fail_main,
@@ -76,6 +79,39 @@ def prepare_source(root: Path, work: Path, metadata: Path, source: Path) -> None
         pending.replace(source)
 
 
+def validate_retained_provenance(old: object, expected: JsonObject) -> JsonObject:
+    if not isinstance(old, dict):
+        raise ScriptFailure("retained link provenance is not a JSON object; relink required")
+    revision = old.get("producer_revision")
+    if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ScriptFailure("retained link provenance has an invalid producer_revision; relink required")
+    for key, value in expected.items():
+        observed = old.get(key)
+        if type(observed) is not type(value) or observed != value:
+            raise ScriptFailure(f"retained link provenance mismatch for {key}; relink required")
+    return old
+
+
+def needs_relink(executable: Path, receipt: Path, trace: Path, expected_inputs: JsonObject) -> bool:
+    if not executable.is_file():
+        return False
+    if not receipt.is_file() or not trace.is_file():
+        return True
+    try:
+        old = json.loads(receipt.read_text(encoding="utf-8"))
+        validate_retained_provenance(
+            old,
+            {
+                **expected_inputs,
+                "executable_sha256": digest(executable),
+                "trace_sha256": digest(trace),
+            },
+        )
+    except (OSError, ValueError, ScriptFailure):
+        return True
+    return False
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("slice", choices=("s2", "s3"))
@@ -83,6 +119,12 @@ def main() -> None:
     require_network("none", "static headless build")
     if os.environ["CHROMIUM_ARCH"] != "amd64":
         raise ScriptFailure("static headless Chromium builds require amd64")
+    revision = os.environ.get("CHROMIUM_SOURCE_REVISION", "")
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ScriptFailure("CHROMIUM_SOURCE_REVISION must be the full producer Git revision")
+    builder_image = os.environ.get("BUILDER_IMAGE_DIGEST", "")
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", builder_image):
+        raise ScriptFailure("BUILDER_IMAGE_DIGEST must be a sha256 image digest")
     jobs = os.environ.get("JOBS", "1")
     if not jobs.isdecimal() or int(jobs) <= 0:
         raise ScriptFailure("JOBS must be a positive integer")
@@ -96,6 +138,7 @@ def main() -> None:
     evidence.mkdir(parents=True, exist_ok=True)
     lock = json.loads((root / "config/inputs.lock").read_text(encoding="utf-8"))
     toolchain = lock["toolchain"]["architectures"]["amd64"]
+    musl_image = os.environ["STATIC_MUSL_IMAGE"]
     env = dict(os.environ, NINJA_STATUS=EDGE_STATUS)
 
     for relative in (
@@ -107,12 +150,8 @@ def main() -> None:
     ):
         require_file(Path("/opt/static-musl/usr") / relative, "rebuild the static-headless builder image")
     prepare_source(root, work, metadata, source)
-    profile = (root / "config/profiles/headless-static.gn").read_text(encoding="utf-8")
-    profile = profile.replace("@TARGET_CPU@", "x64").replace("@CLANG_MAJOR@", lock["toolchain"]["version"].split(".")[0])
-    if args.slice == "s3":
-        for name in ("enable_swiftshader", "angle_enable_vulkan", "angle_enable_swiftshader"):
-            profile = profile.replace(f"{name} = false\n", f"{name} = true\n")
-        profile += 'angle_shared_libvulkan = false\nangle_vulkan_loader_dir = "//third_party/static_vulkan"\n'
+    source_receipt_sha256 = digest(source / ".static-headless-source.json")
+    profile = static_package_helpers.static_headless_profile(root, lock, args.slice)
 
     gn = str(source / "buildtools/linux64/gn")
     run([gn, "gen", str(out), f"--root={source}", "--fail-on-unused-args", f"--args={profile}"])
@@ -120,6 +159,17 @@ def main() -> None:
     executable = out / "headless_shell"
     trace = evidence / "headless_shell.link"
     receipt = evidence / "provenance.json"
+    expected_inputs: JsonObject = {
+        "schema": 1,
+        "slice": args.slice,
+        "builder_image": builder_image,
+        "musl_image": musl_image,
+        "clang_sha256": toolchain["archive_sha256"],
+        "source_receipt_sha256": source_receipt_sha256,
+        "profile_sha256": profile_sha256,
+    }
+    if needs_relink(executable, receipt, trace, expected_inputs):
+        executable.unlink(missing_ok=True)
     cache = ["/opt/kache/kache", "stats", "--json"]
     attempt = Path(tempfile.mkdtemp(prefix="attempt-", dir=evidence))
     (attempt / "kache-before.json").write_text(run(cache, capture_output=True).stdout, encoding="utf-8")
@@ -143,24 +193,23 @@ def main() -> None:
     if f"{EDGE_STATUS}LINK ./{executable.name}" in build_output:
         trace.write_text(link_trace(build_output, executable.name), encoding="utf-8")
         shutil.copy2(out / "headless_shell.rsp", evidence / "headless_shell.rsp")
+        atomic_json(receipt, {
+            **expected_inputs,
+            "producer_revision": revision,
+            "executable_sha256": executable_sha256,
+            "trace_sha256": digest(trace),
+            "duration_seconds": duration,
+        })
     else:
         old = json.loads(require_file(receipt).read_text(encoding="utf-8"))
-        if (old["executable_sha256"], old["profile_sha256"], old["trace_sha256"]) != (
-            executable_sha256, profile_sha256, digest(trace),
-        ):
-            raise ScriptFailure("the retained linker trace does not match the current binary and profile")
-    atomic_json(receipt, {
-        "schema": 1,
-        "slice": args.slice,
-        "producer_revision": os.environ["CHROMIUM_SOURCE_REVISION"],
-        "musl_image": os.environ["STATIC_MUSL_IMAGE"],
-        "clang_sha256": toolchain["archive_sha256"],
-        "source_receipt_sha256": digest(source / ".static-headless-source.json"),
-        "profile_sha256": profile_sha256,
-        "executable_sha256": executable_sha256,
-        "trace_sha256": digest(trace),
-        "duration_seconds": duration,
-    })
+        validate_retained_provenance(
+            old,
+            {
+                **expected_inputs,
+                "executable_sha256": executable_sha256,
+                "trace_sha256": digest(require_file(trace)),
+            },
+        )
     print(f"static headless {args.slice}: {executable_sha256} in {duration:.1f}s")
 
 

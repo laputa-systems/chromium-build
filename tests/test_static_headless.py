@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 import static_package_helpers
+from script_support import ScriptFailure
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -25,6 +26,7 @@ def load_script(name: str, path: Path):
 
 
 PACKAGE = load_script("package_runtime", ROOT / "scripts/package-runtime.py")
+BUILD = load_script("build_static_headless", ROOT / "scripts/build-static-headless.py")
 LOCK = json.loads((ROOT / "config/inputs.lock").read_text(encoding="utf-8"))
 CLANG_SHA256 = LOCK["toolchain"]["architectures"]["amd64"]["archive_sha256"]
 S2_PROFILE_SHA256 = hashlib.sha256(
@@ -154,6 +156,71 @@ class StaticHeadlessPackagingProvenanceTest(unittest.TestCase):
                 os.environ.pop("BUILDER_IMAGE_DIGEST", None)
                 with self.assertRaisesRegex(RuntimeError, "shared library"):
                     PACKAGE.verify_static_headless_provenance(receipt, binary, trace, ROOT)
+
+
+class StaticHeadlessRetainedLinkTest(unittest.TestCase):
+    def test_reuse_preserves_original_producer_revision_when_identities_match(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            binary = root / "headless_shell"
+            trace = root / "headless_shell.link"
+            receipt_path = root / "provenance.json"
+            binary.write_bytes(b"fake-headless-shell")
+            trace.write_text(VALID_TRACE, encoding="utf-8")
+            original = valid_provenance(binary, trace, slice_name="s2")
+            original["producer_revision"] = "1" * 40
+            original["duration_seconds"] = 42.5
+            receipt_path.write_text(json.dumps(original), encoding="utf-8")
+            expected_inputs = {
+                key: original[key]
+                for key in ("schema", "slice", "builder_image", "musl_image", "clang_sha256", "source_receipt_sha256", "profile_sha256")
+            }
+            self.assertFalse(BUILD.needs_relink(binary, receipt_path, trace, expected_inputs))
+            preserved = BUILD.validate_retained_provenance(
+                original,
+                {
+                    **expected_inputs,
+                    "executable_sha256": original["executable_sha256"],
+                    "trace_sha256": original["trace_sha256"],
+                },
+            )
+            self.assertEqual(preserved["producer_revision"], "1" * 40)
+            self.assertEqual(preserved["duration_seconds"], 42.5)
+
+    def test_mismatch_forces_relink_and_refuses_reuse(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            binary = root / "headless_shell"
+            trace = root / "headless_shell.link"
+            receipt_path = root / "provenance.json"
+            binary.write_bytes(b"fake-headless-shell")
+            trace.write_text(VALID_TRACE, encoding="utf-8")
+            original = valid_provenance(binary, trace, slice_name="s2")
+            receipt_path.write_text(json.dumps(original), encoding="utf-8")
+            base_inputs = {
+                key: original[key]
+                for key in ("schema", "slice", "builder_image", "musl_image", "clang_sha256", "source_receipt_sha256", "profile_sha256")
+            }
+            for field, changed in (
+                ("builder_image", "sha256:" + "f" * 64),
+                ("source_receipt_sha256", "e" * 64),
+                ("musl_image", "ghcr.io/joshuarli/musl-toolchain@sha256:" + "d" * 64),
+                ("clang_sha256", "d" * 64),
+                ("profile_sha256", S3_PROFILE_SHA256),
+                ("slice", "s3"),
+            ):
+                with self.subTest(field=field):
+                    mutated_inputs = {**base_inputs, field: changed}
+                    self.assertTrue(BUILD.needs_relink(binary, receipt_path, trace, mutated_inputs))
+                    with self.assertRaisesRegex(ScriptFailure, f"mismatch for {field}"):
+                        BUILD.validate_retained_provenance(
+                            original,
+                            {
+                                **mutated_inputs,
+                                "executable_sha256": original["executable_sha256"],
+                                "trace_sha256": original["trace_sha256"],
+                            },
+                        )
 
 
 if __name__ == "__main__":
