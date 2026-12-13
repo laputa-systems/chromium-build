@@ -29,6 +29,7 @@ PATCHES = (
     "headless-static-musl.patch",
     "headless-static-mojo-cmsg-warning.patch",
     "headless-static-expat.patch",
+    "headless-static-dawn-drm.patch",
     "headless-static-crashpad-cdefs.patch",
     "headless-static-vulkan.patch",
     "headless-static-crashpad.patch",

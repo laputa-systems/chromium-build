@@ -1,0 +1,11 @@
+diff --git a/gpu/command_buffer/service/BUILD.gn b/gpu/command_buffer/service/BUILD.gn
+--- a/gpu/command_buffer/service/BUILD.gn
++++ b/gpu/command_buffer/service/BUILD.gn
+@@ -520,6 +520,7 @@ component("gles2") {
+       deps += [ "//third_party/vulkan-headers/src:vulkan_headers" ]
+       if (is_linux || is_chromeos) {
+         deps += [ "//third_party/libsync" ]
++        deps += [ "//ui/gfx/linux:drm" ]
+       }
+     }
+   }
