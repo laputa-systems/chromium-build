@@ -17,6 +17,14 @@ def read_workflow(name: str) -> str:
     return (WORKFLOWS / name).read_text(encoding="utf-8")
 
 
+def locked_uses() -> dict[str, set[str]]:
+    text = (WORKFLOWS / "actions.lock").read_text(encoding="utf-8")
+    workflows, dependencies = re.split(r"(?m)^dependencies:\n", text, maxsplit=1)
+    pinned = set(re.findall(r"(?m)^    '([^']+)':\n        ref: '[^']*'\n        commit: 'sha1-[0-9a-f]{40}'$", dependencies))
+    return {name: {entry for entry in re.findall(r"- '([^']+)'", block) if entry in pinned}
+            for name, block in re.findall(r"(?m)^    '\.github/workflows/([^']+)':\n((?:        - '[^']+'\n)+)", workflows)}
+
+
 def job_block(text: str, job: str) -> str:
     match = re.search(rf"(?ms)^  {job}:\s*\n(.*?)(?=^  \w[\w-]*:\s*$|\Z)", text)
     assert match is not None, f"workflow has no {job} job"
@@ -92,11 +100,15 @@ class WorkflowTests(unittest.TestCase):
             self.assertIn(f"sha256sum -c {archive}.sha256", body)
             self.assertIn(f"./{archive[:-7]}/helium-wrapper --version", body)
 
-    def test_uses_pins_are_immutable_shas(self):
+    def test_uses_pins_are_immutable_or_locked(self):
+        locked = locked_uses()
         for path in sorted(WORKFLOWS.glob("*.yml")):
             uses = re.findall(r"(?m)^\s*(?:-\s+)?uses:\s*(\S+)", path.read_text(encoding="utf-8"))
             for entry in uses:
-                self.assertRegex(entry, r"^[^@]+@[0-9a-f]{40}$", f"unpinned action in {path.name}: {entry}")
+                action, _, ref = entry.partition("@")
+                repository = "/".join(action.split("/")[:2])
+                pinned = re.fullmatch(r"[0-9a-f]{40}", ref) or f"{repository}@{ref}" in locked.get(path.name, set())
+                self.assertTrue(pinned, f"action neither SHA-pinned nor locked in {path.name}: {entry}")
 
     def test_smoke_build_never_publishes(self):
         text = read_workflow("macos-26-smoke.yml")
