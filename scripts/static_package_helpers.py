@@ -30,6 +30,18 @@ VERIFIER_SHA256 = "fd5290a86575b23431508282379b174850cbe59aed99b5af2584a31e5801e
 MUSL_IMAGE = "ghcr.io/joshuarli/musl-toolchain@sha256:b546c5462504b0d4c30c5eef39e4b68ae46e9aee829db68e0ee09ea9b746b6d9"
 
 
+def static_headless_profile(root: Path, lock: JsonObject, slice_name: str) -> str:
+    if slice_name not in ("s2", "s3"):
+        raise ValueError(f"unsupported static headless slice: {slice_name}")
+    profile = (root / "config/profiles/headless-static.gn").read_text(encoding="utf-8")
+    profile = profile.replace("@TARGET_CPU@", "x64").replace("@CLANG_MAJOR@", lock["toolchain"]["version"].split(".")[0])
+    if slice_name == "s3":
+        for name in ("enable_swiftshader", "angle_enable_vulkan", "angle_enable_swiftshader"):
+            profile = profile.replace(f"{name} = false\n", f"{name} = true\n")
+        profile += 'angle_shared_libvulkan = false\nangle_vulkan_loader_dir = "//third_party/static_vulkan"\n'
+    return profile
+
+
 def unique_object(pairs: list[tuple[str, object]]) -> JsonObject:
     result: JsonObject = {}
     for name, value in pairs:
