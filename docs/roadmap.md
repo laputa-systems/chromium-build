@@ -12,7 +12,7 @@ This is the single plan for this repository: all current and future work, and th
   against r2, including runtime RELRO and both sandbox modes. The browser
   and Crashpad handler retain their r2 dynamic executables. CHB-37 tracks
   removing the handler.
-- **Owner direction, 2026-12-14:** [Kache across the Chromium build](#campaign-kache-across-the-chromium-build) is planned as a separate build-infrastructure campaign. Start with KC1–KC2 and preserve native-host and product holds; no heavy build is authorized by this planning edit.
+- **Owner direction, 2026-12-14:** [Kache across the Chromium build](#campaign-kache-across-the-chromium-build) is a separate build-infrastructure campaign that preserves native-host and product holds. KC1, KC2, KC4 and macOS KC5 are [qualified as far as an unreleased Kache allows](qualification/2026-12-14-kache-macos/README.md); its next step is a Kache release with the listed fixes.
 - **Next:** resolve the [static browser startup constraint](static-musl-linux.md#static-browser-startup-constraint)
   in CHB-40 and qualify the browser's graphics and NSS paths with its
   existing process isolation. The arm64 helper build and qualification
@@ -29,14 +29,28 @@ merely a functioning wrapper or a high synthetic hit rate.
 
 ### Status and scope
 
-- Planned; no implementation or native qualification yet. This is build
-  infrastructure, not a resumption of paused Hydrogen, bctl, Reactor or
-  Manganese product work. Preserve the existing static-musl acceptance
+- **Landed (2026-12-14, macOS):** the KC1 macOS inventory and a static reading
+  of the Linux one, `MACOS_COMPILER_CACHE=kache` with the owned pair (KC2,
+  KC4), and KC5 on `base` and `third_party/boringssl`. The
+  [qualification record](qualification/2026-12-14-kache-macos/README.md) holds
+  the evidence.
+- **Not fit yet:** the pinned `release-d7e00e2c` passes C++ compiles through and
+  changes objects. KC5 passed only with five fixes that no release holds.
+  With Clang modules on, as the retained profile has them, no cache handles C++.
+  A warm Kache rebuild took 87 s against 36 s for ccache.
+- **Next:** merge `joshuarli/kache` pull requests 234 to 238, release, update
+  the tool lock, then repeat KC5's subgraph runs on the pinned pair. Before KC6
+  the owner decides between a benchmark profile without Clang modules and
+  explicit-module support in Kache. KC6 also needs a quiet host with at least
+  150 GiB free.
+- **Held:** KC3 (Linux GN integration) is skipped for now by owner direction.
+- This is build infrastructure, not a resumption of paused Hydrogen, bctl,
+  Reactor or Manganese product work. Preserve the existing static-musl acceptance
   sequence and host holds. Schedule heavy runs only on an available authorized
   native host without disturbing existing builds.
 - Baseline: Linux GN uses `/usr/bin/ccache` for compile commands; Gate A checks
   direct cache reuse and Gate F independently audits the target graph.
-  macOS selects `off|ccache|sccache|auto` in `scripts/macos_backend.py`;
+  macOS selects `off|ccache|sccache|kache|auto` in `scripts/macos_backend.py`;
   release and smoke policies deliberately disable compiler caching. The
   Shadowdriver Rust acceptance wrapper does not prove Chromium uses Kache.
   The current buildlib tool lock pins CPython only. Stuff's stack map records

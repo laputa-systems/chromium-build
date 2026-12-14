@@ -41,8 +41,43 @@ export CHROMIUM_WORK_ROOT="$PWD/.work/macos-arm64"
 ```
 
 Compiler caching is optional and local. `auto` selects an installed ccache or
-sccache. Cache data and configuration remain under the work root. GN does not
-use Kache as a compiler wrapper.
+sccache. Cache data and configuration remain under the work root.
+
+`MACOS_COMPILER_CACHE=kache` selects the owned
+[joshuarli/kache](https://github.com/joshuarli/kache) release pinned in
+[`.github/tools.lock.json`](../.github/tools.lock.json). `auto` never picks it,
+and no Kache on `PATH` or in Homebrew is ever used.
+
+```sh
+export MACOS_COMPILER_CACHE=kache
+./chromium-build --platform macos --arch arm64 --profile macos-release fetch
+./chromium-build --platform macos --arch arm64 --profile macos-release configure
+./chromium-build --platform macos --arch arm64 --profile macos-release build
+./chromium-build --platform macos --arch arm64 --profile macos-release cache-stats
+```
+
+`fetch` needs `uv`. It installs `kache` and `kache-engine` from one release
+through `buildlib tools install` into `tools/kache` under the work root, and
+writes `metadata/kache-macos.json` with the asset pins, both executable digests
+and the version. Every later phase fails, without a network request, when the
+record is missing, the tool lock has changed, or either executable differs from
+what `fetch` installed.
+
+GN receives the frontend's absolute path as `cc_wrapper`. The store is
+`cache/compiler/kache` under the work root, limited to 30 GiB by
+`cache/compiler/kache.toml`. Sealed phases ignore ambient `KACHE_*` variables
+and the host configuration. The one path outside the work root is Kache's
+runtime directory, `~/.s/kc-<work-root digest>`, which holds locks and the
+event log: a Unix socket path has to stay under 104 bytes. A sealed compile
+cannot reach a daemon, so Kache runs its local engine; the sandbox profiles are
+unchanged.
+
+**The pinned release is not fit for builds.** `release-d7e00e2c` passes every
+C++ compile of the retained profile through, and it launches the relative
+compiler by an absolute path, so objects and depfiles name the checkout and
+differ from an uncached build. Use `kache` only to qualify a newer release:
+[Kache qualification](qualification/2026-12-14-kache-macos/README.md) lists the
+required fixes and the measurements.
 
 `stage-runtime` signs and audits a candidate app. `test-staged` invokes
 Shadowdriver's ignored browser acceptance integration test in the sibling

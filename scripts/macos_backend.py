@@ -34,6 +34,7 @@ import zipfile
 from collections.abc import Generator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from enum import StrEnum
 from pathlib import Path
 from typing import Any, NoReturn
 
@@ -93,9 +94,18 @@ LOCK_RELATIVE = Path("config/macos.inputs.lock")
 OWNERSHIP_SCHEMA = 1
 VERSION_RE = re.compile(r"(?<!\d)(\d+)\.(\d+)(?:\.(\d+))?(?:\.(\d+))?(?!\d)")
 RELEASE_RE = re.compile(r"^(\d+\.\d+\.\d+\.\d+)-(\d+)$")
-COMPILER_CACHE_NAMES = ("ccache", "sccache")
+
+
+class CompilerCache(StrEnum):
+    CCACHE = "ccache"
+    SCCACHE = "sccache"
+    KACHE = "kache"
+
+
+COMPILER_CACHE_NAMES = (CompilerCache.CCACHE, CompilerCache.SCCACHE)
+COMPILER_CACHE_KINDS = tuple(CompilerCache)
 COMPILER_CACHE_DISABLED = ("off", "none", "disabled")
-COMPILER_CACHE_CHOICES = ("auto", *COMPILER_CACHE_DISABLED, *COMPILER_CACHE_NAMES)
+COMPILER_CACHE_CHOICES = ("auto", *COMPILER_CACHE_DISABLED, *COMPILER_CACHE_KINDS)
 DOWNLOAD_CHUNK_BYTES = 1024 * 1024
 RANGE_DOWNLOAD_THRESHOLD_BYTES = 256 * 1024 * 1024
 RANGE_DOWNLOAD_CHUNK_BYTES = 64 * 1024 * 1024
@@ -234,9 +244,13 @@ def compiler_cache_report(environment: Mapping[str, str]) -> dict[str, Any]:
                 "path": environment.get("CHROMIUM_COMPILER_CACHE_WRAPPER", ""),
                 "version": environment.get("CHROMIUM_COMPILER_CACHE_VERSION", ""),
                 "directory": environment.get("CCACHE_DIR")
-                or environment.get("SCCACHE_DIR", ""),
+                or environment.get("SCCACHE_DIR")
+                or environment.get("KACHE_CACHE_DIR", ""),
             }
         )
+        if report["kind"] == CompilerCache.KACHE:
+            report.update(json.loads(environment.get("CHROMIUM_COMPILER_CACHE_DETAILS", "{}")))
+            report["runtime_directory"] = environment.get("KACHE_RUNTIME_DIR", "")
     else:
         report["reason"] = environment.get(
             "CHROMIUM_COMPILER_CACHE_REASON", "no local compiler cache wrapper was found"
@@ -255,6 +269,8 @@ def select_compiler_cache(
     The selected wrapper is written into GN as an absolute path so the
     controlled PATH cannot accidentally pick up a different cache or a remote
     execution client.  The cache itself is always rooted under the work root.
+    Kache is never found by `auto` or on PATH: it must be requested by name and
+    provisioned by fetch.
     """
 
     choice = (requested or environment.get("MACOS_COMPILER_CACHE", "auto")).strip().lower()
@@ -267,6 +283,9 @@ def select_compiler_cache(
         }
     if choice not in COMPILER_CACHE_CHOICES:
         fail(f"MACOS_COMPILER_CACHE must be one of {', '.join(COMPILER_CACHE_CHOICES)}; got {choice!r}")
+
+    if choice == CompilerCache.KACHE:
+        return _select_kache(layout, choice)
 
     names = (choice,) if choice in COMPILER_CACHE_NAMES else COMPILER_CACHE_NAMES
     inspected: list[str] = []
@@ -312,7 +331,7 @@ def select_compiler_cache(
             cache_directory.mkdir(parents=True, exist_ok=True)
             if not is_within(cache_directory.resolve(), layout.root.resolve()):
                 fail(f"compiler cache directory escapes the work root: {cache_directory}")
-            if name == "ccache":
+            if name == CompilerCache.CCACHE:
                 cache_temp.mkdir(parents=True, exist_ok=True)
             return {
                 "status": "enabled",
@@ -336,6 +355,27 @@ def select_compiler_cache(
         "reason": reason,
         "root": str(layout.cache / "compiler"),
         "inspected": inspected,
+    }
+
+
+def _select_kache(layout: WorkLayout, requested: str) -> dict[str, Any]:
+    import macos_kache
+
+    record = macos_kache.installed(layout)
+    store = layout.cache / "compiler" / "kache"
+    store.mkdir(parents=True, exist_ok=True)
+    if not is_within(store.resolve(), layout.root.resolve()):
+        fail(f"compiler cache directory escapes the work root: {store}")
+    return {
+        "status": "enabled",
+        "requested": requested,
+        "kind": CompilerCache.KACHE,
+        "path": record["executables"]["kache"]["path"],
+        "version": record["version"],
+        "root": str(layout.cache / "compiler"),
+        "directory": str(store),
+        "details": macos_kache.report_details(record),
+        "environment": macos_kache.child_environment(layout, store),
     }
 
 
@@ -583,6 +623,7 @@ def isolated_environment(
                 "SISO_",
                 "SCCACHE_",
                 "CCACHE_",
+                "KACHE_",
                 "DISTCC_",
                 "CHROMIUM_COMPILER_CACHE_",
             )
@@ -697,7 +738,7 @@ def isolated_environment(
                 "CHROMIUM_COMPILER_CACHE_ROOT": selected_cache["root"],
             }
         )
-        if selected_cache["kind"] == "ccache":
+        if selected_cache["kind"] == CompilerCache.CCACHE:
             environment.update(
                 {
                     "CCACHE_DIR": selected_cache["directory"],
@@ -705,6 +746,9 @@ def isolated_environment(
                     "CCACHE_COMPILERCHECK": "content",
                 }
             )
+        elif selected_cache["kind"] == CompilerCache.KACHE:
+            environment.update(selected_cache["environment"])
+            environment["CHROMIUM_COMPILER_CACHE_DETAILS"] = selected_cache["details"]
         else:
             environment["SCCACHE_DIR"] = selected_cache["directory"]
     else:
@@ -2262,6 +2306,16 @@ def extract_official_source(layout: WorkLayout, lock: Mapping[str, Any]) -> dict
         shutil.rmtree(extraction, ignore_errors=True)
 
 
+def provision_compiler_cache(layout: WorkLayout) -> None:
+    if os.environ.get("MACOS_COMPILER_CACHE", "").strip().lower() != CompilerCache.KACHE:
+        return
+    import macos_kache
+
+    environment = isolated_environment(layout, network="fetch", compiler_cache="off")
+    record = macos_kache.provision(layout, environment)
+    print(f"fetch: installed {record['version']} from {record['tag']}")
+
+
 def fetch_inputs(layout: WorkLayout) -> dict[str, Any]:
     if DEFAULT_PROFILE == "macos-helium-release":
         import macos_helium
@@ -3277,7 +3331,7 @@ def build_source(layout: WorkLayout, jobs: str | None) -> dict[str, Any]:
         fail(f"prepared source is missing: {source}")
     configured_cache = configure.get("compiler_cache", {})
     configured_kind = configured_cache.get("kind")
-    if configured_cache.get("status") == "enabled" and configured_kind not in COMPILER_CACHE_NAMES:
+    if configured_cache.get("status") == "enabled" and configured_kind not in COMPILER_CACHE_KINDS:
         fail(f"GN was configured with unsupported compiler cache {configured_kind!r}; rerun configure")
     cache_mode = (
         str(configured_kind)
@@ -3363,7 +3417,7 @@ def compiler_cache_stats(layout: WorkLayout) -> dict[str, Any]:
     if configure_path.is_file():
         configured_cache = read_json(configure_path, "configuration report").get("compiler_cache", {})
     configured_kind = configured_cache.get("kind")
-    if configured_cache.get("status") == "enabled" and configured_kind not in COMPILER_CACHE_NAMES:
+    if configured_cache.get("status") == "enabled" and configured_kind not in COMPILER_CACHE_KINDS:
         fail(f"GN was configured with unsupported compiler cache {configured_kind!r}; rerun configure")
     cache_mode = (
         str(configured_kind)
@@ -3383,7 +3437,11 @@ def compiler_cache_stats(layout: WorkLayout) -> dict[str, Any]:
         },
     }
     if cache.get("status") == "enabled":
-        stats_command = [str(cache["path"]), "--show-stats"]
+        stats_command = (
+            [str(cache["path"]), "report", "--format", "json", "--since", "30d"]
+            if cache["kind"] == CompilerCache.KACHE
+            else [str(cache["path"]), "--show-stats"]
+        )
         result = command_output(stats_command, env=environment, check=False)
         report["status"] = "complete" if result.returncode == 0 else "failed"
         report["output"] = (result.stdout or result.stderr or "").strip()
@@ -4602,6 +4660,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             elif command == "update-lock":
                 update_lock(layout, latest=arguments.latest)
             elif command == "fetch":
+                provision_compiler_cache(layout)
                 fetch_inputs(layout)
             elif command == "prepare":
                 prepare_source(layout)
