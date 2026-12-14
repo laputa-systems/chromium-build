@@ -222,16 +222,18 @@ time: compiler time summed to 346 s and permit waits to 1,759 s.
 
 ## Kache defects
 
-Each is fixed on its own branch of `joshuarli/kache` with a regression test.
-None is merged or released.
+Each is fixed in its own pull request against `joshuarli/kache`, with a
+regression test. None is merged or released. The compiler-content fix makes the
+first compile against an empty store about 120 ms slower and leaves hit latency
+unchanged; the pull request has the numbers.
 
-| Defect in `release-d7e00e2c` | Effect here | Branch |
+| Defect in `release-d7e00e2c` | Effect here | Pull request |
 | --- | --- | --- |
-| A sandboxed client still starts a daemon | A doomed process and a warning on every compile | `kc/sandboxed-client-daemon-start` |
-| Four Chromium flags are unclassified | Every compile passes through with modules off | `kc/cc-apple-flags` |
-| `-D__TIMESTAMP__=` still keys input mtimes | 1,170 of 2,032 units recompiled in a second output directory | `kc/cc-redefined-timestamp` |
-| A relative compiler is launched by an absolute path | Objects and depfiles name the checkout | `kc/cc-relative-compiler` |
-| The key ignores the compiler program's content | A compiler rebuilt at the same version reuses old objects | `kc/cc-compiler-content` |
+| A sandboxed client still starts a daemon | A doomed process and a warning on every compile | [#234](https://github.com/joshuarli/kache/pull/234) |
+| Four Chromium flags are unclassified | Every compile passes through with modules off | [#236](https://github.com/joshuarli/kache/pull/236) |
+| `-D__TIMESTAMP__=` still keys input mtimes | 1,170 of 2,032 units recompiled in a second output directory | [#237](https://github.com/joshuarli/kache/pull/237) |
+| A relative compiler is launched by an absolute path | Objects and depfiles name the checkout | [#238](https://github.com/joshuarli/kache/pull/238) |
+| The key ignores the compiler program's content | A compiler rebuilt at the same version reuses old objects | [#235](https://github.com/joshuarli/kache/pull/235) |
 
 ## Limits
 
