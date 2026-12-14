@@ -12,10 +12,124 @@ This is the single plan for this repository: all current and future work, and th
   against r2, including runtime RELRO and both sandbox modes. The browser
   and Crashpad handler retain their r2 dynamic executables. CHB-37 tracks
   removing the handler.
+- **Owner direction, 2026-12-14:** [Kache across the Chromium build](#campaign-kache-across-the-chromium-build) is planned as a separate build-infrastructure campaign. Start with KC1–KC2 and preserve native-host and product holds; no heavy build is authorized by this planning edit.
 - **Next:** resolve the [static browser startup constraint](static-musl-linux.md#static-browser-startup-constraint)
   in CHB-40 and qualify the browser's graphics and NSS paths with its
   existing process isolation. The arm64 helper build and qualification
   remain open.
+
+## Campaign: Kache across the Chromium build
+
+**Owner direction, 2026-12-14:** make the owned
+[joshuarli/kache](https://github.com/joshuarli/kache) fork the qualified compiler
+cache for Chromium on both supported native build backends. Chromium is the
+large C/C++ canary for a cache that must remain useful across Rust, C/C++ and
+different build systems. Demonstrate real build-time and disk benefits, not
+merely a functioning wrapper or a high synthetic hit rate.
+
+### Status and scope
+
+- Planned; no implementation or native qualification yet. This is build
+  infrastructure, not a resumption of paused Hydrogen, bctl, Reactor or
+  Manganese product work. Preserve the existing static-musl acceptance
+  sequence and host holds. Schedule heavy runs only on an available authorized
+  native host without disturbing existing builds.
+- Baseline: Linux GN uses `/usr/bin/ccache` for compile commands; Gate A checks
+  direct cache reuse and Gate F independently audits the target graph.
+  macOS selects `off|ccache|sccache|auto` in `scripts/macos_backend.py`;
+  release and smoke policies deliberately disable compiler caching. The
+  Shadowdriver Rust acceptance wrapper does not prove Chromium uses Kache.
+  The current buildlib tool lock pins CPython only. Stuff's stack map records
+  the missing Chromium-build Kache selection canary.
+- Targets: x86_64 Linux musl and native Apple Silicon macOS Chromium. Do not
+  expand Linux architecture or legacy Helium support scope. Historical arm64
+  Linux work does not qualify a new supported target. Use the retained
+  Chromium profiles and their actual locked toolchains and PGO/ThinLTO
+  settings where applicable.
+- Kache owns compiler caching, storage, coalescing and correctness; GN/Ninja
+  retain build-graph ownership. Keep compiler, linker, SDK, source, patches
+  and product behavior fixed for comparisons. No new cache engine, Cargo
+  replacement, compiler upgrade or relaxation of product acceptance.
+- Fix producer defects in Kache with narrow reproductions and regression
+  tests, not consumer-only permanent workarounds. Its C/C++ parity oracle
+  and MBX campaign are relevant but do not substitute for Chromium evidence.
+
+### Sequence
+
+| Slice | Depends on | Deliverable and acceptance |
+| --- | --- | --- |
+| KC1 — inventory and baseline | none | Enumerate actual GN/Ninja C/C++, Rust, generator and link edges per retained profile, cache selectors, Gate A/F, phase reports and release verifier. Pin Chromium inputs and compiler identity. Establish uncached and existing ccache controls; include sccache on macOS if relevant. |
+| KC2 — acquire owned Kache | KC1 | Use the fleet-approved buildlib/owned-tool lock mechanism to acquire frontend and engine from one owned release, verify asset digests and executable identity, and record both in phase evidence. Linux tools meet static-musl provenance and run inside the builder; macOS tools are arm64. No ambient PATH fallback, host install, home sync or network fetch in sealed phases. Exercise missing, corrupt and mismatched pair failures. |
+| KC3 — Linux GN integration | KC2 | Route eligible Clang C/C++ compile edges through pinned Kache, not nested ccache. Preserve explicit compiler/sysroot selection, response files, Ninja depfiles and link edges. Adapt Gate A to demonstrate real misses then hits and Gate F's independent oracle to verify the actual selected wrapper and unchanged target/link commands. Keep off and legacy comparators during qualification. |
+| KC4 — macOS GN integration | KC2 | Add explicit Kache selection with fail-closed provisioning; report pinned path, version, engine and store. Preserve work-root ownership, sealed network contract, SDK/Metal/toolchain identity and staged signing. Prove local engine startup and IPC under existing sandbox rules; no ambient daemon or sandbox bypass. Verify generated commands. Linux need not wait for macOS. |
+| KC5 — correctness and lifecycle | KC3 or KC4 per target | Focused controller fixtures and real Ninja subgraphs precede whole-browser builds. Exercise header/generated-header edits, defines, response files, toolchain/sysroot/SDK changes, source relocation, depfile restoration, debug/path metadata, PCH/modules and auxiliary outputs actually present. Prove misses after changed inputs, hits after identical inputs, clean equivalence, concurrent coalescing, cancellation/restart, disk pressure and bounded eviction. Classify unsupported commands as passthrough. Direct GN rustc wrapping is eligible only if supported and proven; Cargo RUSTC_WRAPPER alone is not proof for GN. |
+| KC6 — real Chromium performance and product proof | KC5 per target | Execute the native benchmark matrix below, then stage/package and exercise actual retained-product acceptance on cached and uncached builds. Keep digest-bound evidence under docs/qualification/ with large traces in retained artifacts. A microbenchmark or small target is not a substitute for full Chromium. |
+| KC7 — default and release integration | KC6 per target | Make owned Kache the normal local compiler-cache choice independently on each qualified backend; retain explicit off as oracle and recovery path. Retire legacy production selectors only after parity and performance proof; preserve reference benchmark access. Reconcile AGENTS, platform guides, phase reports, Gate A/F and Stuff's Kache consumer canary. Qualify the release-runner path separately before replacing its deliberate cache-disabled policy. |
+
+### Benchmark and correctness contract
+
+Use identical locked source, compiler, GN args, SDK/sysroot, Ninja target,
+jobs, machine and storage for cache off, existing ccache (and relevant macOS
+sccache control), and pinned owned Kache. Run the full retained Chromium
+build on each supported backend, with representative Ninja subgraphs for
+rapid iteration. Measure cold store cost, warm fresh output directory,
+relocated checkout, no-op, leaf C++ edit, shared/generated-header edit,
+branch or patch transition and return, and overlapping concurrent build
+subgraphs or worktrees under a fixed CPU budget. Do not confuse a Ninja
+no-op with a compiler-cache hit. Inspect Rust/Crubit compile edges actually
+present and classify intentionally uncached edges. Direct linker invocations
+and generators are not presumed cacheable.
+
+Record configure/build wall time separately from provisioning, fetch and
+package; compiler/link time, CPU, peak RSS, aggregate throughput, eligible
+calls/hits/misses/passthroughs and reasons, store size, allocated disk blocks
+(including APFS/XFS shared blocks where applicable), bytes read/written and
+restore overhead. Preserve raw samples, commands, machine/filesystem and
+exact source/tool/cache identities. Repeat bounded scenarios at least three
+paired times, alternate arm order, report median and spread; budget full
+builds explicitly and disclose limited samples. Preserve resumable state,
+avoid competing workloads and check free space; CHB-38 remains relevant.
+
+Provisional promotion targets (confirm before measurements, not after):
+at least 90% hits among eligible repeated identical compile actions on a
+fresh output tree; cold overhead at most 10% versus cache off and no material
+no-op regression; at least 20% lower full warm rebuild wall time versus
+cache off and noninferiority to ccache (within 5% median), with a demonstrated
+storage or throughput advantage over the legacy cache. Report whole-graph
+coverage as well as eligible hit rate. If a target is missed, profile and fix
+the measured bottleneck in Kache or retain a scoped fallback pending owner
+review; never redefine the baseline or omit losing workloads.
+
+Correctness is a hard gate: compare objects and required sidecars against
+clean compiler outputs when deterministic, and use documented normalized or
+semantic comparison where genuine nondeterminism is demonstrated. Verify
+invalidation and negative controls, final product identity and behavior.
+Retain existing source/signature, sandbox, graphics, NSS, packaging,
+static-musl and browser acceptance gates; cached builds cannot bypass them.
+On macOS retain staged codesign verification and native browser acceptance,
+including headed/headless Metal where required. Do not claim static Linux
+qualification from a historically dynamic control; record the exact product
+checkpoint and keep outstanding static gates open.
+
+### Cache trust and release policy
+
+Use isolated, bounded stores and task-owned engine/config/socket paths;
+avoid ambient configuration, nested wrappers and global daemon reuse.
+If sharing a store across checkouts, prove isolation, path identity,
+concurrency and cleanup; writable build trees remain private. No remote
+service or cross-trust cache reuse by default. Preserve sealed build phases
+and runner credential isolation. The public repository's JIT macOS runner
+remains ephemeral. A reusable release store must have an explicit approved
+ownership/lifetime/disk/trust policy and never accept untrusted PR writes.
+Do not silently make release builds depend on prior writable cache state.
+Retain a cold uncached release verification path and exact provenance.
+Until this proof and release-policy review pass, the current cache-off
+release workflow remains the control; do not dispatch a release as part of
+this campaign.
+
+Completion requires native integration and reproducible correctness and
+performance evidence for both supported backends, without hidden fallback.
+A blocked native host is a pending gate, not acceptance.
 
 ## Later
 
