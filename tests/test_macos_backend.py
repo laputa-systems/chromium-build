@@ -15,6 +15,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import macos_backend as backend
+import macos_kache
 
 
 class MacOSBackendTests(unittest.TestCase):
@@ -227,8 +228,117 @@ class MacOSBackendTests(unittest.TestCase):
 
         self.assertFalse((escaped / "ccache").exists())
 
+    def _kache_layout(self, *, engine_tag="release-a"):
+        repo = self.root / "repo"
+        (repo / ".github").mkdir(parents=True)
+        tools = {
+            name: {
+                "repository": "joshuarli/kache",
+                "tag": tag,
+                "assets": {"aarch64-apple-darwin": {"name": f"{name}.tar.xz", "size": 1, "sha256": "0" * 64}},
+            }
+            for name, tag in (("kache", "release-a"), ("kache-engine", engine_tag))
+        }
+        backend.atomic_json(repo / ".github" / "tools.lock.json", {"schema": 1, "tools": tools})
+        layout = backend.WorkLayout(repo / ".work" / "macos", repo)
+        layout.ensure()
+        self.addCleanup(lambda: shutil.rmtree(macos_kache.runtime_directory(layout), ignore_errors=True))
+        return layout
+
+    def _provision_kache(self, layout, *, versions=("kache 2.0.0", "kache 2.0.0"), network="fetch"):
+        def command_result(command, **kwargs):
+            if "install" in command:
+                directory = Path(command[command.index("--cache") + 1]) / "kache" / "pinned"
+                directory.mkdir(parents=True)
+                for name in ("kache", "kache-engine"):
+                    (directory / name).write_text(f"#!/bin/sh\n# {name}\n", encoding="utf-8")
+                    (directory / name).chmod(0o755)
+                return mock.Mock(returncode=0, stdout=f"{directory}\n", stderr="")
+            version = versions[command[0].endswith("kache-engine")]
+            return mock.Mock(returncode=0, stdout=f"{version}\n", stderr="")
+
+        with (
+            mock.patch.object(macos_kache, "command_output", side_effect=command_result) as run,
+            mock.patch.object(macos_kache, "command_path", return_value="/fake/uv"),
+            mock.patch.object(macos_kache, "is_native_arm64_binary", return_value=True),
+        ):
+            record = macos_kache.provision(layout, {"NETWORK_MODE": network})
+        return record, run
+
+    def test_kache_is_acquired_from_the_tool_lock_only_in_fetch(self):
+        layout = self._kache_layout()
+        with self.assertRaisesRegex(backend.MacOSFailure, "fetch phase"):
+            self._provision_kache(layout, network="none")
+        record, run = self._provision_kache(layout)
+        install = run.call_args_list[0].args[0]
+        self.assertEqual(install[install.index("--lock") + 1], str(layout.repo_root / ".github" / "tools.lock.json"))
+        self.assertIn("--frozen", install)
+        self.assertEqual(record["tag"], "release-a")
+        self.assertEqual(macos_kache.installed(layout), record)
+
+    def test_kache_rejects_a_pair_that_disagrees(self):
+        with self.assertRaisesRegex(backend.MacOSFailure, "different releases"):
+            self._provision_kache(self._kache_layout(engine_tag="release-b"))
+        shutil.rmtree(self.root / "repo")
+        layout = self._kache_layout()
+        with self.assertRaisesRegex(backend.MacOSFailure, "disagrees on its version"):
+            self._provision_kache(layout, versions=("kache 2.0.0", "kache 2.0.1"))
+        with self.assertRaisesRegex(backend.MacOSFailure, "not provisioned"):
+            macos_kache.installed(layout)
+
+    def test_kache_selection_fails_closed_without_the_fetched_pair(self):
+        layout = self._kache_layout()
+        with self.assertRaisesRegex(backend.MacOSFailure, "run fetch with MACOS_COMPILER_CACHE=kache"):
+            backend.isolated_environment(layout, compiler_cache="kache")
+        record, _ = self._provision_kache(layout)
+        engine = Path(record["executables"]["kache-engine"]["path"])
+        content = engine.read_bytes()
+        engine.write_bytes(content + b"# another release\n")
+        with self.assertRaisesRegex(backend.MacOSFailure, "corrupt or from another release"):
+            backend.isolated_environment(layout, compiler_cache="kache")
+        engine.unlink()
+        with self.assertRaisesRegex(backend.MacOSFailure, "missing or not executable"):
+            backend.isolated_environment(layout, compiler_cache="kache")
+        engine.write_bytes(content)
+        engine.chmod(0o755)
+        backend.isolated_environment(layout, compiler_cache="kache")
+        lock_path = layout.repo_root / ".github" / "tools.lock.json"
+        lock_path.write_text(lock_path.read_text(encoding="utf-8").replace("release-a", "release-c"), encoding="utf-8")
+        with self.assertRaisesRegex(backend.MacOSFailure, "lock changed since fetch"):
+            backend.isolated_environment(layout, compiler_cache="kache")
+
+    def test_kache_environment_is_task_owned_and_ignores_ambient_settings(self):
+        layout = self._kache_layout()
+        record, _ = self._provision_kache(layout)
+        ambient = {"KACHE_CACHE_DIR": "/ambient", "KACHE_SOCKET_PATH": "/ambient/daemon.sock", "KACHE_DISABLED": "1"}
+        with mock.patch.dict(os.environ, ambient):
+            environment = backend.isolated_environment(layout, compiler_cache="kache")
+        self.assertEqual(environment["KACHE_CACHE_DIR"], str(layout.cache / "compiler" / "kache"))
+        self.assertEqual(environment["KACHE_HOST_CONFIG"], "")
+        self.assertTrue(backend.is_within(Path(environment["KACHE_CONFIG"]), layout.root))
+        self.assertNotIn("KACHE_SOCKET_PATH", environment)
+        self.assertNotIn("KACHE_DISABLED", environment)
+        runtime = Path(environment["KACHE_RUNTIME_DIR"])
+        self.assertLessEqual(len(os.fsencode(runtime / "daemon.sock")), macos_kache.SOCKET_PATH_LIMIT)
+        self.assertEqual(runtime.stat().st_mode & 0o777, 0o700)
+        report = backend.compiler_cache_report(environment)
+        self.assertEqual(report["kind"], "kache")
+        self.assertEqual(report["path"], record["executables"]["kache"]["path"])
+        self.assertEqual(report["engine"], record["executables"]["kache-engine"]["path"])
+        self.assertEqual(report["engine_sha256"], record["executables"]["kache-engine"]["sha256"])
+        self.assertEqual(report["directory"], str(layout.cache / "compiler" / "kache"))
+
+    def test_automatic_selection_never_picks_kache(self):
+        layout = self._kache_layout()
+        self._provision_kache(layout)
+        missing = mock.Mock(returncode=1, stdout="", stderr="")
+        with mock.patch.object(backend, "command_output", return_value=missing):
+            environment = backend.isolated_environment(layout, compiler_cache="auto")
+        self.assertEqual(environment["CHROMIUM_COMPILER_CACHE_STATUS"], "disabled")
+        self.assertNotIn("KACHE_CACHE_DIR", environment)
+
     def test_documented_compiler_cache_choices_match_the_backend(self):
-        documented = f"`MACOS_COMPILER_CACHE=off|{'|'.join(backend.COMPILER_CACHE_NAMES)}|auto`"
+        documented = f"`MACOS_COMPILER_CACHE=off|{'|'.join(backend.COMPILER_CACHE_KINDS)}|auto`"
         instructions = (self.repo / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn(documented, instructions)
         aliases = "`" + "` and `".join(backend.COMPILER_CACHE_DISABLED[1:]) + "`"

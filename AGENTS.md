@@ -23,8 +23,8 @@ patch inventories, and phase reports define current behavior.
   gates, packaging, and installation: [Linux](docs/linux.md).
 - Native macOS builds, cache selection, staged acceptance, and packaging:
   [macOS](docs/macos.md).
-- macOS compiler cache selector: `MACOS_COMPILER_CACHE=off|ccache|sccache|auto`;
-  `none` and `disabled` also turn compiler caching off.
+- macOS compiler cache selector: `MACOS_COMPILER_CACHE=off|ccache|sccache|kache|auto`;
+  `none` and `disabled` also turn compiler caching off. `auto` never picks `kache`.
 - Gate F's independent graph audit and generated evidence:
   [Gate F oracle](docs/gate-f-oracle.md).
 - Helium's acceptance matrix and the adblock-rust audit:
