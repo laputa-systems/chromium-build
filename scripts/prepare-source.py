@@ -414,6 +414,8 @@ def main():
         "musl-clang23-lifetime-capture.patch": "Clang 23 deprecates Chromium's lifetime_capture_by(this) spelling; use lifetime_capture_by_this when available while retaining the legacy fallback for older compilers.",
         "musl-clang23-function-view-pointer-bool.patch": "Clang 23 diagnoses the always-true function-reference branch in WebRTC's nullable function-pointer view constructor; keep null handling for pointer arguments without applying pointer-bool conversion to function references.",
         "desktop-static-musl-helpers.patch": "The fleet requires static musl executables; link chrome_sandbox as a static PIE against the pinned Clang-built musl sysroot when static_musl_sysroot is set.",
+        "musl-base-linker-wrap-close.patch": "Static musl has no RTLD_NEXT lookup. Linker wrapping preserves the ScopedFD ownership check and forwards directly to libc.",
+        "headless-static-webrtc-ecn-warning.patch": "Keep the WebRTC network_control deprecation diagnostic nonfatal in the static profile, matching the Chromium desktop build for this diagnostic.",
         "musl-clang23-omnibox-nodiscard.patch": "Clang 23 diagnoses the intentionally discarded iterator returned by Omnibox's action-match insertion as nodiscard; explicitly discard the insertion result while preserving the existing match insertion.",
     }
     for local_patch in args.local_patch:

@@ -21,6 +21,8 @@ LOCKS = {
     "macos": "config/macos.inputs.lock",
     "macos-helium": "config/macos-helium.inputs.lock",
 }
+LINUX_TOOLS_LOCK = "config/linux-tools.lock.json"
+LINUX_BUILDER = "Dockerfile"
 RUST_TOOLCHAIN_SCRIPT = "scripts/build-rust-toolchain.sh"
 TARGETS = {"amd64": "x86_64-unknown-linux-musl", "arm64": "aarch64-unknown-linux-musl"}
 BUILDER_APK_LOCKS = {
@@ -109,6 +111,35 @@ def derive(root):
     for (scope, architecture), lock_path in BUILDER_APK_LOCKS.items():
         archives = read_json(root / lock_path)["archives"]
         walk(scope, lock_path, archives, ["builder_apks", architecture], [], found)
+    builder = (root / LINUX_BUILDER).read_text(encoding="utf-8")
+    buildlib = re.search(
+        r"(?m)^ADD --checksum=sha256:([0-9a-f]{64}) "
+        r"(https://codeload.github.com/laputa-systems/buildlib/tar.gz/([0-9a-f]{40})) /buildlib.tar.gz$",
+        builder,
+    )
+    if buildlib is None:
+        raise SystemExit(f"{LINUX_BUILDER} does not pin the buildlib source archive")
+    sha256, url, revision = buildlib.groups()
+    found.append({
+        "name": "toolchain/buildlib-source",
+        "version": revision,
+        "url": url,
+        "sha256": sha256,
+        "role": "toolchain",
+        "lock": LINUX_BUILDER,
+    })
+    for name, tool in read_json(root / LINUX_TOOLS_LOCK)["tools"].items():
+        for target, asset in tool["assets"].items():
+            found.append({
+                "name": f"toolchain/{name}/{target}",
+                "version": tool["tag"],
+                "url": f"https://github.com/{tool['repository']}/releases/download/{tool['tag']}/{asset['name']}",
+                "sha256": asset["sha256"],
+                "size": asset["size"],
+                "role": "toolchain",
+                "target": target,
+                "lock": LINUX_TOOLS_LOCK,
+            })
     found.append(rust_toolchain_script_input(root))
     return sorted(found, key=lambda entry: entry["name"])
 

@@ -86,8 +86,8 @@ def preflight(schema_path, report_path, policy_path, package_lock_path):
     for key in schema["zero_fields"]:
         if report[key] != []:
             raise SystemExit(f"{report_path}: {key} is not empty")
-    if report["ccache_runtime_classification"] != schema["ccache_runtime_classification"]:
-        raise SystemExit(f"{report_path}: ccache is not classified builder-only")
+    if report["kache_runtime_classification"] != schema["kache_runtime_classification"]:
+        raise SystemExit(f"{report_path}: kache is not classified builder-only")
     report["policy_sha256"] == digest(policy_path) or sys.exit(
         f"{report_path}: policy digest mismatch"
     )

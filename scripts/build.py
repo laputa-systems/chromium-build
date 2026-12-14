@@ -52,11 +52,11 @@ def main() -> None:
 
     metadata.mkdir(parents=True, exist_ok=True)
     log = metadata / f"build-{profile}.log"
-    before = metadata / "build-ccache-before.txt"
-    after = metadata / "build-ccache-after.txt"
+    before = metadata / "build-kache-before.json"
+    after = metadata / "build-kache-after.json"
     report = metadata / f"build-{profile}.json"
-    ccache = os.environ.get("CCACHE", "ccache")
-    before.write_text(run([ccache, "--show-stats"], check=False, capture_output=True).stdout or "", encoding="utf-8")
+    kache = "/opt/kache/kache"
+    before.write_text(run([kache, "stats", "--json"], check=False, capture_output=True).stdout or "", encoding="utf-8")
     command = [ninja, "-C", str(out), "-j", str(jobs)]
     load_limit = os.environ.get("NINJA_LOAD_LIMIT", "")
     if load_limit:
@@ -69,7 +69,7 @@ def main() -> None:
     if stream_command(command, log) != 0:
         raise ScriptFailure(f"Ninja failed; output preserved in {log}")
     end = int(time.time())
-    after.write_text(run([ccache, "--show-stats"], check=False, capture_output=True).stdout or "", encoding="utf-8")
+    after.write_text(run([kache, "stats", "--json"], check=False, capture_output=True).stdout or "", encoding="utf-8")
     run(["df", "-Pk", str(work)], check=False)
     resolver = root / "scripts/resolve-output.py"
     resolved = run(["python3", str(resolver), str(out), "//chrome:chrome"], capture_output=True).stdout.strip()
@@ -92,8 +92,8 @@ def main() -> None:
             "started": start,
             "finished": end,
             "duration_seconds": end - start,
-            "ccache_before": str(before),
-            "ccache_after": str(after),
+            "kache_before": str(before),
+            "kache_after": str(after),
         },
     )
     print(f"build: Chrome built successfully in {end - start}s: {chrome}")

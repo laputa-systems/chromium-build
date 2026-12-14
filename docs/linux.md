@@ -70,8 +70,10 @@ profile.
 
 Gate A checks direct cache reuse for C and C++ objects. Gate F checks the
 target-scoped compiler and link commands; its separate oracle is described in
-[Gate F oracle](gate-f-oracle.md). Linux GN uses `/usr/bin/ccache` for compile
-commands and does not wrap link commands.
+[Gate F oracle](gate-f-oracle.md). Linux GN wraps C and C++ compile commands with `/opt/kache/kache` and invokes the
+linker directly. The image installs kache and its companion engine with buildlib
+from `config/linux-tools.lock.json`. Offline build phases mount the named cache
+volume at `/kache`. Run `./chromium-build cache-stats` to inspect the store.
 
 ### Helium Rust toolchain
 
@@ -190,6 +192,81 @@ The smoke gate starts headless Chromium with its normal namespace selection,
 then explicitly selects the setuid path for the second launch. It checks the
 reported sandbox layers and live renderer isolation in both runs. The usual
 browser qualification and acceptance receipt still apply.
+
+### ScopedFD link regression
+
+The prepared Chromium tree provides the `scoped_fd_link_smoke` Ninja target.
+For static verification, select `use_linker_wrapped_close=true` and
+`static_musl_sysroot="/opt/static-musl"` when generating the amd64 musl
+configuration. Omit `use_linker_wrapped_close` to exercise the dynamic
+interposer in a separate output directory.
+
+Run the probe once with no arguments to check raw `close()` and ordinary
+`ScopedFD` destruction. Run it again with `close-owned` and require fatal
+termination with the log `Crashing due to FD ownership violation`. The static
+binary must have no `PT_INTERP` or `DT_NEEDED`.
+
+### amd64 static headless browser
+
+The static Hydrogen builder seeds a dedicated source tree from the prepared
+Chromium Wayland source. It uses the pinned musl sysroot and matching Expat
+headers and archive. Its output and kache volume are persistent across S2
+and S3. Both slices are non-official builds. S2 links the browser with
+Chrome roots and no NSS. S3 links SwiftShader through ANGLE.
+
+On Threadripper, use the build-slot lock and the configured job limit.
+Run the S2 browser gates before changing the graph to S3.
+
+```sh
+export CHROMIUM_STATIC_HEADLESS_INPUTS=1
+flock /tmp/stuff-build-slot-5.lock ./chromium-build --arch amd64 --profile chromium-wayland-release image --jobs 12
+flock /tmp/stuff-build-slot-5.lock ./chromium-build --arch amd64 --profile chromium-wayland-release ensure-source
+flock /tmp/stuff-build-slot-5.lock ./chromium-build --arch amd64 --profile chromium-wayland-release update-integration
+flock /tmp/stuff-build-slot-5.lock ./chromium-build --arch amd64 --profile chromium-wayland-release static-headless s2 --jobs 12
+```
+
+The link trace, provenance and per-attempt compiler cache statistics are
+under `/work/metadata/headless-static/s2`. Verify the executed linker
+trace and the executable with the pinned Stuff `verify-static-elf --trace`.
+Run the browser as a non-root user in a loader-free or glibc-only environment.
+Record renderer namespaces, seccomp, runtime RELRO, the syscall census
+against r2, the three-instance load check, the CDP and Onefile capture,
+and clean shutdown. Preserve the S2 executable and evidence before S3
+replaces it.
+
+```sh
+flock /tmp/stuff-build-slot-5.lock ./chromium-build --arch amd64 --profile chromium-wayland-release static-headless s3 --jobs 12
+```
+
+For S3, confirm the GN closure contains `swiftshader_libvulkan_static`.
+Repeat the S2 checks, verify SwiftShader WebGL and GPU seccomp, and observe
+browser `openat` calls from the host. A shared-object open fails S3.
+Package the recorded S2 or S3 link in the builder using `package-runtime.py`:
+
+```sh
+python3 /opt/chromium-build/scripts/package-runtime.py --product chromium \
+    --stage /work/out/headless-static --output /work/package/headless-static-r4 \
+    --artifacts /work/artifacts/headless-static \
+    --static-headless-revision 4 \
+    --build-provenance /work/metadata/headless-static/s2/provenance.json
+```
+
+Run consumer qualification from an extraction of the resulting archive.
+Bind the reviewed result to the archive SHA-256 in the
+`<archive>.acceptance.json` sidecar and include the archive and sidecar
+hashes in `SHA256SUMS`. The launcher sets the bundled Fontconfig paths.
+
+**Extensions live-capture consumption.** Extract
+`chromium-headless-shell-<version>-r<rev>-linux-x86_64-musl.tar.xz`, verify
+its SHA-256 and `package-manifest.json` (`product: "chromium-headless-shell"`,
+`launcher: "chromium-headless"`, `executable: "headless_shell"`, empty
+`host_requirements` and `bundled_libraries`, static PIE with no `PT_INTERP`
+or `DT_NEEDED`), and launch `<extracted>/chromium-headless` as an
+unprivileged user (not root) with `--remote-debugging-address=127.0.0.1
+--remote-debugging-port=0 --user-data-dir=<writable-dir> about:blank` and the
+normal sandbox enabled. Read `<user-data-dir>/DevToolsActivePort`, confirm
+`/json/version` reports `HeadlessChrome/156.0.8078.79`, and drive Onefile
+over `--cdp-url http://127.0.0.1:<port>`.
 
 ## Helium desktop package
 

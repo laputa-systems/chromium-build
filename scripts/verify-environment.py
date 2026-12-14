@@ -48,26 +48,28 @@ def verify_host_runtime(arch: str) -> None:
         raise ScriptFailure(f"RUST_HOST_LINKER must be unset on {arch}, got {host_linker!r}")
 
 
-def verify_ccache_hit(ccache: Path, cc: str, cxx: str) -> None:
-    """Prove both GN compilers are selected and served by the mounted cache."""
-    with tempfile.TemporaryDirectory(prefix="chromium-ccache-gate-a-") as directory:
+def verify_kache_hit(kache: Path, cc: str, cxx: str) -> None:
+    with tempfile.TemporaryDirectory(prefix="chromium-kache-gate-a-") as directory:
         probe = Path(directory)
         for compiler, suffix in ((cc, "c"), (cxx, "cc")):
             source = probe / f"probe.{suffix}"
             output = probe / f"probe-{suffix}.o"
-            log = probe / f"ccache-{suffix}.log"
-            source.write_text("int chromium_ccache_probe(void) { return 153; }\n", encoding="utf-8")
-            command = [str(ccache), compiler, "-c", str(source), "-o", str(output)]
-            environment = {**os.environ, "CCACHE_LOGFILE": str(log)}
-            run(command, env=environment)
-            if f"Executing {compiler} " not in log.read_text(encoding="utf-8"):
-                raise ScriptFailure(f"ccache did not invoke the selected {suffix} compiler")
+            depfile = output.with_suffix(".d")
+            source.write_text("int chromium_kache_probe(void) { return 153; }\n", encoding="utf-8")
+            command = [compiler, "-MD", "-MF", str(depfile), "-c", str(source), "-o", str(output)]
+            run(command)
+            expected = (digest(output), digest(depfile))
             output.unlink()
-            before = dict(line.split("\t", 1) for line in run([str(ccache), "--print-stats"], capture_output=True).stdout.splitlines())
-            run(command, env=environment)
-            after = dict(line.split("\t", 1) for line in run([str(ccache), "--print-stats"], capture_output=True).stdout.splitlines())
-            if int(after.get("direct_cache_hit", "0")) <= int(before.get("direct_cache_hit", "0")):
-                raise ScriptFailure(f"ccache did not return a direct hit for an unchanged {suffix} compile")
+            depfile.unlink()
+            run([str(kache), *command])
+            output.unlink()
+            depfile.unlink()
+            stats = [str(kache), "stats", "--json"]
+            before = json.loads(run(stats, capture_output=True).stdout)["local_hits"]
+            run([str(kache), *command])
+            after = json.loads(run(stats, capture_output=True).stdout)["local_hits"]
+            if after <= before or (digest(output), digest(depfile)) != expected:
+                raise ScriptFailure(f"kache did not restore the selected {suffix} compiler's object and depfile")
 
 
 def main() -> None:
@@ -159,33 +161,24 @@ def main() -> None:
     if not (resource_dir / f"lib/linux/libclang_rt.builtins-{expected_linux}.a").is_file():
         raise ScriptFailure("missing Chromium GN compiler-rt builtins path")
     verify_host_runtime(arch)
-    ccache = Path(os.environ.get("CCACHE_BIN", "/usr/bin/ccache"))
-    require_file(ccache, "missing ccache")
-    ccache_maxsize = os.environ.get("CCACHE_MAXSIZE", "")
-    ccache_maxsize_gib = 0
-    if ccache_maxsize.endswith("G"):
-        try:
-            ccache_maxsize_gib = int(ccache_maxsize[:-1])
-        except ValueError:
-            ccache_maxsize_gib = 0
-    if os.environ.get("CCACHE_DIR") != "/ccache" or os.environ.get("CCACHE_TEMPDIR") != "/ccache/tmp" or ccache_maxsize_gib < 10:
-        raise ScriptFailure("ccache directory or size policy is invalid")
-    if os.environ.get("CCACHE_COMPILERCHECK") != "content" or os.environ.get("CCACHE_COMPRESS") != "true" or os.environ.get("CCACHE_COMPRESSLEVEL") != "1":
-        raise ScriptFailure("ccache policy is invalid")
-    namespace = f"{arch}-{arch_toolchain['archive_sha256']}-compiler-command-v2"
-    if os.environ.get("CCACHE_NAMESPACE") != namespace:
-        raise ScriptFailure("ccache namespace is invalid")
-    if "CCACHE_CC" in os.environ or "CCACHE_COMPILER" in os.environ:
-        raise ScriptFailure("ccache compiler override would bypass GN's selected compiler")
-    if "CCACHE_SLOPPINESS" in os.environ or "CCACHE_BASEDIR" in os.environ:
-        raise ScriptFailure("ccache sloppiness and basedir must be unset")
-    ccache_config = run([str(ccache), "--show-config"], capture_output=True).stdout
-    atomic_write(metadata / "ccache-config", ccache_config)
-    for text in ("compiler = \n", "compiler_check = content", "compression = true", f"namespace = {namespace}"):
-        if text not in ccache_config:
-            raise ScriptFailure(f"ccache config does not report {text}")
-    verify_ccache_hit(ccache, cc, os.environ["CXX"])
-    run([str(ccache), "-z"])
+    kache = require_file(Path("/opt/kache/kache"), "missing pinned kache")
+    engine = require_file(kache.with_name("kache-engine"), "missing pinned kache engine")
+    budget = os.environ.get("KACHE_MAX_SIZE", "")
+    size = budget.removesuffix("GiB")
+    if (
+        os.environ.get("KACHE_CACHE_DIR") != "/kache"
+        or not budget.endswith("GiB")
+        or not size.isdecimal()
+        or int(size) < 10
+    ):
+        raise ScriptFailure("kache directory or size policy is invalid")
+    for executable in (kache, engine):
+        segments = run(["readelf", "-lW", str(executable)], capture_output=True).stdout
+        dynamic = run(["readelf", "-dW", str(executable)], capture_output=True).stdout
+        if "INTERP" in segments or "(NEEDED)" in dynamic:
+            raise ScriptFailure(f"{executable.name} is not a static builder tool")
+    verify_kache_hit(kache, cc, os.environ["CXX"])
+    atomic_write(metadata / "kache-builder-tools", f"kache={digest(kache)}\nkache-engine={digest(engine)}\n")
     package_lock = Path(os.environ.get("PACKAGE_LOCK", root / f"config/packages.{arch}.lock"))
     package_manifest = Path(os.environ.get("APK_MANIFEST", metadata / f"packages.{arch}.txt"))
     run(["python3", str(root / "scripts/lockcheck.py"), "packages", str(package_lock), str(package_manifest)])
@@ -193,19 +186,12 @@ def main() -> None:
     policy = Path(os.environ.get("SYSTEM_LIBRARY_POLICY", root / "config/system-library-preflight.schema.json"))
     preflight = Path(os.environ.get("SYSTEM_LIBRARY_PREFLIGHT", metadata / "system-library-preflight.json"))
     run(["python3", str(root / "scripts/lockcheck.py"), "preflight", str(policy), str(preflight), str(policy), str(package_lock)])
-    if stage.exists() and any("ccache" in path.parts for path in stage.rglob("*")):
-        raise ScriptFailure("ccache executable or cache data is eligible for staging")
-    deps = run(["ldd", str(ccache)], check=False, capture_output=True).stdout
-    atomic_write(metadata / "ccache-runtime-dependencies.txt", deps)
-    if "not found" in deps or "libc.so.6" in deps:
-        raise ScriptFailure("ccache runtime dependency closure is invalid")
-    if "ccache-4.13.6-r0" not in package_manifest.read_text(encoding="utf-8"):
-        raise ScriptFailure("ccache package version is not locked")
-    run(["apk", "info", "-a", "ccache"], check=False, capture_output=True)
-    atomic_write(metadata / "ccache-license", "GPL-3.0-or-later\n")
-    atomic_write(metadata / "ccache-runtime-classification", "builder-only\n")
+    if stage.exists() and any("kache" in path.parts or path.name == "kache-engine" for path in stage.rglob("*")):
+        raise ScriptFailure("kache executable or cache data is eligible for staging")
+    atomic_write(metadata / "kache-license", "Apache-2.0\n")
+    atomic_write(metadata / "kache-runtime-classification", "builder-only\n")
     atomic_write(metadata / "gate-a-image-digest", image_digest + "\n")
-    atomic_write(metadata / "gate-a-summary", f"architecture={arch}\nlinux_arch={actual_linux}\ntoolchain={llvm_root}\ntoolchain_sha256={arch_toolchain['archive_sha256']}\nccache_volume={os.environ.get('CCACHE_VOLUME', f'ungoogled-chromium-153-ccache-{arch}')}\nnetwork=none\n")
+    atomic_write(metadata / "gate-a-summary", f"architecture={arch}\nlinux_arch={actual_linux}\ntoolchain={llvm_root}\ntoolchain_sha256={arch_toolchain['archive_sha256']}\nkache_volume={os.environ.get('KACHE_VOLUME', f'ungoogled-chromium-153-kache-{arch}')}\nnetwork=none\n")
     print(f"Gate A: environment identity passed for {arch}")
 
 

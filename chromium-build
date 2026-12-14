@@ -38,6 +38,7 @@ usage() {
         '       chromium-build install [--product chromium|helium] [--profile PROFILE] [--prefix DIR] [--bin-dir DIR] [--archive PATH] [--rollback]' \
         '       chromium-build build-target <ninja-output-or-label> [--arch amd64] [--jobs N]' \
         '       chromium-build --profile chromium-wayland-release update-integration|static-helpers [--jobs N]' \
+        '       chromium-build --profile chromium-wayland-release static-headless <s2|s3> [--jobs N]' \
         '       chromium-build --platform macos doctor|smoke-preflight|update-lock|fetch|prepare|configure|build|cache-stats|stage-runtime|package|verify-release|test-staged [--arch arm64]' \
         '       chromium-build --platform macos test-staged [--headed-reference OBSERVATIONS.json]'
 }
@@ -110,6 +111,14 @@ while [ "$#" -gt 0 ]; do
         image|ensure-source|install|fetch|prepare|update-integration|static-helpers|gate-a|gate-b|gate-c|gate-d|gate-e|gate-f|poc|build|cache-stats|stage-runtime|package|verify-release|test-fast|test|test-staged|doctor|smoke-preflight|update-lock|configure|reset|status)
             [ -z "$command_name" ] || fail 'only one command may be selected'
             command_name=$1
+            shift
+            ;;
+        static-headless)
+            [ -z "$command_name" ] || fail 'only one command may be selected'
+            command_name=$1
+            shift
+            [ "$#" -gt 0 ] || fail 'static-headless needs s2 or s3'
+            case "$1" in s2|s3) HEADLESS_SLICE=$1 ;; *) fail 'static-headless needs s2 or s3' ;; esac
             shift
             ;;
         build-target)
@@ -243,7 +252,7 @@ else
     PACKAGE_LOCK="$ROOT/config/packages.$ARCH.lock"
     IMAGE=${IMAGE:-ungoogled-chromium-builder:153.0.8010.52-$ARCH}
     WORK_VOLUME=${WORK_VOLUME:-ungoogled-chromium-153-work-$ARCH}
-    CACHE_VOLUME=${CACHE_VOLUME:-ungoogled-chromium-153-ccache-$ARCH}
+    CACHE_VOLUME=${CACHE_VOLUME:-ungoogled-chromium-153-kache-$ARCH}
 fi
 
 if { [ "$PRODUCT" = helium ] || [ "$PROFILE" = chromium-wayland-release ]; } && [ "$command_name" = install ]; then
@@ -291,11 +300,13 @@ esac
 
 docker_mem_bytes=$(docker info --format '{{.MemTotal}}' 2>/dev/null || echo 0)
 docker_mem_gib=$((docker_mem_bytes / 1073741824))
-ccache_gib=$((docker_mem_gib / 2))
-[ "$ccache_gib" -lt 10 ] && ccache_gib=10
-CCACHE_MAXSIZE="${ccache_gib}G"
+cache_gib=$((docker_mem_gib / 2))
+[ "$cache_gib" -lt 10 ] && cache_gib=10
+KACHE_MAX_SIZE="${cache_gib}GiB"
 
 if [ "$command_name" = image ]; then
+    embedded_inputs_digest=$("${CHROMIUM_PYTHON:-python3}" "$ROOT/scripts/embedded_inputs.py" "$ROOT") \
+        || fail "could not compute embedded config/scripts digest"
     image_args=(
         --platform "$platform"
         --build-arg TARGET_ARCH="$ARCH"
@@ -305,10 +316,12 @@ if [ "$command_name" = image ]; then
         --build-arg LLVM_SIZE="$llvm_size"
         --build-arg LLVM_REVISION="$llvm_revision"
         --build-arg RUST_HOST_LINKER="$rust_host_linker"
-        --build-arg CCACHE_MAXSIZE="$CCACHE_MAXSIZE"
+        --build-arg KACHE_MAX_SIZE="$KACHE_MAX_SIZE"
         --build-arg PRODUCT="$PRODUCT"
         --build-arg PROFILE="$PROFILE"
         --build-arg PURE_RUNTIME_JOBS="${JOBS:-}"
+        --build-arg BUILD_STATIC_HEADLESS_INPUTS="${CHROMIUM_STATIC_HEADLESS_INPUTS:-0}"
+        --build-arg EMBEDDED_INPUTS_DIGEST="$embedded_inputs_digest"
     )
     apk_context=$(NETWORK_MODE=fetch "${CHROMIUM_PYTHON:-python3}" "$ROOT/scripts/fetch-inputs.py" \
         --lock "$PACKAGE_LOCK" --inputs-root "$ROOT/.work/cache/$PRODUCT-apks" --builder-apks "$ARCH") \
@@ -344,6 +357,20 @@ docker image inspect "$IMAGE" >/dev/null 2>&1 || fail "missing $IMAGE; run chrom
 docker volume create "$WORK_VOLUME" >/dev/null
 docker volume create "$CACHE_VOLUME" >/dev/null
 image_digest=$(docker image inspect "$IMAGE" --format '{{.Id}}')
+
+verify_image_inputs() {
+    local expected actual
+    expected=$("${CHROMIUM_PYTHON:-python3}" "$ROOT/scripts/embedded_inputs.py" "$ROOT") \
+        || fail "could not compute embedded config/scripts digest"
+    actual=$(docker image inspect "$IMAGE" --format '{{index .Config.Labels "org.laputa.chromium-build.embedded-inputs"}}' 2>/dev/null || true)
+    if [ -z "$actual" ] || [ "$actual" != "$expected" ]; then
+        fail "builder image $IMAGE embedded config/scripts (${actual:-unrecorded}) do not match checkout ($expected); rebuild with chromium-build image"
+    fi
+}
+
+if [ "$command_name" != cache-stats ] && [ "$command_name" != install ]; then
+    verify_image_inputs
+fi
 
 image_path() {
     case "$1" in
@@ -389,6 +416,9 @@ run_gate() {
         browser_resources+=(--tmpfs /dev/shm:rw,nosuid,nodev,noexec,size=1g)
         browser_resources+=(--tmpfs /tmp:rw,nosuid,nodev,size=256m)
     fi
+    if [ "$gate" = build-static-headless.py ]; then
+        browser_resources+=(--cpus "${JOBS:-1}")
+    fi
     local script_command=("/opt/chromium-build/scripts/$gate")
     case "$gate" in
         *.py) script_command=(python3 "${script_command[0]}") ;;
@@ -398,7 +428,7 @@ run_gate() {
     if [ -n "$JOBS" ]; then
         build_environment+=(-e "JOBS=$JOBS")
     fi
-    if [ "$command_name" = static-helpers ]; then
+    if [ "$command_name" = static-helpers ] || [ "$command_name" = static-headless ]; then
         build_environment+=(-e "CHROMIUM_SOURCE_REVISION=$source_revision")
     fi
     build_environment+=(-e "GN_OUT=/work/out/$PROFILE")
@@ -416,12 +446,12 @@ run_gate() {
         -e ENVIRONMENT_METADATA="/opt/chromium-build-metadata/environment.json" \
         -e SYSTEM_LIBRARY_PREFLIGHT="/opt/chromium-build-metadata/system-library-preflight.json" \
         -e EGL_PLATFORM=surfaceless \
-        -e CCACHE_VOLUME="$CACHE_VOLUME" \
-        -e CCACHE_MAXSIZE="$CCACHE_MAXSIZE" \
+        -e KACHE_VOLUME="$CACHE_VOLUME" \
+        -e KACHE_MAX_SIZE="$KACHE_MAX_SIZE" \
         ${test_environment[@]+"${test_environment[@]}"} \
         ${build_environment[@]+"${build_environment[@]}"} \
         -v "$WORK_VOLUME:/work" \
-        -v "$CACHE_VOLUME:/ccache" \
+        -v "$CACHE_VOLUME:/kache" \
         "$IMAGE" "${script_command[@]}" "$@"
 }
 
@@ -523,6 +553,13 @@ case "$command_name" in
         source_revision=$(git -C "$ROOT" rev-parse HEAD)
         run_gate build-static-helpers.py
         ;;
+    static-headless)
+        [ "$PRODUCT" = chromium ] && [ "$PROFILE" = chromium-wayland-release ] && [ "$ARCH" = amd64 ] \
+            || fail 'static-headless requires the amd64 Chromium Wayland builder'
+        [ -z "$(git -C "$ROOT" status --porcelain)" ] || fail 'static-headless needs a clean producer checkout'
+        source_revision=$(git -C "$ROOT" rev-parse HEAD)
+        run_gate build-static-headless.py "$HEADLESS_SLICE"
+        ;;
     gate-a) run_gate verify-environment.py ;;
     gate-b) run_gate run-probes.py ;;
     gate-c) run_gate verify-source.py ;;
@@ -532,7 +569,7 @@ case "$command_name" in
     build) run_gate build.py ;;
     build-target) run_gate build-target.py "$BUILD_TARGET" ;;
     cache-stats)
-        docker run --rm --network=none -v "$CACHE_VOLUME:/ccache" "$IMAGE" ccache --show-stats
+        docker run --rm --network=none -v "$CACHE_VOLUME:/kache" "$IMAGE" kache stats --full
         ;;
     stage-runtime) run_gate stage-runtime.py --chrome "/work/out/$PROFILE/$EXECUTABLE" --output "/work/stage/$PROFILE" ;;
     package) run_gate package-runtime.py --stage "/work/stage/$PROFILE" --output "/work/package/$PROFILE" ;;

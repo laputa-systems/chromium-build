@@ -1,0 +1,22 @@
+diff --git a/third_party/webrtc/api/transport/BUILD.gn b/third_party/webrtc/api/transport/BUILD.gn
+--- a/third_party/webrtc/api/transport/BUILD.gn
++++ b/third_party/webrtc/api/transport/BUILD.gn
+@@ -7,6 +7,7 @@
+ # be found in the AUTHORS file in the root of the source tree.
+
+ import("../../webrtc.gni")
++import("//build/config/linux/static_musl.gni")
+
+ rtc_library("bitrate_settings") {
+   visibility = [ "*" ]
+@@ -40,6 +41,10 @@
+ }
+
+ rtc_library("network_control") {
++  if (use_linker_wrapped_close) {
++    cflags_cc = [ "-Wno-error=deprecated-declarations" ]
++  }
++
+   visibility = [ "*" ]
+   sources = [
+     "network_control.h",

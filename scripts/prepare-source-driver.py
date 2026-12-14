@@ -189,6 +189,8 @@ DESKTOP_PATCHES = (
     "adblock-native-cosmetic-css.patch",
     "adblock-offline-desktop.patch",
     "desktop-static-musl-helpers.patch",
+    "musl-base-linker-wrap-close.patch",
+    "headless-static-webrtc-ecn-warning.patch",
 )
 
 

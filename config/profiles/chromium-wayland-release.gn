@@ -13,7 +13,7 @@ clang_version = "@CLANG_MAJOR@"
 clang_use_chrome_plugins = false
 custom_toolchain = "//build/toolchain/linux/unbundle:default"
 host_toolchain = "//build/toolchain/linux/unbundle:default"
-cc_wrapper = "/usr/bin/ccache"
+cc_wrapper = "/opt/kache/kache"
 
 is_component_build = false
 is_debug = false

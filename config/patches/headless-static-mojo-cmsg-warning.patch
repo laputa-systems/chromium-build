@@ -1,0 +1,35 @@
+diff --git a/mojo/public/cpp/platform/socket_utils_posix.cc b/mojo/public/cpp/platform/socket_utils_posix.cc
+--- a/mojo/public/cpp/platform/socket_utils_posix.cc
++++ b/mojo/public/cpp/platform/socket_utils_posix.cc
+@@ -119,14 +119,17 @@
+   const bool missing_fds = msg.msg_flags & MSG_CTRUNC;
+   if (msg.msg_controllen != 0) {
+     descriptors->clear();
+-    for (cmsghdr* cmsg = CMSG_FIRSTHDR(&msg); cmsg;
+-         cmsg = UNSAFE_TODO(CMSG_NXTHDR(&msg, cmsg))) {
+-      if (cmsg->cmsg_level == SOL_SOCKET && cmsg->cmsg_type == SCM_RIGHTS) {
+-        size_t payload_length = cmsg->cmsg_len - CMSG_LEN(0);
+ #if defined(__linux__) && !defined(__GLIBC__)
+ #pragma GCC diagnostic push
+ #pragma GCC diagnostic ignored "-Wsign-compare"
+ #endif
++    for (cmsghdr* cmsg = CMSG_FIRSTHDR(&msg); cmsg;
++         cmsg = UNSAFE_TODO(CMSG_NXTHDR(&msg, cmsg))) {
++#if defined(__linux__) && !defined(__GLIBC__)
++#pragma GCC diagnostic pop
++#endif
++      if (cmsg->cmsg_level == SOL_SOCKET && cmsg->cmsg_type == SCM_RIGHTS) {
++        size_t payload_length = cmsg->cmsg_len - CMSG_LEN(0);
+         DCHECK_EQ(payload_length % sizeof(int), 0u);
+         size_t num_fds = payload_length / sizeof(int);
+         const int* fds = reinterpret_cast<int*>(UNSAFE_TODO(CMSG_DATA(cmsg)));
+@@ -143,9 +146,6 @@
+     }
+   }
+
+-#if defined(__linux__) && !defined(__GLIBC__)
+-#pragma GCC diagnostic pop
+-#endif
+   return missing_fds ? 0 : result;
+ }
+

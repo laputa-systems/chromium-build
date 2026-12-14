@@ -85,6 +85,24 @@ def atomic_json(path: Path, value: object) -> None:
     atomic_write(path, json.dumps(value, indent=2, sort_keys=True) + "\n")
 
 
+EDGE_STATUS = "@@chromium-build-edge@@ "
+
+
+def link_trace(output: str, helper: str) -> str:
+    traces = []
+    current: list[str] | None = None
+    for line in output.splitlines():
+        if line.startswith(EDGE_STATUS):
+            current = [] if line == f"{EDGE_STATUS}LINK ./{helper}" else None
+            if current is not None:
+                traces.append(current)
+        elif current is not None:
+            current.append(line)
+    if len(traces) != 1 or not traces[0]:
+        raise ScriptFailure(f"{helper}: expected one linker trace in the Ninja output, found {len(traces)}")
+    return "\n".join(traces[0]) + "\n"
+
+
 def stream_command(command: list[str], log_path: Path) -> int:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     try:
