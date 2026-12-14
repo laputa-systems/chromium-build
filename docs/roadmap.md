@@ -38,11 +38,14 @@ merely a functioning wrapper or a high synthetic hit rate.
   changes objects. KC5 passed only with five fixes that no release holds.
   With Clang modules on, as the retained profile has them, no cache handles C++.
   A warm Kache rebuild took 87 s against 36 s for ccache.
-- **Next:** merge `joshuarli/kache` pull requests 234 to 238, release, update
-  the tool lock, then repeat KC5's subgraph runs on the pinned pair. Before KC6
-  the owner decides between a benchmark profile without Clang modules and
-  explicit-module support in Kache. KC6 also needs a quiet host with at least
-  150 GiB free.
+- **Decided (2026-12-14):** KC6 benchmarks every arm with a modules-off profile
+  (`use_clang_modules=false`, which also needs
+  `enable_precompiled_headers=false`), because ccache cannot use Clang modules
+  either. The retained production profile is unchanged. Explicit module support
+  in Kache is its own ticket there, KACH-101.
+- **Next:** merge `joshuarli/kache` pull requests 235, 236 and 238 (234 and 237
+  are merged), release, update the tool lock, then repeat KC5's subgraph runs on
+  the pinned pair. KC6 needs a quiet host with at least 150 GiB free.
 - **Held:** KC3 (Linux GN integration) is skipped for now by owner direction.
 - This is build infrastructure, not a resumption of paused Hydrogen, bctl,
   Reactor or Manganese product work. Preserve the existing static-musl acceptance
