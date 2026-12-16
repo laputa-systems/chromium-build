@@ -12,7 +12,7 @@ This is the single plan for this repository: all current and future work, and th
   against r2, including runtime RELRO and both sandbox modes. The browser
   and Crashpad handler retain their r2 dynamic executables. CHB-37 tracks
   removing the handler.
-- **Owner direction, 2026-12-14:** [Kache across the Chromium build](#campaign-kache-across-the-chromium-build) is a separate build-infrastructure campaign that preserves native-host and product holds. KC1, KC2, KC4 and macOS KC5 are [qualified as far as an unreleased Kache allows](qualification/2026-12-14-kache-macos/README.md); its next step is a Kache release with the listed fixes.
+- **Owner direction, 2026-12-14:** [Kache across the Chromium build](#campaign-kache-across-the-chromium-build) is a separate build-infrastructure campaign that preserves native-host and product holds. KC1, KC2, KC4 and macOS KC5 are qualified on the released pair `release-7ba33eb6` ([released-pair record](qualification/2026-12-15-kache-macos-released-pair/README.md)): the modules-off subgraph and retained-profile `third_party/boringssl` match cache off with identical objects and dependency lists. KC6 full-build performance remains open on a quiet host with at least 150 GiB free.
 - **Next:** resolve the [static browser startup constraint](static-musl-linux.md#static-browser-startup-constraint)
   in CHB-40 and qualify the browser's graphics and NSS paths with its
   existing process isolation. The arm64 helper build and qualification
@@ -34,8 +34,12 @@ merely a functioning wrapper or a high synthetic hit rate.
   KC4), and KC5 on `base` and `third_party/boringssl`. The
   [qualification record](qualification/2026-12-14-kache-macos/README.md) holds
   the evidence.
-- **Not fit yet:** the pinned `release-d7e00e2c` passes C++ compiles through and
-  changes objects. KC5 passed only with five fixes that no release holds.
+- **Landed (2026-12-15, macOS):** KC5 reran on the pinned released pair
+  `release-7ba33eb6` (Kache pull requests 234–238). Cold and warm modules-off
+  `base` and `third_party/boringssl` subgraphs, and the retained profile's
+  non-module compiles, match cache off with identical objects and dependency
+  lists ([released-pair record](qualification/2026-12-15-kache-macos-released-pair/README.md)).
+  The earlier `release-d7e00e2c` changed objects and passed C++ through.
   With Clang modules on, as the retained profile has them, no cache handles C++.
   A warm Kache rebuild took 87 s against 36 s for ccache.
 - **Decided (2026-12-14):** KC6 benchmarks every arm with a modules-off profile
@@ -43,9 +47,7 @@ merely a functioning wrapper or a high synthetic hit rate.
   `enable_precompiled_headers=false`), because ccache cannot use Clang modules
   either. The retained production profile is unchanged. Explicit module support
   in Kache is its own ticket there, KACH-101.
-- **Next:** merge `joshuarli/kache` pull requests 235, 236 and 238 (234 and 237
-  are merged), release, update the tool lock, then repeat KC5's subgraph runs on
-  the pinned pair. KC6 needs a quiet host with at least 150 GiB free.
+- **Next:** KC6 on a quiet macOS host with at least 150 GiB free.
 - **Held:** KC3 (Linux GN integration) is skipped for now by owner direction.
 - This is build infrastructure, not a resumption of paused Hydrogen, bctl,
   Reactor or Manganese product work. Preserve the existing static-musl acceptance
