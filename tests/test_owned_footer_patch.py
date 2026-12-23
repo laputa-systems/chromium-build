@@ -18,4 +18,9 @@ class OwnedFooterPatchTest(unittest.TestCase):
         layout = macos_backend.WorkLayout(ROOT / ".work" / "macos-arm64", ROOT)
         names = [entry["name"] for entry in macos_backend.local_overlay_identity(layout)["patches"]]
         self.assertEqual(names.count(Path(relative).name), 1)
-        self.assertTrue((ROOT / "config" / "patches" / relative).is_file())
+
+    def test_the_footer_links_to_this_repository(self):
+        patch = (ROOT / "config" / "patches" / "macos-native" / "004-owned-footer.patch").read_text(encoding="utf-8")
+        added = [line for line in patch.splitlines() if line.startswith("+")]
+        footer = "Maintained by Joshua Li: https://github.com/laputa-systems/chromium-build"
+        self.assertEqual(sum(line.endswith(footer) for line in added), 1)
