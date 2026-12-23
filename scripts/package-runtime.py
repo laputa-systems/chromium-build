@@ -492,6 +492,16 @@ def repack_archive(
             shutil.rmtree(temporary, ignore_errors=True)
 
 
+def package_symbols(stage: Path, manifest: JsonObject, archive_root: str, artifacts: Path) -> JsonObject:
+    symbols = stage.with_name(f"{stage.name}-symbols")
+    for entry in manifest["symbols"]:
+        path = symbols / entry["path"]
+        if not path.is_file() or digest(path) != entry["sha256"]:
+            raise RuntimeError(f"staged symbols are missing or changed: {entry['path']}")
+    archive, _ = archive_package(symbols, f"{archive_root}.symbols", artifacts, lambda path: None)
+    return {"archive": archive.name, "size": archive.stat().st_size, "sha256": digest(archive), "files": manifest["symbols"]}
+
+
 def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_product.Desktop | None = None) -> None:
     desktop = desktop or linux_product.desktop("helium", "helium-wayland-release")
     assert desktop is not None
@@ -533,6 +543,8 @@ def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_pr
         )
         browser = linux_runtime.inspect_elf(temporary / desktop.executable, temporary)
         host_libraries = HOST_LIBRARIES | ({linux_runtime.SYSTEM_GBM} if desktop.system_mesa else set())
+        archive_root = archive_name(version, revision, architecture, desktop.archive)
+        symbols = package_symbols(stage, manifest, archive_root, artifacts) if desktop.separate_symbols else None
         files = sorted(path for path in temporary.rglob("*") if path.is_file())
         packaged = {
             "schema": 1,
@@ -549,6 +561,7 @@ def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_pr
                 path.name for path in (temporary / "lib").iterdir() if path.is_file() and is_elf(path)
             ) if (temporary / "lib").is_dir() else [],
             "audit": audit,
+            **({"symbols": symbols} if symbols else {}),
             "files": [
                 {
                     "path": path.relative_to(temporary).as_posix(),
@@ -560,7 +573,6 @@ def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_pr
             ],
         }
         (temporary / "package-manifest.json").write_text(json.dumps(packaged, indent=2) + "\n", encoding="utf-8")
-        archive_root = archive_name(version, revision, architecture, desktop.archive)
         archive, checksum = archive_package(
             temporary,
             archive_root,

@@ -20,6 +20,9 @@ from script_support import JsonObject
 
 TYPED_TEXT = "hydrogen desktop"
 PDF_COLOR = (204, 51, 102)
+PAGE_COLOR = (11, 16, 32)
+OMNIBOX_TEXT = "chrome://version"
+OMNIBOX_URL = "chrome://version/"
 COLOR_TOLERANCE = 60
 LEFT_BUTTON = 0x110
 TIMEOUT = 20.0
@@ -194,6 +197,34 @@ def check_input_and_audio(port: int, page: Path, fixture: HeadlessSway, pointer:
     return {"events": events, "typed": TYPED_TEXT, "alsa": {"bytes": received, "nonzero_bytes": nonzero}}
 
 
+def check_omnibox(port: int, page: Path, fixture: HeadlessSway, output_name: str, output: Path) -> JsonObject:
+    _, connection = open_page(port, page.as_uri())
+    screenshot = output / "desktop-omnibox.png"
+    try:
+        wait_for("the page under the address bar", lambda: evaluate(connection, "document.readyState === 'complete' && Boolean(window.desktop)"))
+        page_share = wait_for("the page background", lambda: color_share(capture_pixels(fixture, output_name, screenshot), PAGE_COLOR))
+        assert isinstance(page_share, float)
+        wtype = shutil.which("wtype")
+        if wtype is None:
+            raise DesktopCheckError("wtype is missing")
+        fixture.run([wtype, "-s", KEYMAP_SETTLE_MS, "-M", "ctrl", "-k", "l", "-m", "ctrl"], 10)
+        fixture.run([wtype, "-s", KEYMAP_SETTLE_MS, "-d", "20", OMNIBOX_TEXT], 10)
+        covered = wait_for(
+            "address bar suggestions over the page",
+            lambda: max(0.0, page_share - color_share(capture_pixels(fixture, output_name, screenshot), PAGE_COLOR) - 0.01),
+        )
+        fixture.run([wtype, "-s", KEYMAP_SETTLE_MS, "-k", "Return"], 10)
+        wait_for("the address bar navigation", lambda: any(item.get("url") == OMNIBOX_URL for item in targets(port)))
+    finally:
+        connection.close()
+    return {"typed": OMNIBOX_TEXT, "navigated": OMNIBOX_URL, "popup_share": covered, "screenshot": str(screenshot)}
+
+
+def hidden_webui(browser_connection: CdpConnection) -> list[str]:
+    infos = browser_connection.call("Target.getTargets", {"filter": [{}]})["targetInfos"]
+    return sorted(info["url"] for info in infos if ".top-chrome" in info["url"])
+
+
 def check_pdf(port: int, pdf: Path, fixture: HeadlessSway, output_name: str, output: Path) -> JsonObject:
     _, connection = open_page(port, pdf.as_uri())
     screenshot = output / "desktop-pdf.png"
@@ -281,6 +312,7 @@ def run_desktop_checks(
     page = args.fixtures / "desktop-workstation.html"
     return {
         "input": check_input_and_audio(port, page, fixture, pointer, window, capture),
+        "omnibox": check_omnibox(port, page, fixture, output_name, output),
         "pdf": check_pdf(port, args.fixtures / "desktop.pdf", fixture, output_name, output),
         "devtools": check_devtools(port, page, fixture, pointer, window, output_name, output),
     }

@@ -1,0 +1,192 @@
+--- a/components/helium_adblock/core/BUILD.gn
++++ b/components/helium_adblock/core/BUILD.gn
+@@ -6,6 +6,17 @@
+ 
+ assert(enable_native_adblock)
+ 
++if (is_linux) {
++  executable("prebuild_adblock_engine") {
++    sources = [ "prebuild_adblock_engine.cc" ]
++    deps = [
++      ":core",
++      "//base",
++      "//base:i18n",
++    ]
++  }
++}
++
+ source_set("core") {
+   sources = [
+     "adblock_engine_builder.cc",
+--- a/components/helium_adblock/core/adblock_engine_builder.cc
++++ b/components/helium_adblock/core/adblock_engine_builder.cc
+@@ -365,7 +365,9 @@
+                          &fingerprint_input);
+   result.fingerprint = Digest(fingerprint_input);
+ 
+-  if (LoadCachedEngine(directory, result.fingerprint, &result)) {
++  if (LoadCachedEngine(directory, result.fingerprint, &result) ||
++      LoadCachedEngine(GetPrebuiltEngineDirectory(assets_root),
++                       result.fingerprint, &result)) {
+     result.from_cache = true;
+   } else {
+     auto engine_filters = new_filter_set();
+--- a/components/helium_adblock/core/prebuild_adblock_engine.cc
++++ b/components/helium_adblock/core/prebuild_adblock_engine.cc
+@@ -0,0 +1,84 @@
++// Compiles the bundled default filter lists into the engine files that
++// AdBlockEngineWorker caches in a profile.
++
++#include <memory>
++#include <optional>
++#include <string>
++#include <utility>
++
++#include "base/at_exit.h"
++#include "base/command_line.h"
++#include "base/feature_list.h"
++#include "base/files/file_path.h"
++#include "base/files/file_util.h"
++#include "base/functional/bind.h"
++#include "base/i18n/icu_util.h"
++#include "base/logging.h"
++#include "components/helium_adblock/core/adblock_engine_builder.h"
++#include "components/helium_adblock/core/adblock_engine_worker.h"
++
++namespace helium_adblock {
++namespace {
++
++bool HasList(const base::FilePath& root, const std::string& path) {
++  return base::PathExists(root.AppendASCII(path));
++}
++
++std::optional<std::string> ReadList(const base::FilePath& root,
++                                    const std::string& path) {
++  std::string contents;
++  if (!base::ReadFileToString(root.AppendASCII(path), &contents)) {
++    return std::nullopt;
++  }
++  return contents;
++}
++
++int Prebuild(const base::FilePath& assets_root, const base::FilePath& output) {
++  if (!base::DeletePathRecursively(output)) {
++    LOG(ERROR) << "cannot clear " << output;
++    return 1;
++  }
++  EngineConfiguration configuration;
++  configuration.enabled = true;
++  configuration.use_service_catalog = false;
++  configuration.locale = "en-US";
++  CompiledGeneration generation = BuildAdBlockGeneration(
++      output, assets_root,
++      {.has = base::BindRepeating(&HasList, assets_root),
++       .read = base::BindRepeating(&ReadList, assets_root)},
++      std::move(configuration));
++  if (!generation.success()) {
++    LOG(ERROR) << GenerationFailureName(generation.failure) << ": "
++               << generation.failure_detail;
++    return 1;
++  }
++  AdBlockEngineWorker worker(output, assets_root);
++  EngineActivationResult activation = worker.Activate(
++      std::move(generation.serialized_engine),
++      std::move(generation.resources_json), std::move(generation.fingerprint),
++      /*persist=*/true);
++  if (!activation.success) {
++    LOG(ERROR) << activation.error;
++    return 1;
++  }
++  return 0;
++}
++
++}  // namespace
++}  // namespace helium_adblock
++
++int main(int argc, char** argv) {
++  base::AtExitManager at_exit;
++  base::CommandLine::Init(argc, argv);
++  base::FeatureList::SetInstance(std::make_unique<base::FeatureList>());
++  const base::CommandLine::StringVector args =
++      base::CommandLine::ForCurrentProcess()->GetArgs();
++  if (args.size() != 2 || !base::i18n::InitializeICU()) {
++    LOG(ERROR) << "usage: prebuild_adblock_engine ASSETS OUTPUT, with "
++                  "icudtl.dat beside the program";
++    return 1;
++  }
++  return helium_adblock::Prebuild(
++      base::MakeAbsoluteFilePath(base::FilePath(args[0])),
++      base::FilePath(args[1]));
++}
+--- a/components/helium_adblock/core/source/adblock_bundled_assets.cc
++++ b/components/helium_adblock/core/source/adblock_bundled_assets.cc
+@@ -14,4 +14,8 @@
+   return assets_root.AppendASCII(kBundledResourcesResourcePath);
+ }
+ 
++base::FilePath GetPrebuiltEngineDirectory(const base::FilePath& assets_root) {
++  return assets_root.AppendASCII("engine");
++}
++
+ }  // namespace helium_adblock
+--- a/components/helium_adblock/core/source/adblock_bundled_assets.h
++++ b/components/helium_adblock/core/source/adblock_bundled_assets.h
+@@ -18,6 +18,10 @@
+ base::FilePath GetBundledCatalogPath(const base::FilePath& assets_root);
+ base::FilePath GetBundledResourcesPath(const base::FilePath& assets_root);
+ 
++// Holds the engine compiled at build time from the bundled default lists, in
++// the same format as a profile's cached engine.
++base::FilePath GetPrebuiltEngineDirectory(const base::FilePath& assets_root);
++
+ }  // namespace helium_adblock
+ 
+ #endif  // COMPONENTS_HELIUM_ADBLOCK_CORE_SOURCE_ADBLOCK_BUNDLED_ASSETS_H_
+--- a/components/helium_adblock/resources/BUILD.gn
++++ b/components/helium_adblock/resources/BUILD.gn
+@@ -2,6 +2,7 @@
+ # Use of this source code is governed by a BSD-style license that can be
+ # found in the LICENSE file.
+ 
++import("//build/compiled_action.gni")
+ import("//components/helium_adblock/features.gni")
+ import("//tools/grit/grit_rule.gni")
+ 
+@@ -73,6 +74,27 @@
+     }
+   }
+ 
++  if (is_linux) {
++    adblock_engine_dir = "$root_out_dir/resources/helium_adblock/engine"
++    compiled_action("adblock_prebuilt_engine") {
++      tool = "//components/helium_adblock/core:prebuild_adblock_engine"
++      inputs = [
++        "$adblock_filters_dir/assets/assets.json",
++        "$adblock_filters_dir/manifest.json",
++        adblock_resources_json,
++      ]
++      outputs = [
++        "$adblock_engine_dir/engine.bin",
++        "$adblock_engine_dir/generation.json",
++      ]
++      args = [
++        rebase_path(adblock_filters_dir, root_build_dir),
++        rebase_path(adblock_engine_dir, root_build_dir),
++      ]
++      deps = [ "//third_party/icu:icudata($host_toolchain)" ]
++    }
++  }
++
+   group("adblock_desktop_assets") {
+     public_deps = [
+       ":adblock_desktop_catalog",
+@@ -82,5 +104,9 @@
+       ":adblock_desktop_catalog",
+       ":adblock_desktop_resources",
+     ]
++    if (is_linux) {
++      public_deps += [ ":adblock_prebuilt_engine" ]
++      data_deps += [ ":adblock_prebuilt_engine" ]
++    }
+   }
+ }

@@ -52,6 +52,7 @@ GRAPHICS_GNU_PREFIXES = (
 )
 READELF = os.environ.get("LLVM_READELF", "llvm-readelf")
 PATCHELF = os.environ.get("PATCHELF", "patchelf")
+OBJCOPY = os.environ.get("LLVM_OBJCOPY", "llvm-objcopy")
 RUNPATH_EXECUTABLE = "$ORIGIN/lib"
 RUNPATH_LIBRARY = "$ORIGIN"
 RUNPATH_GBM_BACKEND = "$ORIGIN/.."
@@ -287,6 +288,22 @@ def _run_patchelf(arguments: list[str], path: Path, patchelf: str) -> None:
     if result.returncode:
         detail = result.stderr.strip() or result.stdout.strip()
         raise RuntimeAuditError(f"patchelf failed for {path}: {detail}")
+
+
+def separate_symbols(path: Path, symbols: Path, *, objcopy: str | None = None) -> None:
+    """Move the symbol table and debug sections of an ELF file into a file of its own."""
+    tool = objcopy or OBJCOPY
+    symbols.parent.mkdir(parents=True, exist_ok=True)
+    for command in (
+        [tool, "--only-keep-debug", str(path), str(symbols)],
+        [tool, "--strip-all", f"--add-gnu-debuglink={symbols}", str(path)],
+    ):
+        try:
+            result = subprocess.run(command, check=False, capture_output=True, text=True)
+        except OSError as error:
+            raise RuntimeAuditError(f"could not execute llvm-objcopy: {error}") from error
+        if result.returncode:
+            raise RuntimeAuditError(f"llvm-objcopy failed for {path}: {result.stderr.strip()}")
 
 
 def apply_runpaths(root: Path, *, readelf: str = READELF, patchelf: str | None = None) -> list[PurePosixPath]:

@@ -15,10 +15,12 @@ This is the single plan for this repository: all current and future work, and th
 - **Owner direction, 2026-12-14:** [Kache across the Chromium build](#campaign-kache-across-the-chromium-build) is a separate build-infrastructure campaign that preserves native-host and product holds. KC1, KC2, KC4 and macOS KC5 are qualified on the released pair `release-7ba33eb6` ([released-pair record](qualification/2026-12-15-kache-macos-released-pair/README.md)): the modules-off subgraph and retained-profile `third_party/boringssl` match cache off with identical objects and dependency lists. KC6 full-build performance remains open on a quiet host with at least 150 GiB free.
 - **Workstation browser, 2026-12-23:** the owner approved a second Hydrogen
   desktop, [`chromium-desktop-release`](linux.md#workstation-profile), to
-  replace the interim Helium package in Laputa Workstation. The amd64 r1
+  replace the interim Helium package in Laputa Workstation. The amd64 r2
   archive passes the browser qualification with its added input, ALSA, PDF,
   DevTools and net-log checks. It ships 21 shared libraries; Hydrogen r3
-  ships 69 and Helium r10 ships 127. Remaining: publish it, switch Laputa's
+  ships 69 and Helium r10 ships 127. r1 was not published: it started a
+  hidden renderer for the address bar, parsed its filter lists in every new
+  profile, and shipped its symbols. Remaining: publish r2, switch Laputa's
   package, and test it on Laputa's own Mesa with a GPU. CHB-41 tracks its
   missing file chooser.
 - **Next:** resolve the [static browser startup constraint](static-musl-linux.md#static-browser-startup-constraint)

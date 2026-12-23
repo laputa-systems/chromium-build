@@ -171,6 +171,24 @@ appliance file.
 | `desktop-no-devtools-frontend.patch` is not applied | The DevTools frontend. This is why the profile has its own source tree, image and work volume. |
 | `use_glib=false`, `use_gio=false` | No GLib, GIO, ATK, AT-SPI or D-Bus library. **Screen readers cannot read this browser.** GSettings proxy settings are not read. |
 | `angle_enable_vulkan_validation_layers=false`, `dawn_enable_vulkan_validation_layers=false` | The 27 MB Khronos validation layer is not built or shipped. |
+| `desktop-views-omnibox-popup.patch` | Address bar suggestions use the Views popup. The WebUI popups load in a hidden renderer at every start. |
+| `adblock-prebuilt-engine.patch` | The build compiles the bundled filter lists, so a new profile does not parse them at its first start. |
+
+The prebuilt ad-block engine is `resources/helium_adblock/engine`, 16 MB, in
+the format of a profile's own cached engine. The browser uses it only if its
+engine version, its format version, the fingerprint of the enabled lists and
+the SHA-256 of its bytes all match; otherwise it parses the lists and caches
+the result in the profile. `helium_test_fast.py` runs a packaged browser with
+a damaged and a stale engine to check that. Turning a list on or off changes
+the fingerprint, so that profile compiles its own engine.
+
+`stage-runtime` strips the browser, the Crashpad handler and Chromium's own
+libraries, and `package` writes their symbols to
+`chromium-desktop-<version>-r<revision>-linux-x86_64-musl.symbols.tar.xz`
+beside the archive. The package manifest records that file's SHA-256 under
+`symbols`. `chrome_sandbox` is not stripped, because its static-link evidence
+pins its bytes. To read a crash address, put `chrome.debug` next to
+`chrome`, where a debugger looks for it.
 
 The browser still has no GTK, Qt, D-Bus or portal code, so it has no native
 file chooser. A page's file input does nothing and Save As cancels; downloads
@@ -204,7 +222,9 @@ What each remaining library is for:
 recognizes the archive by name and then also requires keyboard and pointer
 input through the compositor, samples written to an ALSA device, a rendered
 PDF, the DevTools Elements and Console panels, and a net log of a fresh
-profile that names none of Helium's hosts. `test-fast` and `test-staged`
+profile that names none of Helium's hosts. The harness also types an address
+to check the suggestion popup, and fails if a browser UI page loads without
+being opened. `test-fast` and `test-staged`
 collect that evidence without a sound card or input device: the ALSA default
 device is a capture file, and input comes from Sway's virtual keyboard and
 pointer protocols. `chromium-build install` does not accept this profile; use

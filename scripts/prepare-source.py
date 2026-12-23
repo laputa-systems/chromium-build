@@ -414,6 +414,8 @@ def main():
         "musl-clang23-lifetime-capture.patch": "Clang 23 deprecates Chromium's lifetime_capture_by(this) spelling; use lifetime_capture_by_this when available while retaining the legacy fallback for older compilers.",
         "musl-clang23-function-view-pointer-bool.patch": "Clang 23 diagnoses the always-true function-reference branch in WebRTC's nullable function-pointer view constructor; keep null handling for pointer arguments without applying pointer-bool conversion to function references.",
         "desktop-static-musl-helpers.patch": "The fleet requires static musl executables; link chrome_sandbox as a static PIE against the pinned Clang-built musl sysroot when static_musl_sysroot is set.",
+        "desktop-views-omnibox-popup.patch": "The WebUI omnibox popups load in a hidden renderer at every start; keep the Views suggestion popup and leave the AI Mode popup off.",
+        "adblock-prebuilt-engine.patch": "A new profile otherwise parses the bundled filter lists at its first start; compile the engine at build time and load it through the existing fingerprint, version and digest checks, which fall back to parsing.",
         "musl-clang23-omnibox-nodiscard.patch": "Clang 23 diagnoses the intentionally discarded iterator returned by Omnibox's action-match insertion as nodiscard; explicitly discard the insertion result while preserving the existing match insertion.",
     }
     for local_patch in args.local_patch:

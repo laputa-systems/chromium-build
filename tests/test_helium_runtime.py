@@ -581,6 +581,28 @@ class ElfAuditTests(unittest.TestCase):
             after_second = {path.relative_to(root).as_posix(): file_digest(path) for path in root.rglob("*") if path.is_file()}
             self.assertEqual(after_second, before_second)
 
+    def test_symbols_move_to_their_own_files(self):
+        source = "__attribute__((noinline)) int hidden_name(void){return 0;}\nint main(void){return hidden_name();}\n"
+        with tempfile.TemporaryDirectory() as directory:
+            stage = Path(directory) / "stage"
+            symbols = Path(directory) / "symbols"
+            stage.mkdir()
+            program = compile_program(stage, "browser", source, ["-g"])
+            program.chmod(0o4755)
+            helper = compile_program(stage, "chrome_sandbox", source, ["-g"])
+            helper_digest = file_digest(helper)
+            built = [PurePosixPath(name) for name in ("browser", "browser.c", "chrome_sandbox")]
+            entries = STAGE["strip_built_files"](stage, built, symbols)
+            debug = symbols / "browser.debug"
+            self.assertEqual([entry["path"] for entry in entries], ["browser.debug"])
+            self.assertEqual(entries[0]["sha256"], file_digest(debug))
+            self.assertIn(b"hidden_name", debug.read_bytes())
+            self.assertNotIn(b"hidden_name", program.read_bytes())
+            self.assertIn(b"browser.debug", program.read_bytes())
+            self.assertEqual(program.stat().st_mode & 0o7777, 0o4755)
+            self.assertEqual(file_digest(helper), helper_digest)
+            self.assertEqual(subprocess.run([str(program)], check=False).returncode, 0)
+
     def test_dlopen_uses_the_calling_library_runpath(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
