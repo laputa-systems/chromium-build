@@ -149,6 +149,7 @@ def stage_chromium(chrome: Path, output: Path) -> None:
                 path.chmod(0o755)
             else:
                 path.chmod(0o755 if path.name == "chrome" else 0o644)
+        linux_runtime.apply_runpaths(temporary)
         manifest = {
             "schema": 1,
             "status": "complete",
@@ -384,6 +385,7 @@ def stage_helium(chrome: Path, output: Path, runtime_deps: Path, source_root: Pa
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
         libraries = copy_system_closure(temporary, architecture, desktop.executable)
+        linux_runtime.apply_runpaths(temporary)
         browser = linux_runtime.inspect_elf(temporary / desktop.executable, temporary)
         if browser.interpreter != linux_runtime.MUSL_INTERPRETERS[architecture]:
             raise RuntimeError(f"{desktop.executable} uses the wrong ELF interpreter: {browser.interpreter}")

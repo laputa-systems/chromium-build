@@ -289,17 +289,41 @@ it seeds the Mesa, Wayland, and NSS libraries and closes the system FFmpeg
 libraries; their `libstdc++.so.6` and `libgcc_s.so.1` dependencies are allowed
 only below the FFmpeg roots. On arm64 it seeds only the pure NSS modules;
 bundled FFmpeg, ANGLE, and SwiftShader come from the Chromium output. VA-API is
-loaded from the host on amd64 and is not part of the staged closure. The audit
-recursively rejects glibc and absolute build RPATHs, and keeps the graphics/NSS
-closure separate from the browser's direct dependencies. The Helium profile uses Torque's instance-type generation
+loaded from the host on amd64 and is not part of the staged closure. Staging
+and packaging use the Alpine `patchelf` package pinned in the builder's package
+lock to set
+`DT_RUNPATH` before either manifest is written: `$ORIGIN/lib` on each
+executable at the bundle root and on root-level shared objects that need bundled
+libraries, and `$ORIGIN` on every ELF under `lib/`. The audit recursively rejects
+glibc and absolute build RPATHs, requires each ELF to carry exactly its expected
+`$ORIGIN` value, and resolves every non-musl `DT_NEEDED` through those paths as
+if `LD_LIBRARY_PATH` were unset; it keeps the graphics/NSS closure separate from
+the browser's direct dependencies. The Helium profile uses Torque's instance-type generation
 because Chromium's prebuilt `llvm-libclang` is a glibc binary in this musl
 builder; `v8_use_metagen_instance_types=false` selects the supported path.
 
 `package` writes the relocatable bundle at `/work/package/<profile>` and the
-candidate archive at `/work/artifacts/helium-0.20.3.1-r3-linux-<arch>-musl.tar.xz`
-with its `.sha256` sidecar. It does not publish or install it. The `r3` is the
+candidate archive at `/work/artifacts/helium-0.20.3.1-r<revision>-linux-<arch>-musl.tar.xz`
+with its `.sha256` sidecar. It does not publish or install it. The revision is the
 lock's `product.package_revision`; it changes whenever the package changes for the
 same Helium version, so a new archive cannot be mistaken for an accepted one.
+The launcher sets only `FONTCONFIG_FILE` and `FONTCONFIG_PATH`; it does not set
+`LD_LIBRARY_PATH`.
+
+To apply the RUNPATH change and drop `LD_LIBRARY_PATH` from an already built
+archive without recompiling Chromium, repack it into the next package revision:
+
+```sh
+python3 scripts/package-runtime.py \
+    --repack "$ARCHIVE" --revision 10 \
+    --output "$PWD/.work/tmp/repacked" --artifacts "$PWD/.work/tmp"
+```
+
+The repack verifies the source manifest and checksum sidecar, sets RUNPATHs and
+preserves file modes including `chrome_sandbox` 4755, rewrites the launcher and
+package manifest, and writes the new archive and its `.sha256` sidecar. It does
+not write an acceptance sidecar; qualify the repacked archive with a browser
+report before publishing or installing it.
 
 After a passing browser report for that archive, bind the report to the
 archive digest before installation:
