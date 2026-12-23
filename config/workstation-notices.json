@@ -159,7 +159,6 @@
   "components": [
     {
       "name": "chromium",
-      "version": "156.0.8078.79",
       "license": "BSD-3-Clause",
       "declared_by": "LICENSE in the Chromium source",
       "files": [
@@ -219,7 +218,6 @@
     },
     {
       "name": "ungoogled-chromium",
-      "version": "28a211ab4ab6b83d919966a4f58a6df23cf4fb29",
       "license": "BSD-3-Clause",
       "declared_by": "LICENSE in ungoogled-chromium",
       "files": ["chrome"],
@@ -229,7 +227,6 @@
     },
     {
       "name": "ungoogled-chromium-portablelinux",
-      "version": "6f0aa178c2394fc0a177edc0fd64e41f402a0418",
       "license": "BSD-3-Clause",
       "declared_by": "LICENSE in ungoogled-chromium-portablelinux",
       "files": ["chrome"],
@@ -239,7 +236,6 @@
     },
     {
       "name": "copium",
-      "version": "153.0",
       "license": "BSD-3-Clause",
       "declared_by": "README.md in copium, which names Chromium's licence",
       "files": ["chrome"],
@@ -249,7 +245,6 @@
     },
     {
       "name": "alpine-chromium-patches",
-      "version": "4a3cc589c1e0ad0f7a26b519014e6322e1d5c419",
       "license": "BSD-3-Clause",
       "declared_by": "community/chromium/APKBUILD in aports, which names Chromium's licence",
       "files": ["chrome"],
