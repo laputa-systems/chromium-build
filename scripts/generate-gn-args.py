@@ -40,7 +40,7 @@ def declarations(source_root, name):
 
 
 def flatten_profile(path):
-    """Return a profile's text with its base profile's arguments replaced in place."""
+    """Return a profile's text with its own arguments replacing or following its base profile's."""
     text = path.read_text(encoding="utf-8")
     base = re.match(r'import\("([a-z0-9-]+\.gn)"\)\n', text)
     if base is None:
@@ -51,8 +51,8 @@ def flatten_profile(path):
             continue
         name = line.split("=", 1)[0].strip()
         rendered, count = re.subn(rf"(?m)^{re.escape(name)} = .*$", lambda _, line=line: line, rendered)
-        if count != 1:
-            raise SystemExit(f"{path.name}: {name} replaces {count} arguments of {base.group(1)}")
+        if not count:
+            rendered += line + "\n"
     return rendered
 
 

@@ -17,7 +17,7 @@ document.querySelector("#play").addEventListener("click", async event => {
   const context = new AudioContext();
   const tone = new OscillatorNode(context, { frequency: 440 });
   tone.connect(context.destination);
-  tone.addEventListener("ended", () => { window.desktop.audio = "ended"; });
+  tone.addEventListener("ended", async () => { await context.close(); window.desktop.audio = "ended"; });
   tone.start();
   tone.stop(context.currentTime + 1);
   await context.resume();

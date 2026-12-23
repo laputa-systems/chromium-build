@@ -159,6 +159,16 @@ def element_point(connection: CdpConnection, window: JsonObject, selector: str) 
     return round(left + x), round(top + y)
 
 
+def count_samples(capture: Path) -> tuple[int, int]:
+    received = nonzero = 0
+    if capture.is_file():
+        with capture.open("rb") as stream:
+            while chunk := stream.read(1 << 20):
+                received += len(chunk)
+                nonzero += len(chunk) - chunk.count(0)
+    return received, nonzero
+
+
 def check_input_and_audio(port: int, page: Path, fixture: HeadlessSway, pointer: VirtualPointer, window: JsonObject, capture: Path) -> JsonObject:
     _, connection = open_page(port, page.as_uri())
     try:
@@ -177,11 +187,11 @@ def check_input_and_audio(port: int, page: Path, fixture: HeadlessSway, pointer:
         connection.close()
     if not isinstance(events, dict) or not events["pointer"]["trusted"] or not events["key"]["trusted"]:
         raise DesktopCheckError(f"input events were not trusted browser events: {events}")
-    samples = capture.read_bytes() if capture.is_file() else b""
-    nonzero = sum(byte != 0 for byte in samples)
+    received, nonzero = count_samples(capture)
     if not nonzero:
-        raise DesktopCheckError(f"ALSA received {len(samples)} bytes with no nonzero sample")
-    return {"events": events, "typed": TYPED_TEXT, "alsa": {"bytes": len(samples), "nonzero_bytes": nonzero}}
+        raise DesktopCheckError(f"ALSA received {received} bytes with no nonzero sample")
+    capture.unlink()
+    return {"events": events, "typed": TYPED_TEXT, "alsa": {"bytes": received, "nonzero_bytes": nonzero}}
 
 
 def check_pdf(port: int, pdf: Path, fixture: HeadlessSway, output_name: str, output: Path) -> JsonObject:
@@ -203,10 +213,14 @@ def targets(port: int) -> list[JsonObject]:
         return json.load(response)
 
 
-def check_devtools(port: int, page: Path, fixture: HeadlessSway, output_name: str, output: Path) -> JsonObject:
+def check_devtools(
+    port: int, page: Path, fixture: HeadlessSway, pointer: VirtualPointer, window: JsonObject, output_name: str, output: Path
+) -> JsonObject:
     _, connection = open_page(port, page.as_uri())
     try:
-        wait_for("the inspected page", lambda: evaluate(connection, "document.readyState === 'complete' && document.hasFocus()"))
+        wait_for("the inspected page", lambda: evaluate(connection, "document.readyState === 'complete' && Boolean(window.desktop)"))
+        pointer.click(*element_point(connection, window, "#field"))
+        wait_for("page focus", lambda: evaluate(connection, "document.hasFocus()"))
         wtype = shutil.which("wtype")
         if wtype is None:
             raise DesktopCheckError("wtype is missing")
@@ -268,5 +282,5 @@ def run_desktop_checks(
     return {
         "input": check_input_and_audio(port, page, fixture, pointer, window, capture),
         "pdf": check_pdf(port, args.fixtures / "desktop.pdf", fixture, output_name, output),
-        "devtools": check_devtools(port, page, fixture, output_name, output),
+        "devtools": check_devtools(port, page, fixture, pointer, window, output_name, output),
     }

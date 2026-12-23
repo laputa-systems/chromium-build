@@ -70,17 +70,13 @@ LEAN_DESKTOP = {
 }
 
 
-# What the workstation profile changes in the appliance contract. The browser
-# links none of GLib, ATK, AT-SPI, D-Bus, libudev, libgbm or libffi.
 WORKSTATION_DESKTOP = {
     "use_alsa": True,
     "enable_pdf": True,
     "use_glib": False,
     "use_gio": False,
-    "use_udev": False,
-    "use_system_libffi": False,
-    "use_system_minigbm": False,
-    "enable_swiftshader": True,
+    "angle_enable_vulkan_validation_layers": False,
+    "dawn_enable_vulkan_validation_layers": False,
 }
 
 

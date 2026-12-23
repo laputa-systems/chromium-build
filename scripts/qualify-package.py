@@ -63,6 +63,21 @@ def headless_checks(headless: JsonObject, desktop: linux_product.Desktop | None 
     }
 
 
+def workstation_checks(report: JsonObject) -> dict[str, bool]:
+    checks = section(report, "desktop")
+    native = section(checks, "input")
+    events = section(native, "events")
+    net_log = section(checks, "net_log")
+    return {
+        "keyboard-input": section(events, "key").get("trusted") is True and bool(native.get("typed")),
+        "pointer-input": section(events, "pointer").get("trusted") is True,
+        "alsa-output": section(native, "alsa").get("nonzero_bytes", 0) > 0,
+        "pdf-viewer": section(checks, "pdf").get("color_share", 0) > 0,
+        "devtools-frontend": {"Elements", "Console"} <= set(section(checks, "devtools").get("tabs") or []),
+        "no-helium-services": net_log.get("bytes", 0) > 0 and net_log.get("helium_hosts") == [],
+    }
+
+
 def report_checks(report: JsonObject, desktop: linux_product.Desktop | None = None) -> dict[str, bool]:
     desktop = desktop or runtime_install.desktop_for("helium")
     renderers = section(report, "sandbox").get("renderers")
@@ -81,6 +96,8 @@ def report_checks(report: JsonObject, desktop: linux_product.Desktop | None = No
         and desktop.name.capitalize() in str(report.get("version", ""))
         and headless_version.get("Browser") == section(report, "version_info").get("Browser")
     )
+    if desktop.archive == linux_product.WORKSTATION_ARCHIVE:
+        checks |= workstation_checks(report)
     if not all(checks.values()):
         failed = sorted(name for name, value in checks.items() if not value)
         raise runtime_install.InstallError(f"browser report does not prove: {', '.join(failed)}")
@@ -175,6 +192,11 @@ def main() -> int:
         report = json.loads(args.report.read_text(encoding="utf-8"))
         manifest = read_manifest(args.archive)
         desktop = runtime_install.desktop_for(manifest.get("product"))
+        if args.archive.name.startswith(f"{linux_product.WORKSTATION_ARCHIVE}-"):
+            workstation = linux_product.desktop(desktop.name, linux_product.WORKSTATION_PROFILE)
+            if workstation is None:
+                raise runtime_install.InstallError(f"{args.archive.name} does not hold the Chromium desktop")
+            desktop = workstation
         if report.get("status") != "complete" or report.get("product") != desktop.name:
             raise runtime_install.InstallError(f"browser report is not a complete {desktop.name.capitalize()} result")
         if report.get("product_version") != manifest.get("product_version"):

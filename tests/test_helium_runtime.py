@@ -413,6 +413,29 @@ class ElfAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(linux_runtime.RuntimeAuditError, "missing runtime library"):
                 linux_runtime.audit_tree(root, HOST_ARCH)
 
+    def test_only_a_declared_system_gbm_may_be_absent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            lib = root / "lib"
+            lib.mkdir()
+            compile_shared(lib, "libgbm", "int gbm(void){return 1;}\n", ["-Wl,-soname,libgbm.so.1"])
+            program = compile_program(
+                root,
+                "browser",
+                "int main(void){return 0;}\n",
+                [f"-L{lib}", "-Wl,--no-as-needed", "-lgbm", "-Wl,-rpath,$ORIGIN/lib"],
+            )
+            require_musl(program, root)
+            (lib / "libgbm.so").unlink()
+            compile_shared(lib, "libother", "int other(void){return 1;}\n")
+            undeclared = linux_runtime.system_libraries({"host_requirements": ["libc.musl-x86_64.so.1"]})
+            declared = linux_runtime.system_libraries({"host_requirements": ["libgbm.so.1", "libother.so"]})
+            self.assertEqual(declared, {"libgbm.so.1"})
+            with self.assertRaisesRegex(linux_runtime.RuntimeAuditError, "missing runtime library"):
+                linux_runtime.audit_tree(root, HOST_ARCH, system_libraries=undeclared)
+            report = linux_runtime.audit_tree(root, HOST_ARCH, system_libraries=declared)
+        self.assertEqual(report["status"], "complete")
+
     def test_misplaced_soname_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

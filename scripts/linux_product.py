@@ -17,6 +17,7 @@ from script_support import ScriptFailure
 PRODUCTS = ("chromium", "helium")
 APPLIANCE_PROFILE = "chromium-wayland-release"
 WORKSTATION_PROFILE = "chromium-desktop-release"
+WORKSTATION_ARCHIVE = "chromium-desktop"
 CHROMIUM_DESKTOP_PROFILES = (APPLIANCE_PROFILE, WORKSTATION_PROFILE)
 PROFILES = {
     "chromium": ("headless-debug", "headless-release", *CHROMIUM_DESKTOP_PROFILES),
@@ -60,6 +61,7 @@ class Desktop:
     inputs: str
     archive: str
     package_revision: int | None = None
+    system_mesa: bool = False
 
 
 def desktop(product: str, profile: str) -> Desktop | None:
@@ -68,7 +70,7 @@ def desktop(product: str, profile: str) -> Desktop | None:
     if product == "chromium" and profile == "chromium-wayland-release":
         return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock", "chromium")
     if product == "chromium" and profile == WORKSTATION_PROFILE:
-        return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock", "chromium-desktop", 1)
+        return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock", WORKSTATION_ARCHIVE, 1, system_mesa=True)
     return None
 
 
@@ -153,7 +155,6 @@ def resolve(product: str, arch: str, profile: str | None = None, root: Path | No
             "work": f"helium-{product_version}-work-{arch}",
         }
     else:
-        # The two desktop profiles apply different patches, so they cannot share a prepared tree.
         variant = "-desktop" if profile == WORKSTATION_PROFILE else ""
         defaults = {
             "image": f"ungoogled-chromium{variant}-builder:{chromium_version}-{arch}",

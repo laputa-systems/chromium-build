@@ -439,6 +439,7 @@ def run(args: argparse.Namespace) -> int:
     assert desktop is not None
     workstation = profile_name == linux_product.WORKSTATION_PROFILE
     pointer = None
+    desktop_report: JsonObject = {}
     net_log = output / "desktop-net-log.json"
     browser_version = lock["chromium"]["version"]
     product_version = lock["product"]["version"] if args.product == "helium" else browser_version
@@ -515,6 +516,7 @@ def run(args: argparse.Namespace) -> int:
             angle_args = ["--use-gl=angle", "--use-angle=gl"]
         extra_args = []
         if workstation:
+            extra_args.append("--alsa-output-device=default")
             alsa_config, alsa_capture = write_alsa_config(output)
             environment["ALSA_CONFIG_PATH"] = str(alsa_config)
             net_log.unlink(missing_ok=True)
@@ -579,9 +581,10 @@ def run(args: argparse.Namespace) -> int:
         sandbox = sandbox_observations(browser_connection)
         if workstation:
             assert pointer is not None
-            report["desktop"] = run_desktop_checks(
-                args, fixture, pointer, window, debug_port, window_data["name"], output, alsa_capture
+            desktop_report.update(
+                run_desktop_checks(args, fixture, pointer, window, debug_port, window_data["name"], output, alsa_capture)
             )
+            report["desktop"] = desktop_report
             time.sleep(max(0.0, NET_LOG_IDLE_SECONDS - (time.monotonic() - started)))
         report.update(
             {
@@ -600,7 +603,7 @@ def run(args: argparse.Namespace) -> int:
         browser_connection = None
         if workstation:
             process.wait(timeout=30)
-            report["desktop"]["net_log"] = check_net_log(net_log)
+            desktop_report["net_log"] = check_net_log(net_log)
     except BaseException as error:
         report["status"] = "failed"
         report["error"] = str(error)
