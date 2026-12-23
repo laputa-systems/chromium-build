@@ -1,0 +1,21 @@
+## License
+
+[src/](src/): [Creative Commons Zero v1.0 Universal](LICENSE-CC0.md) and [MIT License](LICENSE)
+
+filters: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+
+[OpenPhish](https://openphish.com/): Available [free of charge](https://openphish.com/terms.html) by OpenPhish
+
+[IPThreat](https://ipthreat.net): CC BY-SA 4.0
+
+[PhishTank](https://phishtank.org/): Available [free of charge](https://phishtank.org/faq.php#isitoktousetheapifor) by PhishTank
+
+[Tranco List](https://tranco-list.eu/): [MIT License](https://choosealicense.com/licenses/mit/)
+
+[Umbrella Popularity List](https://s3-us-west-1.amazonaws.com/umbrella-static/index.html): Available free of charge by Cisco Umbrella
+
+[csvquote](https://github.com/dbro/csvquote): MIT License
+
+[Cloudflare Radar](https://developers.cloudflare.com/radar/investigate/domain-ranking-datasets/): Available to free Cloudflare account
+
+This repository is not endorsed by any of the upstream sources.

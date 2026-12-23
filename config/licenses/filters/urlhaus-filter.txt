@@ -1,0 +1,13 @@
+## License
+
+[Creative Commons Zero v1.0 Universal](LICENSE-CC0.md) and [MIT License](LICENSE)
+
+[URLhaus](https://urlhaus.abuse.ch/): [CC0](https://creativecommons.org/publicdomain/zero/1.0/)
+
+[Tranco List](https://tranco-list.eu/): [MIT License](https://choosealicense.com/licenses/mit/)
+
+[Umbrella Popularity List](https://s3-us-west-1.amazonaws.com/umbrella-static/index.html): Available free of charge by Cisco Umbrella
+
+[Cloudflare Radar](https://developers.cloudflare.com/radar/investigate/domain-ranking-datasets/): Available to free Cloudflare account
+
+This repository is not endorsed by Abuse.ch.

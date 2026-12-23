@@ -68,6 +68,7 @@ class Desktop:
     system_mesa: bool = False
     separate_symbols: bool = False
     extra_required: tuple[str, ...] = ()
+    notices: str | None = None
 
 
 def desktop(product: str, profile: str) -> Desktop | None:
@@ -76,7 +77,7 @@ def desktop(product: str, profile: str) -> Desktop | None:
     if product == "chromium" and profile == "chromium-wayland-release":
         return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock", "chromium")
     if product == "chromium" and profile == WORKSTATION_PROFILE:
-        return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock", WORKSTATION_ARCHIVE, 2, system_mesa=True, separate_symbols=True, extra_required=PREBUILT_ADBLOCK_ENGINE)
+        return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock", WORKSTATION_ARCHIVE, 3, system_mesa=True, separate_symbols=True, extra_required=PREBUILT_ADBLOCK_ENGINE, notices="config/workstation-notices.json")
     return None
 
 

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import IO
 from urllib.request import Request
 
+import linux_product
 from script_support import ScriptFailure, fail_main, require_file, require_network
 
 ALPINE_FALLBACK_HOSTS = ("dl-4", "dl-5")
@@ -61,6 +62,14 @@ def locked_inputs(lock, arch):
         dict(value, name=name)
         for name, value in architecture_inputs(lock, arch).items()
     ]
+
+
+def notice_inputs(root, product, profile):
+    desktop = linux_product.desktop(product, profile)
+    if desktop is None or desktop.notices is None:
+        return []
+    notices = json.loads((root / desktop.notices).read_text(encoding="utf-8"))
+    return [dict(value, name=name) for name, value in notices["source_inputs"].items()]
 
 
 def lock_identity(lock, lock_path):
@@ -232,6 +241,7 @@ def main():
         raise SystemExit(f"{args.lock} belongs to product {identity['product']}, not {product}")
     args.inputs_root.mkdir(parents=True, exist_ok=True)
     items = locked_inputs(lock, os.environ.get("CHROMIUM_ARCH", ""))
+    items += notice_inputs(root, product, os.environ.get("CHROMIUM_PROFILE", ""))
     with ThreadPoolExecutor(max_workers=min(4, len(items))) as executor:
         entries = list(executor.map(fetch_one, items, [args.inputs_root] * len(items)))
 

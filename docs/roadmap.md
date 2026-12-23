@@ -15,14 +15,19 @@ This is the single plan for this repository: all current and future work, and th
 - **Owner direction, 2026-12-14:** [Kache across the Chromium build](#campaign-kache-across-the-chromium-build) is a separate build-infrastructure campaign that preserves native-host and product holds. KC1, KC2, KC4 and macOS KC5 are qualified on the released pair `release-7ba33eb6` ([released-pair record](qualification/2026-12-15-kache-macos-released-pair/README.md)): the modules-off subgraph and retained-profile `third_party/boringssl` match cache off with identical objects and dependency lists. KC6 full-build performance remains open on a quiet host with at least 150 GiB free.
 - **Workstation browser, 2026-12-23:** the owner approved a second Hydrogen
   desktop, [`chromium-desktop-release`](linux.md#workstation-profile), to
-  replace the interim Helium package in Laputa Workstation. The amd64 r2
+  replace the interim Helium package in Laputa Workstation. The amd64 r3
   archive passes the browser qualification with its added input, ALSA, PDF,
   DevTools and net-log checks. It ships 21 shared libraries; Hydrogen r3
-  ships 69 and Helium r10 ships 127. r1 was not published: it started a
-  hidden renderer for the address bar, parsed its filter lists in every new
-  profile, and shipped its symbols. Remaining: publish r2, switch Laputa's
-  package, and test it on Laputa's own Mesa with a GPU. CHB-41 tracks its
-  missing file chooser.
+  ships 69 and Helium r10 ships 127. r1 and r2 were not published. r1
+  started a hidden renderer for the address bar, parsed its filter lists in
+  every new profile, and shipped its symbols. r2 held no licence texts. r3
+  adds [the texts, a source statement, an SBOM and a source
+  archive](linux.md#licences-and-source) and leaves out seven filter lists
+  over their terms. Only `chrome` differs from r2 among the ELF files,
+  because the list table is compiled into it. Laputa's guests passed with r2
+  and GPU compositing. Remaining: publish r3 with its source archive, and
+  switch Laputa's package. The appliance and Helium archives still carry
+  neither texts nor the list policy. CHB-41 tracks the missing file chooser.
 - **Next:** resolve the [static browser startup constraint](static-musl-linux.md#static-browser-startup-constraint)
   in CHB-40 and qualify the browser's graphics and NSS paths with its
   existing process isolation. The arm64 helper build and qualification
