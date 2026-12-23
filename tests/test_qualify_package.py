@@ -204,6 +204,7 @@ class StaticHelpersTest(unittest.TestCase):
         modes = {"chrome_sandbox": 0o4755}
         cases = {
             "complete": None,
+            "workstation archive": None,
             "missing helper": "archive is missing chrome_sandbox",
             "wrong ELF machine": "expected amd64 ELF machine",
             "missing provenance": "provenance.json is missing",
@@ -216,7 +217,8 @@ class StaticHelpersTest(unittest.TestCase):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 version = "156.0.8078.79"
-                archive_root = f"chromium-{version}-r2-linux-x86_64-musl"
+                archive_name = "chromium-desktop" if case == "workstation archive" else "chromium"
+                archive_root = f"{archive_name}-{version}-r2-linux-x86_64-musl"
                 archive = root / f"{archive_root}.tar.xz"
                 payloads = {name: name.encode() for name in modes}
                 digests = {name: hashlib.sha256(payload).hexdigest() for name, payload in payloads.items()}

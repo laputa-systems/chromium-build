@@ -74,6 +74,14 @@ def desktop(product: str, profile: str) -> Desktop | None:
     return None
 
 
+def archive_desktop(name: str) -> Desktop | None:
+    """Return the desktop whose package archive has this file name."""
+    if name.startswith(f"{WORKSTATION_ARCHIVE}-"):
+        return desktop("chromium", WORKSTATION_PROFILE)
+    product = name.partition("-")[0]
+    return desktop(product, default_desktop_profile(product))
+
+
 def default_desktop_profile(product: str) -> str:
     return "helium-wayland-release" if product == "helium" else APPLIANCE_PROFILE
 

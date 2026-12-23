@@ -191,12 +191,9 @@ def main() -> int:
     try:
         report = json.loads(args.report.read_text(encoding="utf-8"))
         manifest = read_manifest(args.archive)
-        desktop = runtime_install.desktop_for(manifest.get("product"))
-        if args.archive.name.startswith(f"{linux_product.WORKSTATION_ARCHIVE}-"):
-            workstation = linux_product.desktop(desktop.name, linux_product.WORKSTATION_PROFILE)
-            if workstation is None:
-                raise runtime_install.InstallError(f"{args.archive.name} does not hold the Chromium desktop")
-            desktop = workstation
+        desktop = linux_product.archive_desktop(args.archive.name)
+        if desktop is None or desktop.name != manifest.get("product"):
+            raise runtime_install.InstallError(f"{args.archive.name} does not name its product, {manifest.get('product')}")
         if report.get("status") != "complete" or report.get("product") != desktop.name:
             raise runtime_install.InstallError(f"browser report is not a complete {desktop.name.capitalize()} result")
         if report.get("product_version") != manifest.get("product_version"):
