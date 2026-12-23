@@ -33,6 +33,13 @@ from browser_test_support import (
     record_process_group,
     terminate_process,
 )
+from desktop_checks import (
+    NET_LOG_IDLE_SECONDS,
+    VirtualPointer,
+    check_net_log,
+    run_desktop_checks,
+    write_alsa_config,
+)
 from helium_wayland import FIXTURE_SIZE, HeadlessSway, verify_png
 from script_support import JsonObject
 
@@ -427,8 +434,12 @@ def run(args: argparse.Namespace) -> int:
     output.mkdir(parents=True, exist_ok=True)
     report_path = output / "test-fast.json"
     lock = json.loads(args.inputs_lock.read_text(encoding="utf-8"))
-    desktop = linux_product.desktop(args.product, "helium-wayland-release" if args.product == "helium" else "chromium-wayland-release")
+    profile_name = getattr(args, "profile", None) or linux_product.default_desktop_profile(args.product)
+    desktop = linux_product.desktop(args.product, profile_name)
     assert desktop is not None
+    workstation = profile_name == linux_product.WORKSTATION_PROFILE
+    pointer = None
+    net_log = output / "desktop-net-log.json"
     browser_version = lock["chromium"]["version"]
     product_version = lock["product"]["version"] if args.product == "helium" else browser_version
     devtools_product = f"{desktop.browser_prefix}/{product_version}"
@@ -502,6 +513,14 @@ def run(args: argparse.Namespace) -> int:
         else:
             environment.update(LIBGL_ALWAYS_SOFTWARE="1", GALLIUM_DRIVER="llvmpipe")
             angle_args = ["--use-gl=angle", "--use-angle=gl"]
+        extra_args = []
+        if workstation:
+            alsa_config, alsa_capture = write_alsa_config(output)
+            environment["ALSA_CONFIG_PATH"] = str(alsa_config)
+            net_log.unlink(missing_ok=True)
+            extra_args.append(f"--log-net-log={net_log}")
+            assert fixture.wayland_socket is not None
+            pointer = VirtualPointer(fixture.wayland_socket)
         command = [
             str(args.helium),
             "--ozone-platform=wayland",
@@ -511,6 +530,7 @@ def run(args: argparse.Namespace) -> int:
             "--no-default-browser-check",
             "--enable-logging=stderr",
             *angle_args,
+            *extra_args,
             "--remote-debugging-address=127.0.0.1",
             f"--remote-debugging-port={debug_port}",
             "about:blank",
@@ -557,6 +577,12 @@ def run(args: argparse.Namespace) -> int:
         verify_png(compositor_path)
         pixels = sample_pixels(compositor_path, window)
         sandbox = sandbox_observations(browser_connection)
+        if workstation:
+            assert pointer is not None
+            report["desktop"] = run_desktop_checks(
+                args, fixture, pointer, window, debug_port, window_data["name"], output, alsa_capture
+            )
+            time.sleep(max(0.0, NET_LOG_IDLE_SECONDS - (time.monotonic() - started)))
         report.update(
             {
                 "status": "complete",
@@ -572,6 +598,9 @@ def run(args: argparse.Namespace) -> int:
         connection = None
         browser_connection.close()
         browser_connection = None
+        if workstation:
+            process.wait(timeout=30)
+            report["desktop"]["net_log"] = check_net_log(net_log)
     except BaseException as error:
         report["status"] = "failed"
         report["error"] = str(error)
@@ -589,6 +618,8 @@ def run(args: argparse.Namespace) -> int:
         if process is not None:
             cleanup = terminate_process(process)
             report["cleanup"] = cleanup
+        if pointer is not None:
+            pointer.close()
         if fixture is not None:
             fixture.stop()
         report["duration_seconds"] = time.monotonic() - started
@@ -603,6 +634,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--helium", "--chrome", dest="helium", type=Path, required=True)
     parser.add_argument("--product", choices=("helium", "chromium"), default="helium")
+    parser.add_argument("--profile", choices=linux_product.CHROMIUM_DESKTOP_PROFILES, help="Chromium desktop profile (default: chromium-wayland-release)")
     parser.add_argument("--fixtures", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--inputs-lock", type=Path, default=Path("/opt/chromium-build/config/helium.inputs.lock"))
@@ -610,8 +642,9 @@ def main() -> int:
     parser.add_argument("--load-instances", type=int, default=0, help="with --headless-only, concurrent headless browsers for the page-evaluation load check")
     parser.add_argument("--load-seconds", type=float, default=180.0)
     args = parser.parse_args()
-    desktop = linux_product.desktop(args.product, "helium-wayland-release" if args.product == "helium" else "chromium-wayland-release")
-    assert desktop is not None
+    desktop = linux_product.desktop(args.product, args.profile or linux_product.default_desktop_profile(args.product))
+    if desktop is None:
+        parser.error(f"--profile {args.profile} does not belong to product {args.product}")
     if args.product == "chromium" and args.inputs_lock == Path("/opt/chromium-build/config/helium.inputs.lock"):
         args.inputs_lock = Path("/opt/chromium-build") / desktop.inputs
     args.fixture = args.fixtures / desktop.fixture

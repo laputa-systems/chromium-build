@@ -15,8 +15,11 @@ from pathlib import Path
 from script_support import ScriptFailure
 
 PRODUCTS = ("chromium", "helium")
+APPLIANCE_PROFILE = "chromium-wayland-release"
+WORKSTATION_PROFILE = "chromium-desktop-release"
+CHROMIUM_DESKTOP_PROFILES = (APPLIANCE_PROFILE, WORKSTATION_PROFILE)
 PROFILES = {
-    "chromium": ("headless-debug", "headless-release", "chromium-wayland-release"),
+    "chromium": ("headless-debug", "headless-release", *CHROMIUM_DESKTOP_PROFILES),
     "helium": ("helium-wayland-release",),
 }
 DEFAULT_PROFILES = {"chromium": "headless-debug", "helium": "helium-wayland-release"}
@@ -55,14 +58,22 @@ class Desktop:
     browser_prefix: str
     fixture: str
     inputs: str
+    archive: str
+    package_revision: int | None = None
 
 
 def desktop(product: str, profile: str) -> Desktop | None:
     if product == "helium" and profile == "helium-wayland-release":
-        return Desktop("helium", "helium", "helium-wrapper", "helium_crashpad_handler", "helium.desktop", "helium.png", "Helium", "helium-fast.html", "config/helium.inputs.lock")
+        return Desktop("helium", "helium", "helium-wrapper", "helium_crashpad_handler", "helium.desktop", "helium.png", "Helium", "helium-fast.html", "config/helium.inputs.lock", "helium")
     if product == "chromium" and profile == "chromium-wayland-release":
-        return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock")
+        return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock", "chromium")
+    if product == "chromium" and profile == WORKSTATION_PROFILE:
+        return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock", "chromium-desktop", 1)
     return None
+
+
+def default_desktop_profile(product: str) -> str:
+    return "helium-wayland-release" if product == "helium" else APPLIANCE_PROFILE
 
 
 @dataclass(frozen=True)
@@ -114,6 +125,8 @@ def validate(product: str, platform: str, arch: str, profile: str | None) -> tup
             f"profile {profile} is not valid for product {product}; "
             f"expected one of {', '.join(PROFILES[product])}"
         )
+    if profile == WORKSTATION_PROFILE and arch != "amd64":
+        raise ScriptFailure(f"profile {profile} supports amd64 only")
     return arch, profile
 
 
@@ -140,9 +153,11 @@ def resolve(product: str, arch: str, profile: str | None = None, root: Path | No
             "work": f"helium-{product_version}-work-{arch}",
         }
     else:
+        # The two desktop profiles apply different patches, so they cannot share a prepared tree.
+        variant = "-desktop" if profile == WORKSTATION_PROFILE else ""
         defaults = {
-            "image": f"ungoogled-chromium-builder:{chromium_version}-{arch}",
-            "work": f"ungoogled-chromium-{chromium_version.split('.')[0]}-work-{arch}",
+            "image": f"ungoogled-chromium{variant}-builder:{chromium_version}-{arch}",
+            "work": f"ungoogled-chromium-{chromium_version.split('.')[0]}{variant}-work-{arch}",
         }
     image = os.environ.get("CHROMIUM_BUILDER_IMAGE") or (
         os.environ.get("HELIUM_IMAGE") if product == "helium" else ""
@@ -154,12 +169,12 @@ def resolve(product: str, arch: str, profile: str | None = None, root: Path | No
         os.environ.get("HELIUM_CACHE") if product == "helium" else ""
     ) or (
         f"ungoogled-chromium-{chromium_version.split('.')[0]}-ccache-{arch}"
-        if product == "chromium" and profile == "chromium-wayland-release"
+        if product == "chromium" and profile in CHROMIUM_DESKTOP_PROFILES
         else CACHE_VOLUMES[product].format(arch=arch)
     )
     package_lock = root / (
         f"config/packages.wayland.{arch}.lock"
-        if product == "chromium" and profile == "chromium-wayland-release"
+        if product == "chromium" and profile in CHROMIUM_DESKTOP_PROFILES
         else names["packages"].format(arch=arch)
     )
     return Product(

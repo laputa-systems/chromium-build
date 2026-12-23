@@ -39,6 +39,23 @@ def declarations(source_root, name):
     return results
 
 
+def flatten_profile(path):
+    """Return a profile's text with its base profile's arguments replaced in place."""
+    text = path.read_text(encoding="utf-8")
+    base = re.match(r'import\("([a-z0-9-]+\.gn)"\)\n', text)
+    if base is None:
+        return text
+    rendered = (path.parent / base.group(1)).read_text(encoding="utf-8")
+    for line in text[base.end():].splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        name = line.split("=", 1)[0].strip()
+        rendered, count = re.subn(rf"(?m)^{re.escape(name)} = .*$", lambda _, line=line: line, rendered)
+        if count != 1:
+            raise SystemExit(f"{path.name}: {name} replaces {count} arguments of {base.group(1)}")
+    return rendered
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--source-root", type=Path, required=True)
@@ -50,7 +67,7 @@ def main():
     parser.add_argument("--probe-output", type=Path, required=True)
     args = parser.parse_args()
 
-    profile = args.profile.read_text(encoding="utf-8")
+    profile = flatten_profile(args.profile)
     pure_arm64 = args.target_cpu == "arm64"
     rendered = (
         profile.replace("@TARGET_CPU@", args.target_cpu)

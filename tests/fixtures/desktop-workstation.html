@@ -1,0 +1,26 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Workstation fixture</title>
+<style>
+  html, body { margin: 0; background: #0b1020; }
+  #field, #play { position: absolute; left: 80px; width: 480px; height: 60px; font: 24px sans-serif; }
+  #field { top: 80px; }
+  #play { top: 200px; }
+</style>
+<input id="field" autocomplete="off">
+<button id="play">play</button>
+<script>
+window.desktop = { audio: "idle" };
+document.querySelector("#field").addEventListener("keydown", event => { window.desktop.key = { key: event.key, trusted: event.isTrusted }; });
+document.querySelector("#play").addEventListener("click", async event => {
+  window.desktop.pointer = { type: event.pointerType, trusted: event.isTrusted };
+  const context = new AudioContext();
+  const tone = new OscillatorNode(context, { frequency: 440 });
+  tone.connect(context.destination);
+  tone.addEventListener("ended", () => { window.desktop.audio = "ended"; });
+  tone.start();
+  tone.stop(context.currentTime + 1);
+  await context.resume();
+  window.desktop.audio = "started";
+});
+</script>
