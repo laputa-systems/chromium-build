@@ -293,6 +293,20 @@ def copy_system_closure(stage: Path, architecture: str, executable: str = "heliu
     lib.mkdir(exist_ok=True)
     copied: dict[str, Path] = {}
     pending = list(seeds)
+    if architecture != "arm64":
+        backend = Path("/usr") / linux_runtime.GBM_BACKEND
+        if not backend.is_file():
+            raise RuntimeError(f"Mesa GBM backend is not in the build image: {backend}")
+        destination = stage / linux_runtime.GBM_BACKEND
+        destination.parent.mkdir()
+        shutil.copy2(backend, destination)
+        for needed in linux_runtime.inspect_elf(destination, stage).needed:
+            if needed in linux_runtime.MUSL_LIBRARIES:
+                continue
+            found = system_library(needed, directories)
+            if found is None:
+                raise RuntimeError(f"{backend.name} needs {needed}, which is not in the build image")
+            pending.append(found)
     while pending:
         source = pending.pop()
         name = source.name

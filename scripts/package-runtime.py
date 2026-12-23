@@ -40,7 +40,8 @@ self=$(readlink -f -- "$0")
 root=${self%/*}
 FONTCONFIG_FILE="$root/fontconfig/fonts.conf"
 FONTCONFIG_PATH="$root/fontconfig"
-export FONTCONFIG_FILE FONTCONFIG_PATH
+GBM_BACKENDS_PATH="$root/lib/gbm"
+export FONTCONFIG_FILE FONTCONFIG_PATH GBM_BACKENDS_PATH
 exec "$root/chrome" "$@"
 """
 
@@ -50,7 +51,8 @@ self=$(readlink -f -- "$0")
 root=${self%/*}
 FONTCONFIG_FILE="$root/fontconfig/fonts.conf"
 FONTCONFIG_PATH="$root/fontconfig"
-export FONTCONFIG_FILE FONTCONFIG_PATH
+GBM_BACKENDS_PATH="$root/lib/gbm"
+export FONTCONFIG_FILE FONTCONFIG_PATH GBM_BACKENDS_PATH
 exec "$root/helium" "$@"
 """
 
@@ -362,7 +364,13 @@ def verify_source_manifest(root: Path) -> JsonObject:
     return manifest
 
 
-def repack_archive(source: Path, output: Path, artifacts: Path, revision: int | None = None) -> Path:
+def repack_archive(
+    source: Path,
+    output: Path,
+    artifacts: Path,
+    revision: int | None = None,
+    gbm_backend: Path | None = None,
+) -> Path:
     match = ARCHIVE_NAME.fullmatch(source.name)
     if match is None:
         raise RuntimeError(f"unsupported archive name: {source.name}")
@@ -396,6 +404,11 @@ def repack_archive(source: Path, output: Path, artifacts: Path, revision: int | 
             path = temporary / name
             if not path.is_symlink() and path.is_file():
                 path.chmod(mode)
+        if gbm_backend is not None:
+            backend = temporary / linux_runtime.GBM_BACKEND
+            backend.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(gbm_backend, backend)
+            backend.chmod(0o755)
         linux_runtime.apply_runpaths(temporary)
         launcher_name = manifest.get("launcher")
         if not isinstance(launcher_name, str):
@@ -435,7 +448,7 @@ def repack_archive(source: Path, output: Path, artifacts: Path, revision: int | 
             **manifest,
             "host_requirements": sorted(HOST_LIBRARIES & set(browser.needed)),
             "bundled_libraries": sorted(
-                path.name for path in (temporary / "lib").iterdir() if is_elf(path)
+                path.name for path in (temporary / "lib").iterdir() if path.is_file() and is_elf(path)
             ) if (temporary / "lib").is_dir() else [],
             "audit": audit,
             "files": [
@@ -515,7 +528,7 @@ def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_pr
             "stage": str(stage),
             "host_requirements": sorted(HOST_LIBRARIES & set(browser.needed)),
             "bundled_libraries": sorted(
-                path.name for path in (temporary / "lib").iterdir() if is_elf(path)
+                path.name for path in (temporary / "lib").iterdir() if path.is_file() and is_elf(path)
             ) if (temporary / "lib").is_dir() else [],
             "audit": audit,
             "files": [
@@ -555,9 +568,17 @@ def main() -> None:
     parser.add_argument("--product", choices=("chromium", "helium"), default=os.environ.get("CHROMIUM_PRODUCT", "chromium"))
     parser.add_argument("--artifacts", type=Path, default=Path(os.environ.get("CHROMIUM_ARTIFACTS_ROOT", "/work/artifacts")))
     parser.add_argument("--revision", type=int)
+    parser.add_argument(
+        "--gbm-backend",
+        type=Path,
+        metavar="DRI_GBM_SO",
+        help="with --repack, add this dri_gbm.so, which must come from the archive's own Mesa build",
+    )
     args = parser.parse_args()
+    if args.gbm_backend is not None and args.repack is None:
+        parser.error("--gbm-backend needs --repack")
     if args.repack is not None:
-        repack_archive(args.repack, args.output, args.artifacts, args.revision)
+        repack_archive(args.repack, args.output, args.artifacts, args.revision, args.gbm_backend)
         return
     profile = os.environ.get("CHROMIUM_PROFILE", linux_product.DEFAULT_PROFILES[args.product])
     desktop = linux_product.desktop(args.product, profile)

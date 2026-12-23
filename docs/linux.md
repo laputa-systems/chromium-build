@@ -307,8 +307,11 @@ candidate archive at `/work/artifacts/helium-0.20.3.1-r<revision>-linux-<arch>-m
 with its `.sha256` sidecar. It does not publish or install it. The revision is the
 lock's `product.package_revision`; it changes whenever the package changes for the
 same Helium version, so a new archive cannot be mistaken for an accepted one.
-The launcher sets only `FONTCONFIG_FILE` and `FONTCONFIG_PATH`; it does not set
-`LD_LIBRARY_PATH`.
+The launcher sets only `FONTCONFIG_FILE`, `FONTCONFIG_PATH` and
+`GBM_BACKENDS_PATH`; it does not set `LD_LIBRARY_PATH`. On amd64 the bundle holds
+Mesa's GBM backend, `lib/gbm/dri_gbm.so`. `libgbm` loads it by path, and without
+`GBM_BACKENDS_PATH` it would take the host's `/usr/lib/gbm/dri_gbm.so`: one from
+another Mesa release has a different private layout and crashes the GPU process.
 
 To apply the RUNPATH change and drop `LD_LIBRARY_PATH` from an already built
 archive without recompiling Chromium, repack it into the next package revision:
@@ -318,6 +321,11 @@ python3 scripts/package-runtime.py \
     --repack "$ARCHIVE" --revision 10 \
     --output "$PWD/.work/tmp/repacked" --artifacts "$PWD/.work/tmp"
 ```
+
+An archive without `lib/gbm/dri_gbm.so` (every revision up to 10) also takes
+`--gbm-backend dri_gbm.so`, the file from the `mesa` package that
+`config/helium.packages.amd64.lock` pins. The audit rejects a backend that needs
+another Mesa's `libgallium`.
 
 The repack verifies the source manifest and checksum sidecar, sets RUNPATHs and
 preserves file modes including `chrome_sandbox` 4755, rewrites the launcher and

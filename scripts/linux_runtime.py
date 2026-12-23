@@ -53,6 +53,9 @@ READELF = os.environ.get("LLVM_READELF", "llvm-readelf")
 PATCHELF = os.environ.get("PATCHELF", "patchelf")
 RUNPATH_EXECUTABLE = "$ORIGIN/lib"
 RUNPATH_LIBRARY = "$ORIGIN"
+RUNPATH_GBM_BACKEND = "$ORIGIN/.."
+# libgbm loads this backend by path and shares private structures with it, so it must come from the same Mesa build.
+GBM_BACKEND = PurePosixPath("lib/gbm/dri_gbm.so")
 
 
 @dataclass(frozen=True)
@@ -159,7 +162,7 @@ def graphics_gnu_allowlist(root: Path) -> set[PurePosixPath]:
         PurePosixPath("lib") / path.name
         for path in lib.iterdir()
         if path.name.startswith(GRAPHICS_GNU_PREFIXES)
-    }
+    } | {GBM_BACKEND}
 
 
 def validate_relative_path(value: str) -> PurePosixPath:
@@ -226,6 +229,8 @@ def expected_runpath(info: ElfInfo) -> str | None:
     parent = info.relative.parent
     if parent == PurePosixPath("lib"):
         return RUNPATH_LIBRARY
+    if parent == GBM_BACKEND.parent:
+        return RUNPATH_GBM_BACKEND
     if parent == PurePosixPath("."):
         if info.interpreter is not None or info.elf_type.startswith("EXEC"):
             return RUNPATH_EXECUTABLE
