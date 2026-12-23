@@ -153,7 +153,7 @@ def gather_texts(owner: str, references: list[str], inputs: Inputs, lock: JsonOb
     for reference in references:
         name, data = licence_text(reference, inputs, lock, origins)
         if texts.setdefault(name, data) != data:
-            name = f"{PurePosixPath(reference.partition(':')[2]).parent.name}-{name}"
+            name = f"{PurePosixPath(reference).parent.as_posix().removeprefix('source:').replace('/', '-')}-{name}"
             texts[name] = data
     if not texts:
         raise ScriptFailure(f"{owner} has no licence text")
@@ -267,13 +267,14 @@ def applied_patches(inputs: Inputs) -> dict[str, list[tuple[str, str]]]:
         entry = {**entry, **entry.get("record", {})}
         if entry.get("result", "applied") == "applied":
             recorded.setdefault(PurePosixPath(entry["name"]).name, set()).add(entry["sha256"])
+    owned = {digest(path) for path in (inputs.root / "config/patches").rglob("*.patch")}
     patches: dict[str, list[tuple[str, str]]] = {}
     for path in sorted((inputs.metadata / "patches").rglob("*.patch")):
         layer = path.relative_to(inputs.metadata / "patches").parts[0]
         value = digest(path)
         if value not in recorded.get(path.name, set()):
             raise ScriptFailure(f"patch {layer}/{path.name} differs from the one the source was prepared with")
-        if layer == "local" and value != digest(inputs.root / "config/patches" / path.name):
+        if layer == "local" and value not in owned:
             raise ScriptFailure(f"patch {path.name} changed in the repository after the source was prepared")
         patches.setdefault(layer, []).append((path.name, value))
     if absent := sorted(set(recorded) - {name for layer in patches.values() for name, _ in layer}):

@@ -194,7 +194,7 @@
       "files": ["chrome"],
       "texts": ["source:third_party/ffmpeg/COPYING.LGPLv2.1", "source:third_party/ffmpeg/CREDITS.chromium"],
       "inputs": ["chromium"],
-      "source_by": "third_party/ffmpeg in the Chromium source archives, with the patches listed below. The build scripts in this source archive rebuild the browser with a modified copy.",
+      "source_by": "third_party/ffmpeg in the Chromium source archives, with the patches listed below. The build scripts in the source archive rebuild the browser with a modified copy.",
       "note": "Linked statically into chrome, configured with CONFIG_GPL 0, CONFIG_NONFREE 0 and CONFIG_VERSION3 0."
     },
     {
@@ -266,7 +266,7 @@
       "texts": ["helium.txt"],
       "source": "https://github.com/imputnet/helium",
       "patches": ["local/adblock-*", "local/helium-*"],
-      "source_by": "The patches are the source of this code. They are in this source archive under chromium-build/config/patches, in the form they are edited in.",
+      "source_by": "The patches are the source of this code. They are in the source archive under chromium-build/config/patches, in the form they are edited in.",
       "note": "The native ad blocker and two small fixes, as patches this repository keeps and modifies."
     },
     {
@@ -277,7 +277,7 @@
       "files": ["resources.pak", "resources/helium_adblock/resources.json"],
       "texts": ["GPL-3.0.txt"],
       "source": "https://github.com/gorhill/uBlock",
-      "source_by": "adblock_filters/resources.json in this source archive holds each scriptlet's JavaScript source, base64-encoded; the upstream tag is 1.73.0.",
+      "source_by": "adblock_filters/resources.json in the source archive holds each scriptlet's JavaScript source, base64-encoded; the upstream tag is 1.73.0.",
       "note": "The scriptlets that filter rules call."
     },
     {
