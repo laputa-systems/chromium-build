@@ -610,7 +610,8 @@ class PackageTests(unittest.TestCase):
         self.assertNotIn("LD_LIBRARY_PATH", launcher)
         self.assertNotIn("LD_LIBRARY_PATH", PACKAGE["LAUNCHER"])
         self.assertIn('FONTCONFIG_FILE="$root/fontconfig/fonts.conf"', launcher)
-        self.assertIn("export FONTCONFIG_FILE FONTCONFIG_PATH", launcher)
+        self.assertIn('GBM_BACKENDS_PATH="$root/lib/gbm"', launcher)
+        self.assertIn("export FONTCONFIG_FILE FONTCONFIG_PATH GBM_BACKENDS_PATH", launcher)
         self.assertNotIn("GDK_BACKEND", launcher)
         self.assertNotIn("GTK_USE_PORTAL", launcher)
         self.assertNotIn("NO_AT_BRIDGE", launcher)
@@ -665,6 +666,27 @@ class PackageTests(unittest.TestCase):
                 f"{file_digest(archive)}  {archive.name}\n",
             )
             self.assertEqual(archive.name, f"helium-0.20.3.1-r7-linux-{'x86_64' if HOST_ARCH == 'amd64' else 'aarch64'}-musl.tar.xz")
+
+    def test_repack_adds_a_gbm_backend_that_needs_only_the_bundle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = make_elf_archive(root / "source")
+            backends = root / "backends"
+            backends.mkdir()
+            link = [f"-L{root / 'source' / source.name.removesuffix('.tar.xz') / 'lib'}", "-Wl,--no-as-needed", "-l:libb.so"]
+            matching = compile_shared(backends, "matching", "int b_value(void); int backend(void){return b_value();}\n", link)
+            PACKAGE["repack_archive"](source, root / "package", root / "artifacts", 7, matching)
+            package = root / "package"
+            info = linux_runtime.inspect_elf(package / linux_runtime.GBM_BACKEND, package)
+            self.assertEqual(info.runpath, ("$ORIGIN/..",))
+            manifest = json.loads((package / "package-manifest.json").read_text(encoding="utf-8"))
+            self.assertIn("lib/gbm/dri_gbm.so", {entry["path"] for entry in manifest["files"]})
+            compile_shared(backends, "libother", "int other(void){return 1;}\n")
+            foreign = compile_shared(
+                backends, "foreign", "int other(void); int backend(void){return other();}\n", [f"-L{backends}", "-Wl,--no-as-needed", "-l:libother.so"]
+            )
+            with self.assertRaisesRegex(linux_runtime.RuntimeAuditError, "missing runtime library libother.so"):
+                PACKAGE["repack_archive"](source, root / "rejected", root / "artifacts", 8, foreign)
 
     def test_staged_digest_mismatch_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
