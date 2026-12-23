@@ -187,7 +187,9 @@ holds the allowed licences, the licence and texts of each list, and the lists
 left out with the reason. `prepare` removes the excluded lists from the files,
 the catalog and the manifest, so the settings page does not offer them, and
 stops on a list with no entry, a licence that is not allowed, or a list header
-that no longer states its recorded licence. The appliance profile does not
+that no longer states its recorded licence. One excluded list, Peter Lowe's,
+is on by default upstream. It is in hosts-file format, which the engine
+ignores, so leaving it out does not change what is blocked. The appliance profile does not
 apply this policy and still carries every list in the bundle.
 
 #### Licences and source
