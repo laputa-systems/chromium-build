@@ -1,13 +1,13 @@
 {
   "schema": 1,
-  "chromium_version": "156.0.8078.79",
+  "chromium_version": "159.0.8154.112",
   "patch_application": {
     "max_fuzz": 2
   },
   "layers": [
     {
       "project": "portablelinux",
-      "revision": "6f0aa178c2394fc0a177edc0fd64e41f402a0418",
+      "revision": "ce17c04d895ea10bec896f9bad096842bae99fce",
       "patches": [
         {
           "name": "use-oauth2-client-switches-as-default.patch",
@@ -38,22 +38,17 @@
           "reason": "The 156 source retains both Node version-check dependencies and the selected ungoogled patches do not remove them; the portable patch applies (third_party/node/node.gni:40; third_party/protobuf/proto_library.gni:603)."
         },
         {
-          "name": "chromium-153-revert-hermetic-python.patch",
+          "name": "chromium-147-rust-1.95-bytemuck.patch",
+          "state": "superseded",
+          "replacement": "copium:cr148-rust-1.95-bytemuck.patch",
+          "affected_paths": []
+        },
+        {
+          "name": "chromium-153-hermetic-python.patch",
           "state": "apply",
           "replacement": null,
           "affected_paths": [],
-          "reason": "Use the portable .gn change to select system Python; the older Copium patch overlaps it and its Siso changes do not apply to Chromium 156 (.gn:14)."
-        },
-        {
-          "name": "chromium-154-use-system-tsc.patch",
-          "state": "not-applicable",
-          "replacement": null,
-          "affected_paths": [
-            "third_party/devtools-frontend/src/scripts/build/typescript/typescript_vars.gni",
-            "third_party/devtools-frontend/src/third_party/typescript/typescript.py",
-            "ui/webui/webui_features.gni"
-          ],
-          "reason": "The desktop omits the DevTools frontend and uses the locked native TypeScript compiler for WebUI; the patch selects an unpinned system tsc and disables that compiler (ui/webui/webui_features.gni:36; scripts/linux_native_tools.py:82)."
+          "reason": "Use the portable .gn change to select system Python (.gn:12)."
         },
         {
           "name": "chromium-155-use-system-esbuild.patch",
@@ -67,47 +62,45 @@
           "reason": "The desktop omits the DevTools frontend and installs the locked native esbuild; the patch selects an unpinned system esbuild and its bundle.gni hunk does not apply (third_party/devtools-frontend/src/scripts/build/ninja/bundle.gni:61)."
         },
         {
-          "name": "chromium-156-remove-private-verification-tokens.patch",
-          "state": "apply",
-          "replacement": null,
-          "affected_paths": [],
-          "reason": "Apply the portable Chromium 156 private verification token change (chrome/browser/devtools/chrome_devtools_session.cc:83)."
-        },
-        {
-          "name": "chromium-156-revert-crubit-changes.patch",
+          "name": "chromium-157-typescript.patch",
           "state": "not-applicable",
           "replacement": null,
           "affected_paths": [
-            "components/cbor/BUILD.gn",
-            "components/web_package/BUILD.gn",
-            "third_party/blink/renderer/platform/fonts/web_font_decoder.cc"
-          ],
-          "reason": "The native Rust toolchain supplies Crubit bindings, so neither the Alpine CBOR workaround nor the broader portable reverts to web package and font behavior are needed (components/cbor/BUILD.gn:15; third_party/blink/renderer/platform/fonts/BUILD.gn:21)."
-        },
-        {
-          "name": "chromium-156-revert-use-typescript-go.patch",
-          "state": "not-applicable",
-          "replacement": null,
-          "affected_paths": [
-            "tools/typescript/ts_definitions.gni",
+            "third_party/typescript/tsgo.gni",
             "tools/typescript/ts_definitions.py",
-            "tools/typescript/ts_library.gni",
             "tools/typescript/ts_library.py"
           ],
-          "reason": "The desktop uses the locked native TypeScript compiler; this patch reverts that path to the JavaScript compiler (tools/typescript/ts_library.gni:8)."
+          "reason": "Chromium ships the TypeScript compiler this build uses; the patch selects an unpinned system tsc (third_party/typescript/tsgo.gni)."
+        },
+        {
+          "name": "chromium-158-isolatedDeclarations.patch",
+          "state": "not-applicable",
+          "replacement": null,
+          "affected_paths": [
+            "third_party/devtools-frontend/src/front_end/core/host/DispatchHttpRequestClient.ts",
+            "third_party/devtools-frontend/src/front_end/ui/legacy/ARIAUtils.ts",
+            "third_party/devtools-frontend/src/front_end/ui/legacy/Widget.ts",
+            "third_party/chromium-bidi/src/bidiMapper/CommandProcessor.ts",
+            "third_party/chromium-bidi/src/bidiMapper/modules/script/ChannelProxy.ts",
+            "third_party/chromium-bidi/src/bidiMapper/modules/script/Realm.ts"
+          ],
+          "reason": "Source changes for the older system tsc; this build uses the compiler Chromium ships."
+        },
+        {
+          "name": "chromium-158-revert-gn-check-includes.patch",
+          "state": "not-applicable",
+          "replacement": null,
+          "affected_paths": [
+            ".gn"
+          ],
+          "reason": "Reverts .gn settings an older system GN rejects; this build uses the GN Chromium ships."
         }
       ]
     },
     {
       "project": "alpine",
-      "revision": "4a3cc589c1e0ad0f7a26b519014e6322e1d5c419",
+      "revision": "9196995e3d9d8c1543dbf789068928052209347c",
       "patches": [
-        {
-          "name": "0001-hotfix-ignore-a-new-warning-in-rust-1.89.patch",
-          "state": "apply",
-          "replacement": null,
-          "affected_paths": []
-        },
         {
           "name": "compiler.patch",
           "state": "apply",
@@ -127,15 +120,6 @@
           "affected_paths": [
             "base/strings/safe_sprintf_unittest.cc"
           ]
-        },
-        {
-          "name": "fc-cache-version.patch",
-          "state": "not-applicable",
-          "replacement": null,
-          "affected_paths": [
-            "third_party/test_fonts/fontconfig/generate_fontconfig_caches.cc"
-          ],
-          "reason": "Chromium 156 already uses FC_CACHE_VERSION for the fontconfig cache filename (third_party/test_fonts/fontconfig/generate_fontconfig_caches.cc:60)."
         },
         {
           "name": "fix-ffmpeg-codec-list.patch",
@@ -160,15 +144,6 @@
           ]
         },
         {
-          "name": "generic-sensor-include.patch",
-          "state": "not-applicable",
-          "replacement": null,
-          "affected_paths": [
-            "services/device/public/cpp/generic_sensor/sensor_reading.h"
-          ],
-          "reason": "Chromium 156 already includes stddef.h and stdint.h in this header (services/device/public/cpp/generic_sensor/sensor_reading.h:8)."
-        },
-        {
           "name": "headless-shell-no-license.patch",
           "state": "not-applicable",
           "replacement": null,
@@ -177,13 +152,15 @@
           ]
         },
         {
-          "name": "musl-reserved-stack-limit.patch",
+          "name": "musl-conditional-tkill.patch",
           "state": "not-applicable",
           "replacement": null,
           "affected_paths": [
-            "v8/src/base/platform/platform-posix.cc"
+            "sandbox/policy/linux/bpf_renderer_policy_linux.h",
+            "sandbox/policy/linux/bpf_renderer_policy_linux.cc",
+            "sandbox/policy/linux/sandbox_seccomp_bpf_linux.cc"
           ],
-          "reason": "Chromium 156 already detects musl on the main thread and returns null for its unreliable reserved stack limit, preserving the fallback for that case (v8/src/base/platform/platform-posix.cc:1507)."
+          "reason": "Widens the renderer seccomp policy; needs its own review before it is adopted."
         },
         {
           "name": "musl-sandbox.patch",
@@ -218,20 +195,18 @@
         },
         {
           "name": "no-execinfo.patch",
-          "state": "superseded",
-          "replacement": "musl-no-execinfo-156.patch",
+          "state": "apply",
           "affected_paths": [
             "v8/src/codegen/external-reference-table.cc",
             "third_party/swiftshader/third_party/llvm-subzero/build/Linux/include/llvm/Config/config.h",
             "base/debug/stack_trace.cc",
             "base/debug/stack_trace_unittest.cc"
           ],
-          "reason": "The local patch preserves the Alpine guards with Chromium 156 context changes (base/debug/stack_trace.cc:375)."
+          "reason": "musl has no execinfo.h; guards Chromium's backtrace use."
         },
         {
           "name": "no-mallinfo.patch",
-          "state": "superseded",
-          "replacement": "musl-no-mallinfo-156.patch",
+          "state": "apply",
           "affected_paths": [
             "base/trace_event/malloc_dump_provider.cc",
             "base/process/process_metrics_posix.cc",
@@ -241,7 +216,7 @@
             "base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc.cc",
             "base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc_unittest.cc"
           ],
-          "reason": "The local patch preserves the Alpine mallinfo guards with Chromium 156 context changes (base/trace_event/malloc_dump_provider.cc:270)."
+          "reason": "musl has no mallinfo; guards every caller."
         },
         {
           "name": "no-res-ninit-nclose.patch",
@@ -257,32 +232,21 @@
         },
         {
           "name": "partalloc-no-tagging-arm64.patch",
-          "state": "superseded",
-          "replacement": "musl-no-tagging-arm64-156.patch",
+          "state": "apply",
           "affected_paths": [
             "base/allocator/partition_allocator/partition_alloc.gni",
             "base/allocator/partition_allocator/src/partition_alloc/aarch64_support.h"
           ],
-          "reason": "The local patch preserves the Alpine musl memory-tagging guards with Chromium 156 context changes (base/allocator/partition_allocator/partition_alloc.gni:113)."
+          "reason": "musl has no arm64 memory-tagging support."
         },
         {
           "name": "pvalloc.patch",
-          "state": "superseded",
-          "replacement": "musl-no-pvalloc-156.patch",
+          "state": "apply",
           "affected_paths": [
             "base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_unittest.cc",
             "base/process/memory_unittest.cc"
           ],
-          "reason": "The local patch preserves the Alpine test guards with Chromium 156 context changes (base/allocator/partition_allocator/src/partition_alloc/shim/allocator_shim_unittest.cc:526)."
-        },
-        {
-          "name": "rust-cbor.patch",
-          "state": "not-applicable",
-          "replacement": null,
-          "affected_paths": [
-            "components/cbor/BUILD.gn"
-          ],
-          "reason": "The locked native Rust toolchain contains a working cc_bindings_from_rs and Crubit support, so Chromium 156 can retain its CBOR Rust bindings (components/cbor/BUILD.gn:15)."
+          "reason": "musl has no pvalloc; guards the allocator tests."
         },
         {
           "name": "temp-failure-retry.patch",
@@ -297,7 +261,7 @@
     },
     {
       "project": "copium",
-      "revision": "153.0",
+      "revision": "159.3",
       "patches": [
         {
           "name": "cr133-ffmpeg-no-noh264parse.patch",
@@ -316,15 +280,6 @@
           "state": "apply",
           "replacement": null,
           "affected_paths": []
-        },
-        {
-          "name": "cr143-libsync-__BEGIN_DECLS.patch",
-          "state": "superseded",
-          "replacement": "musl-libsync-decls-156.patch",
-          "affected_paths": [
-            "third_party/libsync/src/include/ndk/sync.h"
-          ],
-          "reason": "The local patch retains the Copium declaration fallback in the Chromium 156 header (third_party/libsync/src/include/ndk/sync.h:30)."
         },
         {
           "name": "cr145-iwyu-dev_t.patch",
@@ -354,20 +309,13 @@
         },
         {
           "name": "cr147-is-musl-libcxx.patch",
-          "state": "superseded",
-          "replacement": "musl-libcxx-156.patch",
+          "state": "apply",
           "affected_paths": [
             "build/config/c++/BUILD.gn",
             "build/config/linux/musl.gni",
             "buildtools/third_party/libc++/__config_site"
           ],
-          "reason": "The local patch retains the Copium musl libc++ configuration with Chromium 156 import context (build/config/c++/BUILD.gn:4)."
-        },
-        {
-          "name": "cr147-simdutf-8.0-base-char.patch",
-          "state": "apply",
-          "replacement": null,
-          "affected_paths": []
+          "reason": "Configures the bundled libc++ for musl."
         },
         {
           "name": "cr148-rust-1.95-bytemuck.patch",
@@ -376,34 +324,10 @@
           "affected_paths": []
         },
         {
-          "name": "cr148-v8-no-san-trap.patch",
-          "state": "not-applicable",
-          "replacement": null,
-          "affected_paths": [
-            "v8/src/sandbox/testing.cc"
-          ],
-          "reason": "The release graph uses trap-only undefined-behavior sanitizer without a sanitizer runtime (build/config/compiler/BUILD.gn:1621; v8/src/base/macros.h:225; v8/src/sandbox/testing.cc:53); musl-v8-sandbox-trap-ubsan.patch excludes that trap-only case while retaining ASan and MSan callbacks."
-        },
-        {
           "name": "cr149-musl-alloc-shim-dispatch.patch",
           "state": "apply",
           "replacement": null,
           "affected_paths": []
-        },
-        {
-          "name": "cr149-rust-toolchain-var.patch",
-          "state": "apply",
-          "replacement": null,
-          "affected_paths": []
-        },
-        {
-          "name": "cr151-dawn-armv7-is-real.patch",
-          "state": "not-applicable",
-          "replacement": null,
-          "affected_paths": [
-            "third_party/dawn/tools/python/cipd_deps.py"
-          ],
-          "reason": "ARMv7-only Dawn source compatibility is outside native x86-64."
         },
         {
           "name": "cr151-dawn-cgo_enabled.patch",
@@ -411,25 +335,6 @@
           "replacement": null,
           "affected_paths": [],
           "reason": "Dawn Go generation needs cgo explicitly disabled on Alpine."
-        },
-        {
-          "name": "cr152-dawn-clang-22.patch",
-          "state": "not-applicable",
-          "replacement": null,
-          "affected_paths": [
-            "third_party/dawn/src/utils/BUILD.gn"
-          ],
-          "reason": "This build uses Chromium Clang 24, not Alpine Clang 22."
-        },
-        {
-          "name": "cr152-ffmpeg-no-agtm.patch",
-          "state": "not-applicable",
-          "replacement": null,
-          "affected_paths": [
-            "media/ffmpeg/ffmpeg_common.cc",
-            "media/filters/ffmpeg_demuxer.cc"
-          ],
-          "reason": "The arm64 desktop keeps Chromium bundled FFmpeg (scripts/prepare-source.py:449); this patch adapts the system FFmpeg API and removes bundled AGTM handling."
         },
         {
           "name": "cr152-unbundle-minizip-undo-unicode.patch",
@@ -450,16 +355,6 @@
           "reason": "This profile only unbundles FFmpeg."
         },
         {
-          "name": "cr153-no-python-vendoring.patch",
-          "state": "not-applicable",
-          "replacement": null,
-          "affected_paths": [
-            ".gn",
-            "build/config/siso"
-          ],
-          "reason": "The portable chromium-153-revert-hermetic-python.patch selects system Python in .gn; the remaining Siso patch hunks no longer apply and this build uses GN and Ninja (.gn:14)."
-        },
-        {
           "name": "cr153-typescript-break-definitions.patch",
           "state": "apply",
           "replacement": null,
@@ -477,15 +372,131 @@
           "reason": "This profile only unbundles FFmpeg."
         },
         {
-          "name": "cr153-uncrubit-blink-opentype.patch",
+          "name": "cr154-dawn-armv7-is-real.patch",
           "state": "not-applicable",
           "replacement": null,
           "affected_paths": [
-            "third_party/blink/renderer/platform/BUILD.gn",
-            "third_party/blink/renderer/platform/fonts/BUILD.gn",
-            "third_party/blink/renderer/platform/fonts/opentype/format_check.rs"
+            "third_party/dawn/tools/python/cipd_deps.py"
           ],
-          "reason": "The locked native Rust toolchain provides working Crubit bindings; retaining Chromium 156 bindings also preserves its new incremental-font-transfer target (third_party/blink/renderer/platform/fonts/BUILD.gn:21)."
+          "reason": "ARMv7-only Dawn source compatibility is outside native x86-64 and arm64."
+        },
+        {
+          "name": "cr154-rust-1.96-no-windows-sys.patch",
+          "state": "not-applicable",
+          "replacement": null,
+          "affected_paths": [
+            "library/Cargo.lock",
+            "library/Cargo.toml",
+            "library/windows-sys/Cargo.toml",
+            "library/windows-sys/src/lib.rs"
+          ],
+          "reason": "Patches the Alpine Rust library sources; this build uses the Rust toolchain Chromium pins."
+        },
+        {
+          "name": "cr155-no-python-vendoring.patch",
+          "state": "superseded",
+          "replacement": "portablelinux:chromium-153-hermetic-python.patch",
+          "affected_paths": []
+        },
+        {
+          "name": "cr156-unbundle-icu-remoting.patch",
+          "state": "not-applicable",
+          "replacement": null,
+          "affected_paths": [
+            "remoting/host/installer/linux/BUILD.gn"
+          ],
+          "reason": "This profile only unbundles FFmpeg."
+        },
+        {
+          "name": "cr157-crubit-fix-rs_bindings_from_cc-breakages.patch",
+          "state": "not-applicable",
+          "replacement": null,
+          "affected_paths": [
+            "tools/rust/build_crubit.py",
+            "tools/rust/host_tools.py"
+          ],
+          "reason": "Changes how the Rust toolchain itself is built; this build uses the toolchain Chromium pins."
+        },
+        {
+          "name": "cr158-typescript-no-ninja-validations.patch",
+          "state": "not-applicable",
+          "replacement": null,
+          "affected_paths": [
+            "third_party/devtools-frontend/src/scripts/build/ninja/devtools_module.gni",
+            "third_party/devtools-frontend/src/scripts/build/typescript/tests/fixtures/no_emit/front_end/foundation_module/BUILD.gn"
+          ],
+          "reason": "Works around samurai; this build uses Ninja 1.13."
+        },
+        {
+          "name": "cr159-base-flatset-no-ctad.patch",
+          "state": "not-applicable",
+          "replacement": null,
+          "affected_paths": [
+            "base/containers/flat_set_unittest.cc"
+          ],
+          "reason": "Changes a unit test that is not built."
+        },
+        {
+          "name": "cr159-ffmpeg-no-agtm.patch",
+          "state": "not-applicable",
+          "replacement": null,
+          "affected_paths": [
+            "media/filters/ffmpeg_demuxer.cc",
+            "media/filters/ffmpeg_demuxer.h",
+            "media/filters/ffmpeg_demuxer_unittest.cc",
+            "media/filters/vpx_video_decoder_unittest.cc"
+          ],
+          "reason": "Adapts the system FFmpeg API; the desktops keep Chromium bundled FFmpeg."
+        },
+        {
+          "name": "cr159-gtk-icon-theme-conflicting.patch",
+          "state": "not-applicable",
+          "replacement": null,
+          "affected_paths": [
+            "ui/gtk/gtk.sigs",
+            "ui/gtk/gtk_util.cc",
+            "ui/gtk/gtk_util.h",
+            "ui/gtk/nav_button_provider_gtk.cc",
+            "ui/gtk/nav_button_provider_gtk.h",
+            "ui/gtk/nav_button_provider_gtk_unittest.cc"
+          ],
+          "reason": "GTK is disabled."
+        },
+        {
+          "name": "cr159-unbundle-zstd-1.6-net-tests.patch",
+          "state": "not-applicable",
+          "replacement": null,
+          "affected_paths": [
+            "net/filter/zstd_source_stream_unittest.cc"
+          ],
+          "reason": "This profile only unbundles FFmpeg."
+        },
+        {
+          "name": "cr159-unbundle-zstd-caspian.patch",
+          "state": "not-applicable",
+          "replacement": null,
+          "affected_paths": [
+            "tools/binary_size/libsupersize/viewer/caspian/BUILD.gn"
+          ],
+          "reason": "This profile only unbundles FFmpeg."
+        },
+        {
+          "name": "cr159-v8-no-san-trap.patch",
+          "state": "not-applicable",
+          "replacement": null,
+          "affected_paths": [
+            "v8/src/sandbox/testing.cc"
+          ],
+          "reason": "The release graph uses trap-only undefined-behavior sanitizer without a sanitizer runtime (build/config/compiler/BUILD.gn:1621; v8/src/base/macros.h:225; v8/src/sandbox/testing.cc:53); musl-v8-sandbox-trap-ubsan.patch excludes that trap-only case while retaining ASan and MSan callbacks."
+        },
+        {
+          "name": "cr160-unbundle-libdrm-drm_fourcc.patch",
+          "state": "not-applicable",
+          "replacement": null,
+          "affected_paths": [
+            "build/linux/unbundle/libdrm.gn"
+          ],
+          "reason": "This profile only unbundles FFmpeg."
         }
       ]
     }

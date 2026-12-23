@@ -5,6 +5,7 @@ import argparse
 import json
 import multiprocessing
 import os
+import re
 import shlex
 import sys
 from pathlib import Path
@@ -23,6 +24,7 @@ BUNDLED_FFMPEG = ffmpeg_bundled(
 )
 COMPILERS = {"clang", "clang++"}
 ARCHIVERS = {"ar", "llvm-ar", "ranlib", "llvm-ranlib"}
+IN_TREE_RUST_SYSROOT = re.compile(r"--sysroot=local_rustc_sysroot(?!\S)")
 FORBIDDEN_TEXT = {
     "--sysroot": "sysroot flag",
     "--gcc-toolchain": "GCC toolchain flag",
@@ -74,6 +76,7 @@ def is_assembler(tokens):
 
 
 def scan_text(text, label, failures):
+    text = IN_TREE_RUST_SYSROOT.sub("", text)
     text = text.replace("prebuilt_rustc_sysroot", "")
     text = text.replace("local_rustc_sysroot", "")
     for needle, description in FORBIDDEN_TEXT.items():

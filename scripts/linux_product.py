@@ -55,7 +55,7 @@ def desktop(product: str, profile: str) -> Desktop | None:
     if product == "chromium" and profile == APPLIANCE_PROFILE:
         return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock", "chromium")
     if product == "chromium" and profile == WORKSTATION_PROFILE:
-        return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock", WORKSTATION_ARCHIVE, 3, system_mesa=True, separate_symbols=True, extra_required=PREBUILT_ADBLOCK_ENGINE, notices="config/workstation-notices.json")
+        return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock", WORKSTATION_ARCHIVE, 1, system_mesa=True, separate_symbols=True, extra_required=PREBUILT_ADBLOCK_ENGINE, notices="config/workstation-notices.json")
     return None
 
 

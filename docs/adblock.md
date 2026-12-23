@@ -86,8 +86,13 @@ toolchain ships a glibc `cargo` that needs `libcurl-gnutls`, and the pruned
 tree lacks `gnrt`'s own dependencies. When the crate set changes, regenerate
 the patch with `setup-adblock.py generate` on a prepared tree, given a working
 musl `cargo` (mounted over `third_party/rust-toolchain/bin/cargo`) and a
-`gnrt` binary built from that tree's `tools/crates/gnrt`. `smallvec` in the
-workspace lockfile must be the version Chromium vendors.
+`gnrt` binary built from that tree's `tools/crates/gnrt`. Every crate the
+workspace takes from Chromium must have the version Chromium vendors: after a
+move to a newer Chromium, update the `[patch.crates-io]` paths whose epoch
+changed and the versions in the workspace `Cargo.lock`. Chromium builds the
+ICU data crates as one target, `//third_party/rust/icu4x_data`, so they get no
+target here. `adblock` asks for `base64` 0.22 and Chromium vendors 0.23, whose
+API it can use unchanged; the crate patch raises the requirement.
 
 ## Licences
 

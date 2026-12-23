@@ -52,6 +52,33 @@ downloads and hashes the rest. A host without a working container engine runs
 `python3 scripts/sources_lock.py write --fetch`, and upload the new archives
 with `scripts/mirror-builder-apks.py`.
 
+### Moving to a newer Chromium
+
+`scripts/check_freshness.py` compares the pin with Chromium's stable channel
+and fails when the first stable release the pin misses is more than 14 days
+old. It exits 0 when the pin is fresh, 1 when it is stale and 2 when it could
+not check; `--platform mac` checks the macOS lock.
+
+To move the pin, take the newest `ungoogled-chromium` tag and update together:
+
+1. In `config/inputs.lock`: the Chromium archive, DevTools revision and Linux
+   overlay for that version, and the `source_inputs` revisions. The amd64 clang
+   archive is the one the new tree's `DEPS` names; `chromium-build` repeats
+   its URL, size and digest, and Gate A checks that the two agree.
+2. In `config/patch-inventory.json` and `config/patch-disposition.json`: the
+   patch list of each layer. Read every patch that appears or disappears; a
+   layer patch that now applies often replaces a local one.
+3. In `config/patches/`: the local patches that fail or need fuzz. Drop a patch
+   nothing shipped needs before porting it.
+4. The [ad-block crate workspace](adblock.md#inputs-and-preparation), when
+   Chromium's vendored crates changed version.
+5. The Rust version in `config/workstation-notices.json` (the other versions
+   come from the lock), and `sources.lock.json` with `python3 scripts/sources_lock.py write --fetch`.
+
+arm64 also needs `architecture_inputs` that match the new tree: a musl Rust
+toolchain ([below](#desktop-rust-toolchain)), and new npm binaries if Chromium
+changed their versions.
+
 ## Build and acceptance
 
 Run phases in order. `build` requires Gate D to have passed for the same
@@ -76,7 +103,7 @@ commands and does not wrap link commands.
 
 ### Desktop Rust toolchain
 
-The desktops use Chromium's pinned Rust 1.100 toolchain and Crubit instead of the
+The desktops use Chromium's pinned Rust 1.101 toolchain and Crubit instead of the
 Alpine Rust packages. The target standard library and Crubit bindings are
 compiled in-tree for the musl target. Alpine Rust, Cargo, rust-src, and
 rustfmt are not part of the desktop package world. The toolchain must sit at
@@ -402,8 +429,8 @@ bundle root and on root-level shared objects that need bundled libraries, and
 RPATHs, requires each ELF to carry exactly its expected `$ORIGIN` value, and
 resolves every non-musl `DT_NEEDED` through those paths as if
 `LD_LIBRARY_PATH` were unset. Chromium's prebuilt `llvm-libclang` is a glibc
-binary, so `v8_use_metagen_instance_types=false` selects Torque's
-instance-type generation.
+binary, so `v8_use_metagen=false` selects Torque's generation of instance
+types and object layouts. V8 keeps that switch only for a transition period.
 
 `package` writes the relocatable bundle at `/work/package/<profile>` and the
 candidate archive with its `.sha256` sidecar in `/work/artifacts`. It does not

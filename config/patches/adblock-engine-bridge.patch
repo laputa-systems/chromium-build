@@ -77,7 +77,7 @@
 +#endif  // COMPONENTS_HELIUM_ADBLOCK_CORE_RESOLVER_ADBLOCK_DOMAIN_RESOLVER_H_
 --- a/components/helium_adblock/rs/BUILD.gn
 +++ b/components/helium_adblock/rs/BUILD.gn
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,26 @@
 +# Copyright 2026 The Helium Authors
 +# Use of this source code is governed by a BSD-style license that can be
 +# found in the LICENSE file.
@@ -88,7 +88,6 @@
 +assert(enable_native_adblock)
 +
 +rust_static_library("adblock_engine_rs") {
-+  crate_name = "helium_adblock"
 +  crate_root = "src/lib.rs"
 +  edition = "2024"
 +  allow_unsafe = true

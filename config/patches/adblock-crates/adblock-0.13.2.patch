@@ -1,3 +1,15 @@
+diff -ruN a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -112,7 +112,7 @@
+ version = "0.7"
+ 
+ [dependencies.base64]
+-version = "0.22"
++version = "0.23"
+ 
+ [dependencies.bitflags]
+ version = "2.10.0"
 diff -ruN a/src/cosmetic_filter_cache.rs b/src/cosmetic_filter_cache.rs
 --- a/src/cosmetic_filter_cache.rs
 +++ b/src/cosmetic_filter_cache.rs

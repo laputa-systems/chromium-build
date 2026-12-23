@@ -1,16 +1,16 @@
 --- a/chrome/browser/chrome_browser_interface_binders.cc
 +++ b/chrome/browser/chrome_browser_interface_binders.cc
-@@ -44,6 +44,7 @@
- #include "components/dom_distiller/content/common/mojom/distillability_service.mojom.h"
- #include "components/dom_distiller/content/common/mojom/distiller_javascript_service.mojom.h"
- #include "components/dom_distiller/core/dom_distiller_service.h"
+@@ -40,6 +40,7 @@
+ #include "chrome/services/speech/buildflags/buildflags.h"
+ #include "components/autofill/content/browser/content_autofill_client.h"
+ #include "components/credential_management/content_credential_manager.h"
 +#include "components/helium_adblock/buildflags.h"
  #include "components/language_detection/content/common/language_detection.mojom.h"
  #include "components/live_caption/caption_util.h"
  #include "components/live_caption/pref_names.h"
-@@ -83,6 +84,11 @@
- #include "ui/accessibility/accessibility_features.h"
- #include "ui/accessibility/ax_mode.h"
+@@ -86,6 +87,11 @@
+ #include "url/origin.h"
+ #include "url/url_constants.h"
  
 +#if BUILDFLAG(NATIVE_ADBLOCK)
 +#include "chrome/browser/helium_adblock/helium_adblock_cosmetic_filter_host.h"
@@ -20,7 +20,7 @@
  #if BUILDFLAG(ENABLE_UNHANDLED_TAP)
  #include "chrome/browser/android/contextualsearch/unhandled_tap_notifier_impl.h"  // nogncheck crbug.com/40147906
  #include "chrome/browser/android/contextualsearch/unhandled_tap_web_contents_observer.h"  // nogncheck crbug.com/40147906
-@@ -429,6 +435,11 @@
+@@ -457,6 +463,11 @@ void BindCredentialManager(
  void PopulateChromeFrameBinders(
      mojo::BinderMapWithContext<content::RenderFrameHost*>* map,
      content::RenderFrameHost* render_frame_host) {
@@ -34,7 +34,7 @@
    // for a frame outside a privileged process, so a non-PWC frame cannot
 --- a/chrome/browser/helium_adblock/BUILD.gn
 +++ b/chrome/browser/helium_adblock/BUILD.gn
-@@ -10,6 +10,8 @@
+@@ -10,6 +10,8 @@ source_set("helium_adblock") {
    sources = [
      "helium_adblock_client_chrome.cc",
      "helium_adblock_client_chrome.h",
@@ -43,7 +43,7 @@
      "helium_adblock_service_factory.cc",
      "helium_adblock_service_factory.h",
      "helium_adblock_url_loader_factory.cc",
-@@ -23,6 +25,7 @@
+@@ -23,6 +25,7 @@ source_set("helium_adblock") {
      "//chrome/browser:browser_process",
      "//chrome/browser/profiles:profile",
      "//chrome/common:constants",
@@ -227,15 +227,15 @@
 +#endif  // CHROME_BROWSER_HELIUM_ADBLOCK_HELIUM_ADBLOCK_COSMETIC_FILTER_HOST_H_
 --- a/chrome/common/BUILD.gn
 +++ b/chrome/common/BUILD.gn
-@@ -8,6 +8,7 @@
- import("//chrome/browser/downgrade/buildflags.gni")
+@@ -9,6 +9,7 @@ import("//chrome/browser/downgrade/buildflags.gni")
  import("//chrome/common/features.gni")
+ import("//chrome/common/request_header_integrity/buildflags.gni")
  import("//components/cdm/common/playready.gni")
 +import("//components/helium_adblock/features.gni")
  import("//components/offline_pages/buildflags/features.gni")
  import("//components/signin/features.gni")
  import("//content/public/common/features.gni")
-@@ -705,6 +706,10 @@
+@@ -694,6 +695,10 @@ mojom("mojo_bindings") {
      "trusted_vault_encryption_keys_extension.mojom",
    ]
  
@@ -243,14 +243,14 @@
 +    sources += [ "helium_adblock.mojom" ]
 +  }
 +
-   deps = [ "//components/lens:lens_mojo" ]
- 
-   if (is_android) {
+   deps = [
+     "//components/lens:lens_mojo",
+     "//ui/events/mojom",
 --- a/chrome/common/chrome_isolated_world_ids.h
 +++ b/chrome/common/chrome_isolated_world_ids.h
-@@ -19,6 +19,9 @@
-   // Isolated world ID for internal Chrome features.
-   ISOLATED_WORLD_ID_CHROME_INTERNAL,
+@@ -25,6 +25,9 @@ enum ChromeIsolatedWorldIDs {
+   // Isolated world ID for Chrome Actor.
+   ISOLATED_WORLD_ID_ACTOR,
  
 +  // Isolated world ID for Helium's cosmetic-filtering runtime.
 +  ISOLATED_WORLD_ID_HELIUM_ADBLOCK,
@@ -278,7 +278,7 @@
 +};
 --- a/chrome/renderer/BUILD.gn
 +++ b/chrome/renderer/BUILD.gn
-@@ -6,6 +6,7 @@
+@@ -6,6 +6,7 @@ import("//build/config/buildflags_paint_preview.gni")
  import("//chrome/common/features.gni")
  import("//chrome/common/request_header_integrity/buildflags.gni")
  import("//components/guest_view/buildflags/buildflags.gni")
@@ -286,7 +286,7 @@
  import("//components/offline_pages/buildflags/features.gni")
  import("//components/optimization_guide/features.gni")
  import("//components/signin/features.gni")
-@@ -256,6 +257,14 @@
+@@ -258,6 +259,14 @@ static_library("renderer") {
      ]
    }
  
@@ -303,7 +303,7 @@
        "plugins/chrome_plugin_placeholder.cc",
 --- a/chrome/renderer/chrome_content_renderer_client.cc
 +++ b/chrome/renderer/chrome_content_renderer_client.cc
-@@ -98,6 +98,7 @@
+@@ -92,6 +92,7 @@
  #include "components/feed/feed_feature_list.h"
  #include "components/grit/components_scaled_resources.h"
  #include "components/guest_view/buildflags/buildflags.h"
@@ -322,7 +322,7 @@
  #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
      BUILDFLAG(IS_CHROMEOS)
  #include "components/webapps/isolated_web_apps/scheme.h"
-@@ -654,6 +659,10 @@
+@@ -655,6 +660,10 @@ void ChromeContentRendererClient::RenderFrameCreated(
        new ChromeRenderFrameObserver(render_frame, web_cache_impl_.get());
    service_manager::BinderRegistry* registry = render_frame_observer->registry();
  
@@ -333,7 +333,7 @@
    new prerender::NoStatePrefetchRenderFrameObserver(render_frame);
  
    auto content_settings_delegate =
-@@ -1486,6 +1495,12 @@
+@@ -1509,6 +1518,12 @@ ChromeContentRendererClient::CreateSpeechRecognitionClient(
  
  void ChromeContentRendererClient::RunScriptsAtDocumentStart(
      content::RenderFrame* render_frame) {

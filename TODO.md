@@ -1,5 +1,5 @@
 Prefix: CHB
-Next: 43
+Next: 45
 
 ### CHB-11 · P1 · bound back-to-back begin frames sent to the browser UI compositor in unthrottled headless
 
@@ -10,12 +10,12 @@ Next: 43
 - **Fix with:** make-it-fast
 - **Effort:** L
 
-### CHB-42 · P1 · the shipped browser is three Chromium milestones behind and nothing notices
+### CHB-42 · P1 · finish the move to Chromium 159 and gate installs on the pin's age
 
 - **Area:** Security
-- **Where:** `config/inputs.lock` and `config/macos.inputs.lock` (Chromium 156.0.8078.79 and 156.0.8078.47), `config/patches/`, consumers `packages/chromium/PKGBUILD.xsh` in laputa and the browser pin in bctl
-- **Problem:** On 2026-12-23 Chromium's stable channel for Linux was 159.0.8154.112 (2026-12-17) and ungoogled-chromium had tagged 159.0.8154.112-1, while every archive here is 156. The Laputa Workstation is meant for daily browsing, so its browser lacks the security fixes of three milestones. No check compares the pin with upstream, and moving it is a manual port with no recorded cost.
-- **Recommendation:** Move the workstation and wayland products to the newest ungoogled-chromium tag, and record in the pull request which local patches needed work and how long the port and build took. Drop or upstream patches that make each move expensive. Then add a read-only check of the pin against the stable channel that fails when a newer stable release is more than 14 days old, run where the fleet already runs scheduled checks. The Workstation install gate should require that check to pass.
+- **Where:** `config/inputs.lock` (`architecture_inputs.arm64`), `config/macos.inputs.lock`, `config/patches/macos-native/`, `scripts/check_freshness.py`, consumers `packages/chromium/PKGBUILD.xsh` in laputa and the browser pin in bctl
+- **Problem:** linux/amd64 is on Chromium 159.0.8154.112. The rest of the browsers are not. `chromium-wayland-release` on arm64 shares the lock, but its musl Rust toolchain archive is built from the revision Chromium 156 pins (`1edd55dc`); the 159 tree pins `96a18bf5` with Crubit `6cdbd6b4`, so `prepare` refuses it. The npm `esbuild` and `typescript` binaries still match. macOS is still on 156.0.8078.47. `scripts/check_freshness.py` fails when the pin misses a stable release more than 14 days old, but nothing runs it yet.
+- **Recommendation:** For arm64, rebuild the musl Rust toolchain with `scripts/build-rust-toolchain.sh`, publish and pin it, then run the build and acceptance on a native arm64 host. For macOS, move `config/macos.inputs.lock` and port `macos-native/` on a Mac. Run the freshness check where the fleet runs scheduled checks, and make the Workstation install gate require it.
 - **Fix with:** none
 - **Effort:** L
 
@@ -61,6 +61,15 @@ Next: 43
 - **Where:** Chromium 156.0.8078.79 `ui/shell_dialogs/shell_dialog_linux.cc` (`CreateSelectFileDialog`), `chrome/browser/file_select_helper.cc`, `chrome/browser/download/download_file_picker.cc`; config/profiles/chromium-desktop-release.gn; config/patches/desktop-no-dbus.patch
 - **Problem:** With GTK, Qt and D-Bus off, `CreateSelectFileDialog` returns null. Clicking a page's file input does nothing, and Save As cancels. Downloads to the default directory still work. An everyday browser needs uploads.
 - **Recommendation:** Pick one of two and qualify it with compositor input in `scripts/desktop_checks.py`: a small Views dialog inside the browser, which adds no library, or a helper program the browser starts, as `platform_util_linux_no_dbus.cc` does for `xdg-open`. The XDG portal needs D-Bus (`libdbus`, 297 KB) and a session bus.
+- **Fix with:** none
+- **Effort:** M
+
+### CHB-43 · P2 · CPU profiling in DevTools crashes the page's renderer on musl
+
+- **Area:** Security
+- **Where:** `config/patch-disposition.json` (alpine `musl-conditional-tkill.patch`), `sandbox/policy/linux/bpf_renderer_policy_linux.cc` and `sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.cc` in the Chromium source
+- **Problem:** V8's CPU profiler signals its threads with `pthread_kill`. musl implements that with `tkill`, which the renderer's seccomp policy rejects, so recording a profile kills the renderer. `chromium-desktop-release` ships DevTools, so its Performance panel is affected. The cause is read from the sources and from Alpine's work item 18482; it has not been reproduced on our builds. Alpine's patch allows `tkill` in a renderer that is PID 1 of its own user and PID namespace, which confines the targets to the renderer's own threads. The move to Chromium 159 left the patch out because it widens the sandbox policy.
+- **Recommendation:** Reproduce the crash on the packaged desktop, then review Alpine's patch: that no renderer can meet the PID 1 condition without a private PID namespace, and that the setuid-sandbox path stays denied. Adopt it only with a test that a renderer can profile and that `tkill` is still refused under the setuid sandbox. Otherwise record the limitation in `docs/linux.md`.
 - **Fix with:** none
 - **Effort:** M
 
@@ -153,6 +162,15 @@ Next: 43
 - **Recommendation:** Rebase the four headless-no-crashpad patches onto Chromium 156 and add them to DESKTOP_PATCHES, drop chrome_crashpad_handler from the desktop's required staged files and Desktop.crashpad, and remove crashpad_http_transport_impl from the profile. Add a Gate D or stage check that fails if chrome_crashpad_handler or a Crashpad initialization path reappears. Bump package_revision, rebuild, and requalify in bctl; update BCTL-111's recommendation to use a debug-symbol build instead of a minidump. Drop Crashpad from CHB-18's candidate list.
 - **Fix with:** none
 - **Effort:** M
+
+### CHB-44 · P3 · the headless profiles no longer prepare
+
+- **Area:** Build
+- **Where:** `scripts/prepare-source-driver.py` (`LOCAL_PATCHES`), `config/patches/headless-*.patch`, `config/patches/devtools-use-bundled-typescript.patch`
+- **Problem:** `headless-debug` and `headless-release` share `config/inputs.lock` with the desktops, but their local patch series was not moved when `fe2308d` moved the pin to Chromium 156: `devtools-use-bundled-typescript.patch` fails to apply there, and the series has not been checked further on 156 or 159. CI builds only the builder image for these profiles, so nothing reports it. Whether anything still uses a headless archive has not been checked.
+- **Recommendation:** Decide whether the headless product still has a user. If it does, port the series, starting from the shared patches the desktops already carry, and run its gates. If not, remove the profiles, their patches and scripts.
+- **Fix with:** dead-code-archaeology
+- **Effort:** L
 
 ### CHB-22 · P4 · Hydrogen's allocator is unguarded and alternatives are unmeasured; keep PartitionAlloc unless a workload shows a large win
 

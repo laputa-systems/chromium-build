@@ -8,18 +8,17 @@
  
  assert(enable_guest_view)
  
-@@ -110,10 +111,8 @@
- 
-     deps = [
+@@ -112,9 +113,7 @@ if (!is_android && enable_extensions) {
+       "//base",
+       "//chrome/browser/content_settings:content_settings_factory",
        "//chrome/browser/extensions:test_support",
 -      "//chrome/browser/printing:test_support",
        "//chrome/browser/profiles:profile",
-       "//chrome/browser/ui",
 -      "//chrome/browser/ui/webui/print_preview",
        "//chrome/test:test_support",
-       "//chrome/test:test_support_ui",
-       "//components/guest_view/browser",
-@@ -129,6 +128,13 @@
+       "//components/content_settings/core/browser",
+       "//components/content_settings/core/common",
+@@ -132,6 +131,13 @@ if (!is_android && enable_extensions) {
        "//net:test_support",
        "//testing/gtest",
      ]
@@ -35,7 +34,7 @@
    source_set("interactive_ui_tests") {
 --- a/chrome/browser/ui/BUILD.gn
 +++ b/chrome/browser/ui/BUILD.gn
-@@ -122,12 +122,15 @@
+@@ -155,12 +155,15 @@ if (!is_android) {
        "//chrome/browser/history",
        "//chrome/browser/lifetime",
        "//chrome/browser/lifetime:termination_notification",
@@ -52,6 +51,35 @@
    }
  
    source_set("intent_picker_tab_helper") {
+--- a/chrome/browser/ui/blocked_content/BUILD.gn
++++ b/chrome/browser/ui/blocked_content/BUILD.gn
+@@ -5,6 +5,7 @@
+ import("//build/config/chromeos/args.gni")
+ import("//build/config/ozone.gni")
+ import("//extensions/buildflags/buildflags.gni")
++import("//printing/buildflags/buildflags.gni")
+ 
+ assert(is_win || is_mac || is_linux || is_chromeos || is_android)
+ 
+@@ -117,7 +118,6 @@ if (!is_android && !is_chromeos_device) {
+     deps = [
+       ":blocked_content",
+       "//chrome/browser/content_settings:content_settings_factory",
+-      "//chrome/browser/printing",
+       "//chrome/browser/search_engines",
+       "//chrome/browser/ui:browser_commands",
+       "//chrome/browser/ui:browser_window_header",
+@@ -131,6 +131,10 @@ if (!is_android && !is_chromeos_device) {
+       "//components/embedder_support",
+       "//components/javascript_dialogs",
+     ]
++
++    if (enable_printing) {
++      deps += [ "//chrome/browser/printing" ]
++    }
+   }
+ }
+ 
 --- a/chrome/browser/ui/browser_manager_service.cc
 +++ b/chrome/browser/ui/browser_manager_service.cc
 @@ -10,7 +10,6 @@
@@ -73,42 +101,18 @@
  BrowserManagerService::BrowserManagerService(Profile* profile)
      : ProfileBrowserCollection(profile) {
    AddObserver(GlobalBrowserCollection::GetInstance()->GetPlatformDelegate());
---- a/chrome/browser/ui/blocked_content/BUILD.gn
-+++ b/chrome/browser/ui/blocked_content/BUILD.gn
-@@ -5,6 +5,7 @@
- import("//build/config/chromeos/args.gni")
- import("//build/config/ozone.gni")
- import("//extensions/buildflags/buildflags.gni")
-+import("//printing/buildflags/buildflags.gni")
- 
- assert(is_win || is_mac || is_linux || is_chromeos || is_android)
- 
-@@ -113,7 +114,6 @@
-     deps = [
-       ":blocked_content",
-       "//chrome/browser/content_settings:content_settings_factory",
--      "//chrome/browser/printing",
-       "//chrome/browser/search_engines",
-       "//chrome/browser/ui:browser_commands",
-       "//chrome/browser/ui:browser_window_header",
-@@ -127,6 +127,10 @@
-       "//components/embedder_support",
-       "//components/javascript_dialogs",
-     ]
-+
-+    if (enable_printing) {
-+      deps += [ "//chrome/browser/printing" ]
-+    }
-   }
- }
- 
 --- a/chrome/test/BUILD.gn
 +++ b/chrome/test/BUILD.gn
-@@ -8504,9 +8504,12 @@
-       "//chrome/browser/ui/views/location_bar:interactive_ui_tests",
-       "//chrome/browser/ui/views/location_bar/cookie_controls:interactive_ui_tests",
-       "//chrome/browser/ui/views/tabs/groups:interactive_ui_tests",
+@@ -3846,7 +3846,6 @@ if (!is_android && !is_chromeos_device) {
+       "//chrome/browser/ui/web_applications:interactive_ui_tests",
+       "//chrome/browser/ui/webui/access_code_cast:interactive_ui_tests",
+       "//chrome/browser/ui/webui/downloads:interactive_ui_tests",
 -      "//chrome/browser/ui/webui/print_preview:interactive_ui_tests",
+       "//chrome/browser/ui/webui/searchbox:interactive_ui_tests",
+       "//chrome/browser/ui/webui/settings:interactive_ui_tests",
+       "//chrome/browser/ui/webui/side_panel/customize_chrome:interactive_ui_tests",
+@@ -3868,6 +3867,10 @@ if (!is_android && !is_chromeos_device) {
+       "//ui/events:events_interactive_ui_tests",
      ]
  
 +    if (enable_print_preview) {
@@ -116,5 +120,5 @@
 +    }
 +
      if (!is_chrome_for_testing) {
-       deps += [
-         "//chrome/browser/search_engine_choice",
+       deps += [ "//chrome/browser/search_engine_choice:interactive_ui_tests" ]
+     }

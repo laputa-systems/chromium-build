@@ -88,7 +88,7 @@ use_official_google_api_keys = false
 use_unofficial_version_number = false
 optimize_webui = false
 
-v8_use_metagen_instance_types = false
+v8_use_metagen = false
 enable_native_adblock = true
 enable_screen_ai_service = false
 enable_background_mode = false
