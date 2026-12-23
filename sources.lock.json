@@ -3095,6 +3095,17 @@
       "lock": "config/helium.packages.amd64.lock"
     },
     {
+      "name": "helium/builder_apks/amd64/patchelf-0.18.0-r3",
+      "version": "0.18.0-r3",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/patchelf-0.18.0-r3.apk",
+      "sha256": "76231dd6886d9ad1b885340b41327ce74f840fd70c6b7b8ee013d4191314012d",
+      "sha512": "6c607f8fa89a44ece1e577a856c1c57a7efcb2e58878a1439b4111526c162b07cbcecc493d31eaa3890c93fd2ac869ca7d442c224807459f1e74fd5e9342e2c4",
+      "size": 72721,
+      "role": "toolchain",
+      "target": "x86_64-unknown-linux-musl",
+      "lock": "config/helium.packages.amd64.lock"
+    },
+    {
       "name": "helium/builder_apks/amd64/pcre2-10.49-r0",
       "version": "10.49-r0",
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/pcre2-10.49-r0.apk",
@@ -6522,6 +6533,17 @@
       "sha256": "87a3de430e522c432e4f09b2788a68d3240972d28a9484077724bf5950568a27",
       "sha512": "782e7c857f5859c4a7c6e2d22325e1432e4e125672b3b5a7c7a3ca8c46d266a5347335d4670aceb95d49f770a4d8fa496e4099b210b8b8e501c27d51a35ceb6c",
       "size": 70822,
+      "role": "toolchain",
+      "target": "aarch64-unknown-linux-musl",
+      "lock": "config/helium.packages.arm64.lock"
+    },
+    {
+      "name": "helium/builder_apks/arm64/patchelf-0.18.0-r3",
+      "version": "0.18.0-r3",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/patchelf-0.18.0-r3.apk",
+      "sha256": "e7af9728c48ab77f0dc49bb58f5cc04a245537a70ec5581ede4007143137f325",
+      "sha512": "54785c863b3ccde27c40ae7e5f8bf9bc0a631f9d2cc99c49ab41cac1c1f7d5f49f3ef29f176e462b6dd42dd954cbe1d37813ca46a61ebd77bd0bc4d8f9b0a606",
+      "size": 73962,
       "role": "toolchain",
       "target": "aarch64-unknown-linux-musl",
       "lock": "config/helium.packages.arm64.lock"
@@ -13905,6 +13927,17 @@
       "lock": "config/packages.wayland.amd64.lock"
     },
     {
+      "name": "wayland/builder_apks/amd64/patchelf-0.18.0-r3",
+      "version": "0.18.0-r3",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/patchelf-0.18.0-r3.apk",
+      "sha256": "76231dd6886d9ad1b885340b41327ce74f840fd70c6b7b8ee013d4191314012d",
+      "sha512": "6c607f8fa89a44ece1e577a856c1c57a7efcb2e58878a1439b4111526c162b07cbcecc493d31eaa3890c93fd2ac869ca7d442c224807459f1e74fd5e9342e2c4",
+      "size": 72721,
+      "role": "toolchain",
+      "target": "x86_64-unknown-linux-musl",
+      "lock": "config/packages.wayland.amd64.lock"
+    },
+    {
       "name": "wayland/builder_apks/amd64/pcre2-10.49-r0",
       "version": "10.49-r0",
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/pcre2-10.49-r0.apk",
@@ -17376,6 +17409,17 @@
       "sha256": "87a3de430e522c432e4f09b2788a68d3240972d28a9484077724bf5950568a27",
       "sha512": "782e7c857f5859c4a7c6e2d22325e1432e4e125672b3b5a7c7a3ca8c46d266a5347335d4670aceb95d49f770a4d8fa496e4099b210b8b8e501c27d51a35ceb6c",
       "size": 70822,
+      "role": "toolchain",
+      "target": "aarch64-unknown-linux-musl",
+      "lock": "config/packages.wayland.arm64.lock"
+    },
+    {
+      "name": "wayland/builder_apks/arm64/patchelf-0.18.0-r3",
+      "version": "0.18.0-r3",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/patchelf-0.18.0-r3.apk",
+      "sha256": "e7af9728c48ab77f0dc49bb58f5cc04a245537a70ec5581ede4007143137f325",
+      "sha512": "54785c863b3ccde27c40ae7e5f8bf9bc0a631f9d2cc99c49ab41cac1c1f7d5f49f3ef29f176e462b6dd42dd954cbe1d37813ca46a61ebd77bd0bc4d8f9b0a606",
+      "size": 73962,
       "role": "toolchain",
       "target": "aarch64-unknown-linux-musl",
       "lock": "config/packages.wayland.arm64.lock"

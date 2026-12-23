@@ -289,9 +289,9 @@ it seeds the Mesa, Wayland, and NSS libraries and closes the system FFmpeg
 libraries; their `libstdc++.so.6` and `libgcc_s.so.1` dependencies are allowed
 only below the FFmpeg roots. On arm64 it seeds only the pure NSS modules;
 bundled FFmpeg, ANGLE, and SwiftShader come from the Chromium output. VA-API is
-loaded from the host on amd64 and is not part of the staged closure. AMD64
-staging and packaging use the pinned Alpine `patchelf` package from the build
-image (`config/packages.amd64.lock` records `patchelf=0.18.0-r3`) to set
+loaded from the host on amd64 and is not part of the staged closure. Staging
+and packaging use the Alpine `patchelf` package pinned in the builder's package
+lock to set
 `DT_RUNPATH` before either manifest is written: `$ORIGIN/lib` on each
 executable at the bundle root and on root-level shared objects that need bundled
 libraries, and `$ORIGIN` on every ELF under `lib/`. The audit recursively rejects

@@ -1,7 +1,7 @@
 {
   "architecture": "amd64",
   "base_release": "3.24.2",
-  "manifest_sha256": "8d63b759d7f0924efcaf81adba279493fed96111ae6510bdc891ba0117ecc771",
+  "manifest_sha256": "dffccc5931619de61afca268894df72c27fae65a8a215ebdc8d3662dd676c82c",
   "repositories": [
     "https://dl-cdn.alpinelinux.org/alpine/v3.24/main",
     "https://dl-cdn.alpinelinux.org/alpine/v3.24/community"
@@ -261,6 +261,7 @@
     "orc-0.4.41-r0",
     "pango-1.57.1-r0",
     "patch-2.8.1-r0",
+    "patchelf-0.18.0-r3",
     "pcre2-10.49-r0",
     "pcre2-dev-10.49-r0",
     "perl-5.42.3-r0",
@@ -378,6 +379,7 @@
     "nss-dev=3.133-r0",
     "nss-tools=3.133-r0",
     "patch=2.8.1-r0",
+    "patchelf=0.18.0-r3",
     "perl=5.42.3-r0",
     "pkgconf=2.5.1-r0",
     "py3-pillow=12.2.0-r0",
@@ -2089,6 +2091,13 @@
       "sha256": "9ea3be7dca8efce2031dbf3f885a54ad75515f2afe9a19e238d79e2ffbbe4240",
       "size": 69631,
       "version": "2.8.1-r0"
+    },
+    "patchelf-0.18.0-r3": {
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/patchelf-0.18.0-r3.apk",
+      "sha512": "6c607f8fa89a44ece1e577a856c1c57a7efcb2e58878a1439b4111526c162b07cbcecc493d31eaa3890c93fd2ac869ca7d442c224807459f1e74fd5e9342e2c4",
+      "sha256": "76231dd6886d9ad1b885340b41327ce74f840fd70c6b7b8ee013d4191314012d",
+      "size": 72721,
+      "version": "0.18.0-r3"
     },
     "pcre2-10.49-r0": {
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/pcre2-10.49-r0.apk",
