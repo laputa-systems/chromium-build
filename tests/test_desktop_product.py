@@ -63,11 +63,16 @@ class DesktopProductTests(unittest.TestCase):
         with self.assertRaisesRegex(ScriptFailure, "amd64 only"):
             linux_product.resolve("chromium", "arm64", "chromium-desktop-release", ROOT)
 
-    def test_workstation_keeps_every_desktop_patch_but_the_devtools_removal(self):
+    def test_workstation_changes_only_its_own_patches(self):
         appliance = PREPARE["desktop_patches"]("chromium-wayland-release")
         workstation = PREPARE["desktop_patches"]("chromium-desktop-release")
         self.assertEqual([name for name in appliance if name not in workstation], ["desktop-no-devtools-frontend.patch"])
-        self.assertEqual([name for name in workstation if name not in appliance], [])
+        self.assertEqual(
+            [name for name in workstation if name not in appliance],
+            ["desktop-views-omnibox-popup.patch", "adblock-prebuilt-engine.patch"],
+        )
+        for name in workstation:
+            self.assertTrue((ROOT / "config/patches" / name).is_file(), name)
 
     def test_loose_devtools_inputs_are_not_staged(self):
         loose = "gen/third_party/devtools-frontend/src/front_end/Tests.js"
@@ -79,9 +84,31 @@ class DesktopProductTests(unittest.TestCase):
             (out / loose).write_text("export {};\n", encoding="utf-8")
             deps.write_text(f"chrome\nlocales/en-US.pak\n{loose}\n", encoding="utf-8")
             desktop = linux_product.desktop("chromium", "chromium-desktop-release")
+            with self.assertRaises(FileNotFoundError):
+                STAGE["collect_helium_files"](out / "chrome", deps, source, desktop)
+            for name in linux_product.PREBUILT_ADBLOCK_ENGINE:
+                (out / name).parent.mkdir(parents=True, exist_ok=True)
+                (out / name).write_bytes(b"engine")
             files, _, omitted = STAGE["collect_helium_files"](out / "chrome", deps, source, desktop)
+        self.assertLessEqual(set(linux_product.PREBUILT_ADBLOCK_ENGINE), {str(path) for path in files})
         self.assertNotIn(loose, {str(path) for path in files})
         self.assertIn({"path": "gen/third_party/devtools-frontend", "reason": "packed in resources.pak"}, omitted)
+
+    def test_symbols_are_archived_beside_the_package(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            symbols = root / "stage-symbols"
+            symbols.mkdir()
+            (symbols / "chrome.debug").write_bytes(b"symbols")
+            entry = {"path": "chrome.debug", "size": 7, "sha256": PACKAGE["digest"](symbols / "chrome.debug")}
+            manifest = {"symbols": [entry]}
+            record = PACKAGE["package_symbols"](root / "stage", manifest, "chromium-desktop-1-r2", root / "artifacts")
+            archive = root / "artifacts/chromium-desktop-1-r2.symbols.tar.xz"
+            self.assertEqual(record["archive"], archive.name)
+            self.assertEqual(record["sha256"], PACKAGE["digest"](archive))
+            (symbols / "chrome.debug").write_bytes(b"changed")
+            with self.assertRaisesRegex(RuntimeError, "symbols are missing or changed"):
+                PACKAGE["package_symbols"](root / "stage", manifest, "chromium-desktop-1-r2", root / "artifacts")
 
     def test_workstation_leaves_mesa_to_the_system(self):
         self.assertFalse(set(STAGE["MESA_SEEDS"]) & set(STAGE["system_seeds"]("amd64", bundle_mesa=False)))

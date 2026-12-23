@@ -37,6 +37,7 @@ from desktop_checks import (
     NET_LOG_IDLE_SECONDS,
     VirtualPointer,
     check_net_log,
+    hidden_webui,
     run_desktop_checks,
     write_alsa_config,
 )
@@ -425,6 +426,69 @@ def run_headless(args: argparse.Namespace, output: Path, environment: dict[str, 
         args.headless_result = result
 
 
+BLOCKED_URL = "https://www.google-analytics.com/collect"
+ADBLOCK_READY_SECONDS = 30.0
+
+
+def profile_engine_after_blocking(browser: Path, output: Path, environment: dict[str, str], fixture: Path) -> bool:
+    """Start a new profile, wait until it blocks an ad, and return whether it had to compile its own engine."""
+    profile = Path(tempfile.mkdtemp(prefix="adblock-profile-", dir=output))
+    log_path = output / "test-fast-adblock.log"
+    server = serve_fixtures(fixture.parent)
+    process = None
+    connection = None
+    try:
+        command = [str(browser), "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={profile / 'user-data'}", "about:blank"]
+        with log_path.open("w", encoding="utf-8") as log:
+            process = subprocess.Popen(command, env=headless_environment_for(environment, profile), stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+        record_process_group(process, os.getpgid(process.pid))
+        port = urllib.parse.urlparse(wait_devtools_line(log_path, process, 30)).port
+        request = urllib.request.Request(f"http://127.0.0.1:{port}/json/new?about:blank", method="PUT")
+        with urllib.request.urlopen(request, timeout=10) as response:
+            connection = CdpConnection(WebSocket(json.load(response)["webSocketDebuggerUrl"]))
+        navigate(connection, f"http://127.0.0.1:{server.server_address[1]}/{fixture.name}")
+        connection.call("Network.enable")
+        deadline = time.monotonic() + ADBLOCK_READY_SECONDS
+        while True:
+            connection.call("Runtime.evaluate", {"expression": f"fetch({json.dumps(BLOCKED_URL)}).catch(() => 0)", "awaitPromise": True})
+            failures = [event["params"].get("errorText") for event in connection.events if event.get("method") == "Network.loadingFailed"]
+            if "net::ERR_BLOCKED_BY_CLIENT" in failures:
+                break
+            if time.monotonic() > deadline:
+                raise RuntimeError(f"a new profile never blocked {BLOCKED_URL}: {failures[-3:]}")
+            time.sleep(0.1)
+        return (profile / "user-data/Default/AdBlock/engine.bin").is_file()
+    finally:
+        if connection is not None:
+            connection.close()
+        if process is not None:
+            terminate_process(process)
+        server.shutdown()
+        shutil.rmtree(profile, ignore_errors=True)
+
+
+def check_prebuilt_engine(browser: Path, output: Path, environment: dict[str, str], fixture: Path) -> JsonObject:
+    """Prove that a new profile uses the shipped engine, and parses the lists when that engine is damaged or stale."""
+    if profile_engine_after_blocking(browser, output, environment, fixture):
+        raise RuntimeError("a new profile compiled the filter lists instead of using the shipped engine")
+    with tempfile.TemporaryDirectory(prefix="adblock-bundle-", dir=output) as directory:
+        bundle = Path(directory) / "browser"
+        shutil.copytree(browser.parent, bundle)
+        engine = bundle / linux_product.PREBUILT_ADBLOCK_ENGINE[0]
+        manifest = bundle / linux_product.PREBUILT_ADBLOCK_ENGINE[1]
+        intact = engine.read_bytes()
+        middle = len(intact) // 2
+        engine.write_bytes(intact[:middle] + bytes([intact[middle] ^ 0xFF]) + intact[middle + 1 :])
+        damaged = profile_engine_after_blocking(bundle / browser.name, output, environment, fixture)
+        engine.write_bytes(intact)
+        record = json.loads(manifest.read_text(encoding="utf-8"))
+        manifest.write_text(json.dumps({**record, "fingerprint": "0" * 64}), encoding="utf-8")
+        stale = profile_engine_after_blocking(bundle / browser.name, output, environment, fixture)
+    if not damaged or not stale:
+        raise RuntimeError(f"an unusable shipped engine was not replaced: damaged {damaged}, stale {stale}")
+    return {"shipped_engine_bytes": len(intact), "damaged_falls_back": damaged, "stale_falls_back": stale}
+
+
 def chromium_version(lock: JsonObject) -> tuple[str, str]:
     return lock["product"]["version"], lock["chromium"]["version"]
 
@@ -492,6 +556,9 @@ def run(args: argparse.Namespace) -> int:
             report["status"] = "complete"
             report["scope"] = "headless"
             return 0
+        bundled = any((args.helium.parent / name).is_file() for name in ("package-manifest.json", "runtime-manifest.json"))
+        if workstation and bundled:
+            desktop_report["adblock_engine"] = check_prebuilt_engine(args.helium, output, headless_environment, args.fixture)
         fixture = HeadlessSway(
             output,
             "sway",
@@ -581,6 +648,9 @@ def run(args: argparse.Namespace) -> int:
         sandbox = sandbox_observations(browser_connection)
         if workstation:
             assert pointer is not None
+            hidden = hidden_webui(browser_connection)
+            if hidden:
+                raise RuntimeError(f"browser UI pages loaded without being opened: {hidden}")
             desktop_report.update(
                 run_desktop_checks(args, fixture, pointer, window, debug_port, window_data["name"], output, alsa_capture)
             )

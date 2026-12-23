@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Iterable
 from pathlib import Path, PurePosixPath
 
 import linux_product
@@ -362,7 +363,7 @@ def collect_helium_files(
         if relative.is_relative_to(LOOSE_DEVTOOLS):
             continue
         add_file(files, relative, out / relative, allowed)
-    required = (desktop.executable, desktop.crashpad, *HELIUM_REQUIRED[2:])
+    required = (desktop.executable, desktop.crashpad, *HELIUM_REQUIRED[2:], *desktop.extra_required)
     for name in required:
         add_file(files, PurePosixPath(name), out / name, allowed)
     for name in HELIUM_OPTIONAL:
@@ -389,6 +390,25 @@ def collect_helium_files(
     return files, generated, omitted
 
 
+def symbols_directory(stage: Path) -> Path:
+    return stage.with_name(f"{stage.name}-symbols")
+
+
+def strip_built_files(stage: Path, built: Iterable[PurePosixPath], symbols: Path) -> list[dict[str, object]]:
+    """Strip the build's own ELF files, except the sandbox helper, whose link evidence pins its bytes."""
+    entries: list[dict[str, object]] = []
+    for relative in sorted(built):
+        path = stage / relative
+        if path.name == "chrome_sandbox" or not linux_runtime.is_elf(path):
+            continue
+        target = symbols / f"{relative}.debug"
+        linux_runtime.separate_symbols(path, target)
+        entries.append(
+            {"path": target.relative_to(symbols).as_posix(), "size": target.stat().st_size, "sha256": digest(target)}
+        )
+    return entries
+
+
 def stage_helium(chrome: Path, output: Path, runtime_deps: Path, source_root: Path, desktop: linux_product.Desktop | None = None) -> None:
     desktop = desktop or linux_product.desktop("helium", "helium-wayland-release")
     assert desktop is not None
@@ -397,6 +417,8 @@ def stage_helium(chrome: Path, output: Path, runtime_deps: Path, source_root: Pa
     files, generated, omitted = collect_helium_files(chrome, runtime_deps, source_root, desktop)
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = Path(tempfile.mkdtemp(prefix=f".{output.name}.", dir=output.parent))
+    symbols_output = symbols_directory(output)
+    symbols_temporary = Path(tempfile.mkdtemp(prefix=f".{symbols_output.name}.", dir=output.parent))
     try:
         temporary.chmod(0o755)
         for destination, source in files.items():
@@ -407,6 +429,7 @@ def stage_helium(chrome: Path, output: Path, runtime_deps: Path, source_root: Pa
             target = temporary / destination
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
+        symbols = strip_built_files(temporary, files, symbols_temporary) if desktop.separate_symbols else []
         libraries = copy_system_closure(temporary, architecture, desktop.executable, desktop.system_mesa)
         linux_runtime.apply_runpaths(temporary)
         browser = linux_runtime.inspect_elf(temporary / desktop.executable, temporary)
@@ -439,6 +462,7 @@ def stage_helium(chrome: Path, output: Path, runtime_deps: Path, source_root: Pa
             "audit": audit,
             "bundled_system_libraries": libraries,
             "omitted": omitted,
+            **({"symbols": symbols} if desktop.separate_symbols else {}),
             "files": [
                 {
                     "path": path.relative_to(temporary).as_posix(),
@@ -450,12 +474,17 @@ def stage_helium(chrome: Path, output: Path, runtime_deps: Path, source_root: Pa
             ],
         }
         (temporary / "runtime-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        shutil.rmtree(symbols_output, ignore_errors=True)
+        if desktop.separate_symbols:
+            os.replace(symbols_temporary, symbols_output)
         if output.exists():
             shutil.rmtree(output)
         os.replace(temporary, output)
     except BaseException:
         shutil.rmtree(temporary, ignore_errors=True)
         raise
+    finally:
+        shutil.rmtree(symbols_temporary, ignore_errors=True)
     print(f"stage-runtime: staged {len(files) + len(generated)} files and {len(libraries)} libraries at {output}")
 
 

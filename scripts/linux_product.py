@@ -18,6 +18,10 @@ PRODUCTS = ("chromium", "helium")
 APPLIANCE_PROFILE = "chromium-wayland-release"
 WORKSTATION_PROFILE = "chromium-desktop-release"
 WORKSTATION_ARCHIVE = "chromium-desktop"
+PREBUILT_ADBLOCK_ENGINE = (
+    "resources/helium_adblock/engine/engine.bin",
+    "resources/helium_adblock/engine/generation.json",
+)
 CHROMIUM_DESKTOP_PROFILES = (APPLIANCE_PROFILE, WORKSTATION_PROFILE)
 PROFILES = {
     "chromium": ("headless-debug", "headless-release", *CHROMIUM_DESKTOP_PROFILES),
@@ -62,6 +66,8 @@ class Desktop:
     archive: str
     package_revision: int | None = None
     system_mesa: bool = False
+    separate_symbols: bool = False
+    extra_required: tuple[str, ...] = ()
 
 
 def desktop(product: str, profile: str) -> Desktop | None:
@@ -70,7 +76,7 @@ def desktop(product: str, profile: str) -> Desktop | None:
     if product == "chromium" and profile == "chromium-wayland-release":
         return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock", "chromium")
     if product == "chromium" and profile == WORKSTATION_PROFILE:
-        return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock", WORKSTATION_ARCHIVE, 1, system_mesa=True)
+        return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock", WORKSTATION_ARCHIVE, 2, system_mesa=True, separate_symbols=True, extra_required=PREBUILT_ADBLOCK_ENGINE)
     return None
 
 

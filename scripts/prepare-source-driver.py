@@ -194,11 +194,16 @@ DESKTOP_PATCHES = (
 
 
 WORKSTATION_OMITTED_PATCHES = frozenset({"desktop-no-devtools-frontend.patch"})
+WORKSTATION_PATCHES = (
+    "desktop-views-omnibox-popup.patch",
+    "adblock-prebuilt-engine.patch",
+)
 
 
 def desktop_patches(profile: str | None) -> tuple[str, ...]:
     if profile == linux_product.WORKSTATION_PROFILE:
-        return tuple(name for name in DESKTOP_PATCHES if name not in WORKSTATION_OMITTED_PATCHES)
+        shared = tuple(name for name in DESKTOP_PATCHES if name not in WORKSTATION_OMITTED_PATCHES)
+        return shared + WORKSTATION_PATCHES
     return DESKTOP_PATCHES
 
 
