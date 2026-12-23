@@ -48,8 +48,7 @@ def headless_renderers_sandboxed(renderers: object) -> bool:
     )
 
 
-def headless_checks(headless: JsonObject, desktop: linux_product.Desktop | None = None) -> dict[str, bool]:
-    desktop = desktop or runtime_install.desktop_for("helium")
+def headless_checks(headless: JsonObject, desktop: linux_product.Desktop) -> dict[str, bool]:
     version_info = section(headless, "version_info")
     headless_exit = section(headless, "exit")
     return {
@@ -78,8 +77,7 @@ def workstation_checks(report: JsonObject) -> dict[str, bool]:
     }
 
 
-def report_checks(report: JsonObject, desktop: linux_product.Desktop | None = None) -> dict[str, bool]:
-    desktop = desktop or runtime_install.desktop_for("helium")
+def report_checks(report: JsonObject, desktop: linux_product.Desktop) -> dict[str, bool]:
     renderers = section(report, "sandbox").get("renderers")
     headless = section(report, "headless")
     headless_version = section(headless, "version_info")
@@ -104,8 +102,7 @@ def report_checks(report: JsonObject, desktop: linux_product.Desktop | None = No
     return checks
 
 
-def host_headless_checks(report: JsonObject, product_version: str, desktop: linux_product.Desktop | None = None) -> dict[str, bool]:
-    desktop = desktop or runtime_install.desktop_for("helium")
+def host_headless_checks(report: JsonObject, product_version: str, desktop: linux_product.Desktop) -> dict[str, bool]:
     if report.get("status") != "complete" or report.get("product") != desktop.name or report.get("scope") != "headless":
         raise runtime_install.InstallError(f"host headless report is not a complete {desktop.name.capitalize()} headless result")
     if report.get("product_version") != product_version:
@@ -134,7 +131,7 @@ def host_headless_checks(report: JsonObject, product_version: str, desktop: linu
 def read_manifest(archive: Path) -> JsonObject:
     archive_digest = runtime_install.sidecar_digest(archive)
     root_name = archive.name.removesuffix(".tar.xz")
-    with tempfile.TemporaryDirectory(prefix="helium-qualify-", dir=os.environ.get("TMPDIR") or None) as directory:
+    with tempfile.TemporaryDirectory(prefix="chromium-qualify-", dir=os.environ.get("TMPDIR") or None) as directory:
         root = Path(directory) / root_name
         root.mkdir()
         with tarfile.open(archive, "r:xz") as bundle:
@@ -170,7 +167,7 @@ def main() -> int:
     parser.add_argument("--helper-source-revision", help="expected full build-source Git revision")
     parser.add_argument("--static-elf-verifier", type=Path, help="local canonical Stuff verify-static-elf")
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--host-headless-report", type=Path, help="helium_test_fast.py --headless-only result from the extracted archive on a host")
+    parser.add_argument("--host-headless-report", type=Path, help="desktop_test_fast.py --headless-only result from the extracted archive on a host")
     args = parser.parse_args()
     if args.verify_static_helpers is not None:
         if not (args.helper_architecture and args.helper_source_revision and args.static_elf_verifier):

@@ -94,7 +94,7 @@ class ReleaseNoticesTests(unittest.TestCase):
                     if path.is_file():
                         add(archive, f"chromium-build/{path.relative_to(self.root)}", path.read_bytes())
         lock = self.root / "config/inputs.lock"
-        product = Product("chromium", "amd64", PROFILE, "1", None, "", "", "", lock, self.root / "config/packages.lock", lock, lock, lock, "chrome", "", "")
+        product = Product("chromium", "amd64", PROFILE, "1", "", "", "", lock, self.root / "config/packages.lock", lock, lock, lock, "chrome", "")
 
         def archive_source(directory: Path, name: str) -> Path:
             shutil.copytree(directory, self.base / "source")

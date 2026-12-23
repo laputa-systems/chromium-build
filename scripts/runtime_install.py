@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify and install a Helium archive without Docker or build state."""
+"""Verify and install a Chromium desktop archive without Docker or build state."""
 
 from __future__ import annotations
 
@@ -177,7 +177,7 @@ def verified_archive(archive: Path):
     archive_digest = sidecar_digest(archive)
     report = acceptance(archive, archive_digest)
     root_name = report.get("archive_root") or archive.name.removesuffix(".tar.xz")
-    with tempfile.TemporaryDirectory(prefix="helium-verify-", dir=os.environ.get("TMPDIR") or None) as directory:
+    with tempfile.TemporaryDirectory(prefix="chromium-verify-", dir=os.environ.get("TMPDIR") or None) as directory:
         root = Path(directory) / root_name
         root.mkdir()
         names = set()
@@ -230,7 +230,7 @@ def validate_previous(path: Path, versions: Path) -> None:
         raise InstallError(f"previous slot is not a managed symlink: {path}")
 
 
-def validate_launcher(path: Path, prefix: Path, launcher: str = "helium-wrapper") -> None:
+def validate_launcher(path: Path, prefix: Path, launcher: str) -> None:
     if path.is_symlink():
         target = path.resolve()
         expected = (prefix / launcher).resolve()
@@ -417,7 +417,7 @@ def main() -> int:
         if not args.rollback and args.archive is None:
             raise InstallError("--archive is required unless --rollback is selected")
         home = args.home
-        product = acceptance(args.archive, sidecar_digest(args.archive))["product"] if args.archive else os.environ.get("CHROMIUM_PRODUCT", "helium")
+        product = acceptance(args.archive, sidecar_digest(args.archive))["product"] if args.archive else os.environ.get("CHROMIUM_PRODUCT", "chromium")
         desktop = desktop_for(product)
         prefix = args.prefix or home / f".local/opt/{desktop.name}-wayland-release"
         bin_dir = args.bin_dir or home / ".local/bin"

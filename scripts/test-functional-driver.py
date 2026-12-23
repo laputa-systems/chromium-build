@@ -39,31 +39,35 @@ def main() -> None:
     os.environ["CHROMIUM_TEST_TMPDIR"] = str(test_tmp)
     desktop = linux_product.desktop(product, profile)
     if desktop:
-        run(["python3", "-m", "unittest", "discover", "-s", str(root / "tests"), "-p", "test_helium_*.py"])
+        run(["python3", "-m", "unittest", "discover", "-s", str(root / "tests"), "-p", "test_desktop_*.py"])
         staged_chrome = os.environ.get("CHROMIUM_TEST_CHROME")
         if staged_chrome:
             chrome = staged_chrome
-            require_file(Path(chrome), "staged Helium is missing")
+            require_file(Path(chrome), "staged browser is missing")
         else:
             chrome = run(["python3", str(root / "scripts/resolve-output.py"), str(out), "//chrome:chrome"], capture_output=True).stdout.strip()
             if not chrome:
-                raise ScriptFailure("cannot resolve Helium")
+                raise ScriptFailure("cannot resolve the desktop browser")
         output.mkdir(parents=True, exist_ok=True)
         output.chmod(0o777)
-        for name in ("test-fast.json", "fast-screenshot.png", "fast-compositor.png", "test-fast-helium.log"):
+        for name in ("test-fast.json", "fast-screenshot.png", "fast-compositor.png", "test-fast-browser.log"):
             (output / name).unlink(missing_ok=True)
         command = [
             "python3",
-            str(root / "scripts/helium_test_fast.py"),
-            "--helium",
+            str(root / "scripts/desktop_test_fast.py"),
+            "--chrome",
             chrome,
             "--fixtures",
             str(root / "tests/fixtures"),
             "--output",
             str(output),
+            "--product",
+            product,
+            "--profile",
+            profile,
+            "--inputs-lock",
+            str(root / desktop.inputs),
         ]
-        if product == "chromium":
-            command.extend(["--product", product, "--profile", profile, "--inputs-lock", str(root / desktop.inputs)])
         if os.geteuid() == 0 and shutil.which("su"):
             command = ["su", "chromium", "-s", "/bin/sh", "-c", "exec " + " ".join(subprocess.list2cmdline([item]) for item in command)]
         run(command, timeout=timeout)

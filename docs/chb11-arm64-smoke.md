@@ -1,5 +1,8 @@
 # CHB-11 arm64 builder and cache smoke
 
+This record is from the retired Helium product. Its commands run at the commits
+it names, not at the current head.
+
 The arm64 builder image builds successfully, and its C and C++ compiler
 cache survives container recreation. The full arm64 build, staged
 acceptance and package ran on 2026-11-16 after this smoke. No macOS

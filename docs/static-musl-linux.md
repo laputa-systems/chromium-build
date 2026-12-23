@@ -4,7 +4,8 @@ Producer review baseline `62511048` on `master`. The
 [Stuff policy at `60d43257`](https://github.com/laputa-systems/stuff/blob/60d43257748adcb05253d72cba85b65e1f031034/docs/policy-development.md#static-musl-for-owned-linux-builds)
 requires static musl for every shipped Linux executable, including helpers and
 private builds. Shared modules have their own runtime ABI and dependency-closure
-obligation. This review covers Chromium and Helium producer code. The
+obligation. This review covered the Chromium producer and the Helium producer, which
+this repository has since retired. The
 [extensions research campaign](https://github.com/joshuarli/extensions/blob/campaign/research-cloud/docs/roadmap.md#sequence)
 owns R3 and the Onefile capture adapter. The producer can use its existing
 Onefile interface for acceptance. At review time, GitHub listed zero open PRs,
@@ -13,7 +14,7 @@ worktree. Maintainer-local lanes were outside the available inventory.
 
 ## Packaged evidence
 
-The newest publicly listed browser packages are the two Helium r6 amd64
+At review time the newest publicly listed browser packages were the two Helium r6 amd64
 prereleases. Their identically named `helium-0.20.3.1-r6-linux-x86_64-musl.tar.xz`
 assets have different archive digests. Both matched their SHA-256 sidecars and
 acceptance receipts. `readelf -W -h -l -d` over the archive members found 130
@@ -40,8 +41,7 @@ headless behavior checks. Executed linker traces and response files for those
 released binaries were unavailable. The ELF headers already disqualify all
 three executables under the pinned Stuff verifier.
 
-Current producer locks name [Helium r9](helium-adblock-rust.md#on-by-default-package-revision-9-2026-11-18)
-and Chromium 156.0.8078.79 r2. Producer releases and Actions artifacts did not
+The producer locks then named Helium r9 and Chromium 156.0.8078.79 r2. Producer releases and Actions artifacts did not
 expose these standalone archives. The r9 receipts give SHA-256 `f832b3f39022a37c24fc9c1b3b3fc3df4b666c8fc20aeca405d706c66a1da799`
 for amd64 and `ef2b1831f655ae97c66df47e54b04178da40137cf857d1461ef215ecc9c19de6`
 for arm64. The [bctl Hydrogen r2 receipt](https://github.com/joshuarli/bctl/blob/8d1c4200/tests/qualification/results/2026-11-22-release-candidate/README.md#tuple)
@@ -73,9 +73,8 @@ bytes establish the public release's linkage only.
    PartitionAlloc and the existing sandbox and re-exec paths.
 3. **Migrate the browser's native dependency graph.** Use
    `chromium-wayland-release` first for the Chromium/Hydrogen desktop graph.
-   Its prepared FFmpeg is already bundled statically. The Helium amd64 and
-   older Chromium headless system FFmpeg paths still need their own audited
-   closure. Select pinned PIC archives explicitly for direct dependencies and
+   Its prepared FFmpeg is already bundled statically. The Chromium headless system
+   FFmpeg path still needs its own audited closure. Select pinned PIC archives explicitly for direct dependencies and
    resolve their private link dependencies against the same target sysroot.
    Preserve ICU data, locale packs, fonts, V8 resources and Ozone behavior.
    Test each runtime-loaded edge below before promoting a static browser.

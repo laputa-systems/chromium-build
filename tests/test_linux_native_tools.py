@@ -1,12 +1,10 @@
 """arm64 preparation leaves no foreign-architecture or glibc host binaries behind."""
 
-import runpy
 import tempfile
 import unittest
 from pathlib import Path
 
-PREPARE = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/prepare-helium.py"))
-REMOVE_FOREIGN_HOST_BINARIES = PREPARE["remove_foreign_host_binaries"]
+import linux_native_tools
 
 
 def elf(machine: int) -> bytes:
@@ -29,7 +27,7 @@ class RemoveForeignHostBinariesTest(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(content)
 
-            report = REMOVE_FOREIGN_HOST_BINARIES(source, "arm64")
+            report = linux_native_tools.remove_foreign_host_binaries(source, "arm64")
 
             remaining = sorted(str(path.relative_to(source)) for path in source.rglob("*") if path.is_file())
             self.assertEqual(

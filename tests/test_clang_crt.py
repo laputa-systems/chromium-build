@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 
-class HeliumCrtTest(unittest.TestCase):
+class ClangCrtTest(unittest.TestCase):
     def test_alpine_target_uses_pinned_musl_startup_objects(self):
         llvm = Path('/opt/chromium-llvm')
         with tempfile.TemporaryDirectory(dir=os.environ['TMPDIR']) as directory:

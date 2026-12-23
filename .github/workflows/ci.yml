@@ -65,13 +65,13 @@ jobs:
         include:
           - runner: ubuntu-26.04-arm
             arch: arm64
-            product: helium
+            profile: chromium-wayland-release
           - runner: ubuntu-26.04
             arch: amd64
-            product: helium
+            profile: chromium-wayland-release
           - runner: ubuntu-26.04
             arch: amd64
-            product: chromium
+            profile: headless-release
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     permissions:
@@ -80,5 +80,5 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - run: CHROMIUM_BUILDER_IMAGE=controller-tests ./chromium-build --product ${{ matrix.product }} --platform linux --arch ${{ matrix.arch }} image
+      - run: CHROMIUM_BUILDER_IMAGE=controller-tests ./chromium-build --profile ${{ matrix.profile }} --platform linux --arch ${{ matrix.arch }} image
       - run: make test-ci IMAGE=controller-tests

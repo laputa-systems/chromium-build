@@ -128,8 +128,8 @@ DESKTOP_PATCHES = (
     "desktop-no-private-verification-tokens-protocol-156.patch",
     "desktop-no-pdf-browser-ui-156.patch",
     "desktop-no-notification-bridge-156.patch",
-    "helium/helium-devtools-policy-prefs.patch",
-    "helium/helium-hid-without-platform-backend.patch",
+    "helium-devtools-policy-prefs.patch",
+    "helium-hid-without-platform-backend.patch",
     "headless-no-printing-linux-context.patch",
     "desktop-no-printing-pref.patch",
     "headless-no-printing-pdf-helpers.patch",
@@ -230,25 +230,11 @@ def source_root(root: Path) -> Path:
     return candidates[0]
 
 
-def find_root(root: Path, marker: str) -> Path:
-    candidates = [path.parent.parent for path in root.rglob(marker)]
-    if len(candidates) != 1:
-        raise ScriptFailure(f"expected one {marker} root under {root}, found {len(candidates)}")
-    return candidates[0]
-
-
 def archive_root(root: Path) -> Path:
     entries = list(root.iterdir())
     if len(entries) != 1 or not entries[0].is_dir():
         raise ScriptFailure(f"expected one top-level directory under {root}, found {len(entries)}")
     return entries[0]
-
-
-def lock_path(root: Path, product: str) -> Path:
-    selected = os.environ.get("INPUTS_LOCK")
-    if selected:
-        return Path(selected)
-    return root / ("config/helium.inputs.lock" if product == "helium" else "config/inputs.lock")
 
 
 def prepare_chromium(root: Path, work: Path, inputs: Path, metadata: Path, source: Path, arch: str) -> None:
@@ -315,123 +301,6 @@ def prepare_chromium(root: Path, work: Path, inputs: Path, metadata: Path, sourc
         shutil.rmtree(config, ignore_errors=True)
 
 
-def prepare_helium(root: Path, work: Path, inputs: Path, metadata: Path, source: Path, arch: str) -> None:
-    selected_lock = lock_path(root, "helium")
-    require_file(selected_lock, f"missing {selected_lock}")
-    lock = json.loads(selected_lock.read_text(encoding="utf-8"))
-    identity = {
-        "product": "helium",
-        "chromium_version": lock["chromium"]["version"],
-        "product_version": lock["product"]["version"],
-        "architecture": arch,
-        "inputs_lock_sha256": __import__("hashlib").sha256(selected_lock.read_bytes()).hexdigest(),
-    }
-    receipt = metadata / "source-complete.stamp"
-    if source.exists():
-        if not receipt.is_file():
-            raise ScriptFailure("prepared Helium source exists without a completion receipt")
-        recorded = dict(
-            line.split("=", 1)
-            for line in receipt.read_text(encoding="utf-8").splitlines()
-            if "=" in line
-        )
-        if recorded.get("product") == identity["product"] and recorded.get("inputs_lock_sha256") == identity["inputs_lock_sha256"]:
-            print(f"Prepare: verified source reuse at {source}")
-            return
-        raise ScriptFailure("prepared Helium source does not match the selected inputs; preserve or move it before preparing")
-    fetch_report = json.loads(require_file(metadata / "fetch-inputs.json").read_text(encoding="utf-8"))
-    if fetch_report.get("product") != "helium" or fetch_report.get("inputs_lock_sha256") != identity["inputs_lock_sha256"]:
-        raise ScriptFailure("fetch report does not match the selected Helium inputs; rerun fetch")
-    archive = inputs / lock["chromium"]["archive_filename"]
-    require_file(archive, "Helium Chromium base archive is missing")
-    temp = Path(tempfile.mkdtemp(prefix="src.prepare.", dir=work))
-    config = Path(tempfile.mkdtemp(prefix="prepare-inputs.", dir=work))
-    try:
-        extract(archive, temp)
-        source_dir = source_root(temp)
-        overlay_archive = inputs / lock["source_inputs"]["linux_overlay"]["filename"]
-        overlay_dir = config / "platform"
-        extract(require_file(overlay_archive, "missing Helium Linux overlay"), overlay_dir)
-        overlay_root = archive_root(overlay_dir)
-        shutil.copytree(overlay_root, source_dir, dirs_exist_ok=True, symlinks=True)
-        for key in ("helium_core", "helium_linux", "alpine", "copium"):
-            item = lock["source_inputs"][key]
-            extract(require_file(inputs / item["filename"], f"missing {key} input"), config / "sources" / key)
-        core = find_root(config / "sources/helium_core", "utils/downloads.py")
-        linux = find_root(config / "sources/helium_linux", "patches/series")
-        patches = config / "patches"
-        (patches / "aports").mkdir(parents=True)
-        (patches / "copium").mkdir(parents=True)
-        shutil.copytree(next((config / "sources/alpine").iterdir()), patches / "aports", dirs_exist_ok=True)
-        shutil.copytree(next((config / "sources/copium").iterdir()), patches / "copium", dirs_exist_ok=True)
-        command = [
-            "python3",
-            str(root / "scripts/prepare-helium.py"),
-            "--source",
-            str(source_dir),
-            "--core",
-            str(core),
-            "--platform",
-            str(linux),
-            "--inputs",
-            str(inputs),
-            "--metadata",
-            str(metadata),
-            "--lock",
-            str(selected_lock),
-            "--inventory",
-            str(Path(os.environ.get("PATCH_INVENTORY", root / "config/helium.patch-inventory.json"))),
-            "--disposition",
-            str(Path(os.environ.get("PATCH_DISPOSITION", root / "config/helium.patch-disposition.json"))),
-            "--patches",
-            str(patches),
-            "--local-patches",
-            str(root / "config/patches/helium"),
-            "--local-patches",
-            str(root / "config/patches"),
-            "--crate-patches",
-            str(root / "config/patches/helium/adblock-crates"),
-            "--arch",
-            arch,
-        ]
-        run(command)
-        source_dir.rename(source)
-        atomic_write(
-            metadata / "source-complete.stamp",
-            "status=complete\nnetwork=none\n"
-            f"product={identity['product']}\n"
-            f"chromium_version={identity['chromium_version']}\n"
-            f"product_version={identity['product_version']}\n"
-            f"architecture={identity['architecture']}\n"
-            f"inputs_lock_sha256={identity['inputs_lock_sha256']}\n",
-        )
-        print(f"Prepare: Helium source prepared at {source}")
-    except BaseException:
-        print(f"Prepare: failed attempt preserved at {temp}", file=sys.stderr)
-        raise
-    finally:
-        shutil.rmtree(config, ignore_errors=True)
-
-
-def helium_integration(root: Path, metadata: Path, arch: str) -> tuple[list[str], list[Path], list[str]]:
-    selected_lock = lock_path(root, "helium")
-    json.loads(require_file(selected_lock, f"missing {selected_lock}").read_text(encoding="utf-8"))
-    receipt = metadata / "source-complete.stamp"
-    recorded = dict(
-        line.split("=", 1)
-        for line in require_file(receipt, "prepared Helium source receipt is missing").read_text(encoding="utf-8").splitlines()
-        if "=" in line
-    )
-    if recorded.get("product") != "helium" or recorded.get("inputs_lock_sha256") != __import__("hashlib").sha256(selected_lock.read_bytes()).hexdigest():
-        raise ScriptFailure("prepared Helium source does not match the selected inputs")
-    if recorded.get("architecture") not in (None, arch):
-        raise ScriptFailure("prepared Helium source architecture does not match")
-    disposition = json.loads(
-        Path(os.environ.get("PATCH_DISPOSITION", root / "config/helium.patch-disposition.json")).read_text(encoding="utf-8")
-    )
-    return disposition["local_patches"], [root / "config/patches/helium", root / "config/patches"], ["alpine", "copium"]
-
-
 def desktop_integration(root: Path, metadata: Path, profile: str | None = None) -> tuple[list[str], list[Path], list[str]]:
     require_file(metadata / "source-complete.stamp", "prepared Chromium source receipt is missing")
     inventory = json.loads((root / "config/patch-inventory.json").read_text(encoding="utf-8"))
@@ -458,12 +327,10 @@ def desktop_integration(root: Path, metadata: Path, profile: str | None = None) 
 
 def update_integration(root: Path, work: Path, metadata: Path, source: Path, arch: str) -> None:
     product = os.environ.get("CHROMIUM_PRODUCT", "chromium")
-    if product == "helium":
-        configured, patch_directories, upstream_sets = helium_integration(root, metadata, arch)
-    elif os.environ.get("CHROMIUM_PROFILE") in linux_product.CHROMIUM_DESKTOP_PROFILES:
+    if os.environ.get("CHROMIUM_PROFILE") in linux_product.CHROMIUM_DESKTOP_PROFILES:
         configured, patch_directories, upstream_sets = desktop_integration(root, metadata, os.environ["CHROMIUM_PROFILE"])
     else:
-        raise ScriptFailure("--update-integration supports Helium and the Chromium desktop profiles")
+        raise ScriptFailure("--update-integration supports the Chromium desktop profiles")
     report_path = metadata / "patches.json"
     report = json.loads(require_file(report_path, "patch report is missing").read_text(encoding="utf-8"))
     existing = [entry["name"] for entry in report.get("local_patches", [])]
@@ -569,9 +436,7 @@ def main() -> None:
         return
     require_network("none", "preparation")
     require_file(metadata / "fetch-complete.stamp", "fetch has not completed")
-    if product == "helium":
-        prepare_helium(root, work, inputs, metadata, source, arch)
-    elif product == "chromium":
+    if product == "chromium":
         prepare_chromium(root, work, inputs, metadata, source, arch)
     else:
         raise ScriptFailure(f"unknown product {product}")

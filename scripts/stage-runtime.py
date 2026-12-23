@@ -19,19 +19,17 @@ import linux_runtime
 DESKTOP_ENTRY = """[Desktop Entry]
 Version=1.0
 Type=Application
-Name=Helium
-Comment=Helium web browser
-Exec=helium %U
-Icon=helium
+Name=Chromium
+Comment=Chromium web browser
+Exec=chromium %U
+Icon=chromium
 Terminal=false
 Categories=Network;WebBrowser;
 MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
 StartupNotify=true
 """
 
-HELIUM_REQUIRED = (
-    "helium",
-    "helium_crashpad_handler",
+DESKTOP_REQUIRED = (
     "chrome_sandbox",
     "libEGL.so",
     "libGLESv2.so",
@@ -40,7 +38,7 @@ HELIUM_REQUIRED = (
     "resources.pak",
     "icudtl.dat",
 )
-HELIUM_OPTIONAL = (
+DESKTOP_OPTIONAL = (
     "v8_context_snapshot.bin",
     "snapshot_blob.bin",
     "MEIPreload/manifest.json",
@@ -266,7 +264,7 @@ def system_seeds(architecture: str, bundle_mesa: bool = True) -> tuple[str, ...]
     return NSS_SEEDS + MESA_SEEDS
 
 
-def copy_system_closure(stage: Path, architecture: str, executable: str = "helium", system_mesa: bool = False) -> list[str]:
+def copy_system_closure(stage: Path, architecture: str, executable: str, system_mesa: bool = False) -> list[str]:
     directories = (Path("/usr/lib"), Path("/lib"))
     bundle_mesa = architecture != "arm64" and not system_mesa
     seeds = []
@@ -341,14 +339,12 @@ def copy_system_closure(stage: Path, architecture: str, executable: str = "heliu
 LOOSE_DEVTOOLS = PurePosixPath("gen/third_party/devtools-frontend")
 
 
-def collect_helium_files(
+def collect_desktop_files(
     chrome: Path,
     runtime_deps: Path,
     source_root: Path,
-    desktop: linux_product.Desktop | None = None,
+    desktop: linux_product.Desktop,
 ) -> tuple[dict[PurePosixPath, Path], dict[PurePosixPath, str], list[dict[str, str]]]:
-    desktop = desktop or linux_product.desktop("helium", "helium-wayland-release")
-    assert desktop is not None
     out = chrome.parent
     files: dict[PurePosixPath, Path] = {}
     generated: dict[PurePosixPath, str] = {}
@@ -358,15 +354,15 @@ def collect_helium_files(
     if any(relative.is_relative_to(LOOSE_DEVTOOLS) for relative in dependencies):
         omitted.append({"path": str(LOOSE_DEVTOOLS), "reason": "packed in resources.pak"})
     for relative in dependencies:
-        if desktop.name == "chromium" and relative.parts[0] == "locales" and relative.name != "en-US.pak":
+        if relative.parts[0] == "locales" and relative.name != "en-US.pak":
             continue
         if relative.is_relative_to(LOOSE_DEVTOOLS):
             continue
         add_file(files, relative, out / relative, allowed)
-    required = (desktop.executable, desktop.crashpad, *HELIUM_REQUIRED[2:], *desktop.extra_required)
+    required = (desktop.executable, desktop.crashpad, *DESKTOP_REQUIRED, *desktop.extra_required)
     for name in required:
         add_file(files, PurePosixPath(name), out / name, allowed)
-    for name in HELIUM_OPTIONAL:
+    for name in DESKTOP_OPTIONAL:
         if (out / name).is_file():
             add_file(files, PurePosixPath(name), out / name, allowed)
         else:
@@ -376,7 +372,7 @@ def collect_helium_files(
     if not any(path.name == "en-US.pak" for path in locales):
         raise RuntimeError("the generated runtime has no locales/en-US.pak")
     for locale in locales:
-        if desktop.name == "chromium" and locale.name != "en-US.pak":
+        if locale.name != "en-US.pak":
             continue
         add_file(files, PurePosixPath("locales") / locale.name, locale, allowed)
     snapshots = [name for name in ("v8_context_snapshot.bin", "snapshot_blob.bin") if (out / name).is_file()]
@@ -386,7 +382,7 @@ def collect_helium_files(
     if not icon.is_file():
         raise RuntimeError(f"missing branding icon: {icon}")
     add_file(files, PurePosixPath(desktop.icon), icon, (source_root,))
-    generated[PurePosixPath(desktop.desktop_entry)] = DESKTOP_ENTRY if desktop.name == "helium" else DESKTOP_ENTRY.replace("Helium", "Chromium").replace("helium", "chromium")
+    generated[PurePosixPath(desktop.desktop_entry)] = DESKTOP_ENTRY
     return files, generated, omitted
 
 
@@ -409,12 +405,10 @@ def strip_built_files(stage: Path, built: Iterable[PurePosixPath], symbols: Path
     return entries
 
 
-def stage_helium(chrome: Path, output: Path, runtime_deps: Path, source_root: Path, desktop: linux_product.Desktop | None = None) -> None:
-    desktop = desktop or linux_product.desktop("helium", "helium-wayland-release")
-    assert desktop is not None
+def stage_desktop(chrome: Path, output: Path, runtime_deps: Path, source_root: Path, desktop: linux_product.Desktop) -> None:
     architecture = os.environ.get("CHROMIUM_ARCH", "amd64")
     ensure_runtime_deps(chrome, runtime_deps)
-    files, generated, omitted = collect_helium_files(chrome, runtime_deps, source_root, desktop)
+    files, generated, omitted = collect_desktop_files(chrome, runtime_deps, source_root, desktop)
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = Path(tempfile.mkdtemp(prefix=f".{output.name}.", dir=output.parent))
     symbols_output = symbols_directory(output)
@@ -492,15 +486,15 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--chrome", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--product", choices=("chromium", "helium"), default=os.environ.get("CHROMIUM_PRODUCT", "chromium"))
+    parser.add_argument("--product", choices=linux_product.PRODUCTS, default=os.environ.get("CHROMIUM_PRODUCT", "chromium"))
     parser.add_argument("--runtime-deps", type=Path)
     parser.add_argument("--source-root", type=Path)
     args = parser.parse_args()
-    profile = os.environ.get("CHROMIUM_PROFILE", linux_product.DEFAULT_PROFILES[args.product])
+    profile = os.environ.get("CHROMIUM_PROFILE", linux_product.DEFAULT_PROFILE)
     desktop = linux_product.desktop(args.product, profile)
     if desktop:
         runtime_deps = args.runtime_deps or args.chrome.parent / f"{args.chrome.name}.runtime_deps"
-        stage_helium(args.chrome, args.output, runtime_deps, find_source_root(args.chrome, args.source_root), desktop)
+        stage_desktop(args.chrome, args.output, runtime_deps, find_source_root(args.chrome, args.source_root), desktop)
     else:
         stage_chromium(args.chrome, args.output)
 

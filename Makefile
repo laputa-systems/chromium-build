@@ -20,14 +20,6 @@ PROFILE ?= macos-release
 IMAGE ?= ungoogled-chromium-builder:153.0.8010.52-$(ARCH)
 WORK_VOLUME ?= ungoogled-chromium-153-work-$(ARCH)
 CACHE_VOLUME ?= ungoogled-chromium-153-ccache-$(ARCH)
-else ifeq ($(PRODUCT),helium)
-ARCH ?= amd64
-PROFILE ?= helium-wayland-release
-# Helium image, work, and cache defaults come from config/helium.inputs.lock
-# through scripts/linux_product.py; leave them unset unless explicitly chosen.
-IMAGE ?=
-WORK_VOLUME ?=
-CACHE_VOLUME ?=
 else
 ARCH ?= amd64
 PROFILE ?= headless-debug
@@ -84,10 +76,8 @@ ifeq ($(PLATFORM),macos)
 	$(CHROMIUM_BUILD) stage-runtime
 	@case "$$(printf %s "$${MACOS_SKIP_ACCEPTANCE:-0}" | tr A-Z a-z)" in 1|true|yes) ;; *) $(CHROMIUM_BUILD) test-staged ;; esac
 	$(CHROMIUM_BUILD) package
-else ifeq ($(PRODUCT),chromium)
-	$(MAKE) release-linux
 else
-	@echo 'make build supports PRODUCT=chromium; build helium with the steps in docs/linux.md' >&2; exit 2
+	$(MAKE) release-linux
 endif
 
 verify:

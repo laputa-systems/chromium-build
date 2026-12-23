@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Command-line shim for the offline Helium installer."""
+"""Command-line shim for the offline desktop installer."""
 
 from runtime_install import main
 

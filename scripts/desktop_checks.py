@@ -15,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from browser_test_support import CdpConnection, WebSocket
-from helium_wayland import FIXTURE_SIZE, HeadlessSway, verify_png
+from desktop_wayland import FIXTURE_SIZE, HeadlessSway, verify_png
 from script_support import JsonObject
 
 TYPED_TEXT = "hydrogen desktop"

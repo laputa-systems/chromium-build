@@ -68,7 +68,7 @@ class RejectionTests(unittest.TestCase):
             (["--platform", "bsd", "build"], "unsupported platform bsd"),
             (["--arch", "x86", "build"], "unsupported architecture x86"),
             (["--platform", "macos", "--arch", "amd64", "build"], "macOS supports native arm64 only"),
-            (["--platform", "macos", "--product", "helium", "build"], "product helium is not supported on macOS"),
+            (["--product", "helium", "build"], "unknown product helium"),
         ))
 
     def test_profiles_belong_to_their_product_and_platform(self):
@@ -78,28 +78,25 @@ class RejectionTests(unittest.TestCase):
                 "Chromium profile nope is not supported; expected headless-debug, headless-release, chromium-wayland-release, or chromium-desktop-release",
             ),
             (
-                ["--product", "helium", "--profile", "headless-debug", "build"],
-                "Helium profile headless-debug is not supported; expected helium-wayland-release",
-            ),
-            (
                 ["--platform", "macos", "--profile", "headless-debug", "build"],
-                "macOS profile headless-debug is not supported; expected macos-release or macos-helium-release",
+                "macOS profile headless-debug is not supported; expected macos-release",
             ),
         ))
 
-    def test_install_options_are_limited_to_helium_install(self):
+    def test_install_options_are_limited_to_the_appliance_install(self):
+        appliance = ["--profile", "chromium-wayland-release"]
         self.assertRejectedAll((
-            (["--archive", "/a.tar.xz", "install"], "--archive is only supported by Helium install"),
-            (["--product", "helium", "--archive", "/a.tar.xz", "build"], "--archive is only supported by Helium install"),
-            (["--product", "helium", "--archive", "a.tar.xz", "install"], "--archive must be an absolute path: a.tar.xz"),
+            (["--archive", "/a.tar.xz", "install"], "--archive is only supported by chromium-wayland-release install"),
+            ([*appliance, "--archive", "/a.tar.xz", "build"], "--archive is only supported by chromium-wayland-release install"),
+            ([*appliance, "--archive", "a.tar.xz", "install"], "--archive must be an absolute path: a.tar.xz"),
             (
-                ["--product", "helium", "--archive", "/a.tar.xz", "--rollback", "install"],
+                [*appliance, "--archive", "/a.tar.xz", "--rollback", "install"],
                 "--archive and --rollback are mutually exclusive",
             ),
-            (["--rollback", "install"], "--rollback is only supported by Helium install"),
-            (["--product", "helium", "--rollback", "build"], "--rollback is only supported by Helium install"),
-            (["--platform", "macos", "--archive", "/a.tar.xz", "doctor"], "--archive is Linux Helium only"),
-            (["--platform", "macos", "--rollback", "doctor"], "--rollback is Linux Helium install only"),
+            (["--rollback", "install"], "--rollback is only supported by chromium-wayland-release install"),
+            ([*appliance, "--rollback", "build"], "--rollback is only supported by chromium-wayland-release install"),
+            (["--platform", "macos", "--archive", "/a.tar.xz", "doctor"], "--archive is Linux-only"),
+            (["--platform", "macos", "--rollback", "doctor"], "--rollback is Linux-only"),
         ))
 
     def test_headed_reference_is_macos_only(self):

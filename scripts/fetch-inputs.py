@@ -73,11 +73,9 @@ def notice_inputs(root, product, profile):
 
 
 def lock_identity(lock, lock_path):
-    product = lock.get("product", {})
     return {
-        "product": product.get("name", "chromium"),
+        "product": "chromium",
         "chromium_version": lock["chromium"]["version"],
-        "product_version": product.get("version"),
         "architecture": lock.get("architecture"),
         "inputs_lock_sha256": hashlib.sha256(lock_path.read_bytes()).hexdigest(),
     }
@@ -213,13 +211,9 @@ def main():
     root = Path(os.environ.get("CHROMIUM_BUILD_ROOT", "/opt/chromium-build"))
     work = Path(os.environ.get("CHROMIUM_WORK_ROOT", "/work"))
     product = os.environ.get("CHROMIUM_PRODUCT", "chromium")
-    lock_default = {
-        "chromium": root / "config/inputs.lock",
-        "helium": root / "config/helium.inputs.lock",
-    }.get(product)
-    if lock_default is None:
+    if product not in linux_product.PRODUCTS:
         raise SystemExit(f"unknown product {product}")
-    parser.add_argument("--lock", type=Path, default=Path(os.environ.get("INPUTS_LOCK", lock_default)))
+    parser.add_argument("--lock", type=Path, default=Path(os.environ.get("INPUTS_LOCK", root / linux_product.INPUTS_LOCK)))
     parser.add_argument("--inputs-root", type=Path, default=work / "inputs")
     parser.add_argument("--builder-apks", choices=("amd64", "arm64"))
     parser.add_argument(
@@ -237,8 +231,6 @@ def main():
         print(stage_builder_apks(lock, args.lock, args.builder_apks, args.inputs_root))
         return
     identity = lock_identity(lock, args.lock)
-    if identity["product"] != product:
-        raise SystemExit(f"{args.lock} belongs to product {identity['product']}, not {product}")
     args.inputs_root.mkdir(parents=True, exist_ok=True)
     items = locked_inputs(lock, os.environ.get("CHROMIUM_ARCH", ""))
     items += notice_inputs(root, product, os.environ.get("CHROMIUM_PROFILE", ""))

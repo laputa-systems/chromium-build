@@ -19,7 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "laputa-systems/chromium-build"
-LOCKS = ("helium.packages.amd64.lock", "helium.packages.arm64.lock", "packages.amd64.lock")
+LOCKS = ("packages.amd64.lock", "packages.wayland.amd64.lock", "packages.wayland.arm64.lock")
 
 
 def locked_archives():

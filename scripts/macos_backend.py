@@ -43,6 +43,7 @@ FULL_BUILD_MIN_FREE_GB = 80
 POST_FETCH_MIN_FREE_GB = 40
 RUST_TOOLCHAIN = "nightly-2026-09-15"
 DEFAULT_PROFILE = "macos-release"
+PRODUCT_NAME = "Chromium"
 SANDBOX_EXECUTABLE = Path("/usr/bin/sandbox-exec")
 SANDBOX_SEALED_PROFILE = "(version 1)(allow default)(deny network*)"
 SANDBOX_LOOPBACK_PROFILE = (
@@ -119,10 +120,6 @@ class MacOSFailure(RuntimeError):
 
 def fail(message: str) -> NoReturn:
     raise MacOSFailure(message)
-
-
-def product_name() -> str:
-    return "Helium" if DEFAULT_PROFILE == "macos-helium-release" else "Chromium"
 
 
 def atomic_write(path: Path, content: str) -> None:
@@ -911,7 +908,6 @@ def reference_state(path: Path, environment: Mapping[str, str]) -> dict[str, Any
 
 def required_reference_paths(layout: WorkLayout) -> tuple[tuple[str, Path], ...]:
     return (
-        ("helium", layout.repo_root.parent / "helium"),
         ("shadowdriver", layout.repo_root.parent / "shadowdriver"),
     )
 
@@ -1552,9 +1548,6 @@ def update_lock(layout: WorkLayout, *, latest: bool = True) -> dict[str, Any]:
 
 
 def load_lock(layout: WorkLayout) -> dict[str, Any]:
-    if DEFAULT_PROFILE == "macos-helium-release":
-        import macos_helium
-        return macos_helium.load_lock(layout)
     path = layout.repo_root / LOCK_RELATIVE
     if not path.is_file():
         fail(f"macOS lock is missing: {path}; run update-lock --latest")
@@ -2317,9 +2310,6 @@ def provision_compiler_cache(layout: WorkLayout) -> None:
 
 
 def fetch_inputs(layout: WorkLayout) -> dict[str, Any]:
-    if DEFAULT_PROFILE == "macos-helium-release":
-        import macos_helium
-        return macos_helium.fetch_inputs(layout)
     layout.ensure()
     lock = load_lock(layout)
     environment = isolated_environment(layout, network="fetch")
@@ -2857,9 +2847,6 @@ def stable_digest(value: object) -> str:
 
 
 def local_overlay_identity(layout: WorkLayout) -> dict[str, Any]:
-    if DEFAULT_PROFILE == "macos-helium-release":
-        import macos_helium
-        return macos_helium.local_overlay_identity(layout)
     root = layout.repo_root / "config" / "patches" / "macos-native"
     series = root / "series"
     names = series.read_text(encoding="utf-8").splitlines()
@@ -2969,9 +2956,6 @@ def require_overlay_identity(layout: WorkLayout, record: Mapping[str, Any]) -> s
 
 
 def prepare_source(layout: WorkLayout) -> dict[str, Any]:
-    if DEFAULT_PROFILE == "macos-helium-release":
-        import macos_helium
-        return macos_helium.prepare_source(layout)
     layout.ensure()
     lock = load_lock(layout)
     if not layout.source.is_dir():
@@ -3382,8 +3366,8 @@ def build_source(layout: WorkLayout, jobs: str | None) -> dict[str, Any]:
         log_path=layout.logs / "ninja-chrome.log",
         timeout=24 * 60 * 60,
     )
-    app = layout.output / f"{product_name()}.app"
-    executable = app / "Contents" / "MacOS" / product_name()
+    app = layout.output / f"{PRODUCT_NAME}.app"
+    executable = app / "Contents" / "MacOS" / PRODUCT_NAME
     if not app.is_dir() or not executable.is_file():
         fail(f"ninja reported success but the macOS application is missing: {executable}")
     report = {
@@ -3620,7 +3604,7 @@ def audit_bundle(app: Path, layout: WorkLayout, environment: Mapping[str, str], 
     """Audit a bundle before signing or acceptance promotion."""
 
     app = validate_app_path(app, layout, "Chromium application")
-    executable = app / "Contents" / "MacOS" / product_name()
+    executable = app / "Contents" / "MacOS" / PRODUCT_NAME
     if not executable.is_file() or executable.is_symlink():
         fail(f"Chromium.app has no regular native executable: {executable}")
     plist_path = app / "Contents" / "Info.plist"
@@ -3634,7 +3618,7 @@ def audit_bundle(app: Path, layout: WorkLayout, environment: Mapping[str, str], 
     if not isinstance(plist, dict):
         fail(f"Chromium.app Info.plist is not a dictionary: {plist_path}")
     bundle_executable = plist.get("CFBundleExecutable")
-    if bundle_executable and bundle_executable != product_name():
+    if bundle_executable and bundle_executable != PRODUCT_NAME:
         fail(f"unexpected CFBundleExecutable {bundle_executable!r} in {plist_path}")
 
     mach_o: list[str] = []
@@ -3897,18 +3881,18 @@ def stage_runtime(layout: WorkLayout) -> dict[str, Any]:
         fail("the build report is not complete; run build")
     overlay_digest = require_overlay_identity(layout, build)
     require_build_identity(layout, build)
-    source_app = validate_app_path(build.get("app", layout.output / f"{product_name()}.app"), layout, f"built {product_name()}.app", built=True)
+    source_app = validate_app_path(build.get("app", layout.output / f"{PRODUCT_NAME}.app"), layout, f"built {PRODUCT_NAME}.app", built=True)
     environment = isolated_environment(layout, network="none")
     require_sandboxed_environment(environment)
     source_audit = audit_bundle(source_app, layout, environment, require_signatures=False)
-    pending = layout.candidates / f".pending-{os.getpid()}-{time.time_ns()}" / f"{product_name()}.app"
+    pending = layout.candidates / f".pending-{os.getpid()}-{time.time_ns()}" / f"{PRODUCT_NAME}.app"
     pending.parent.mkdir(parents=True, exist_ok=False)
     try:
         shutil.copytree(source_app, pending, symlinks=True)
         signing = sign_bundle(pending, layout, environment)
         staged_audit = audit_bundle(pending, layout, environment)
         fingerprint = bundle_fingerprint(pending)
-        destination = layout.candidates / fingerprint / f"{product_name()}.app"
+        destination = layout.candidates / fingerprint / f"{PRODUCT_NAME}.app"
         if destination.exists():
             shutil.rmtree(pending.parent)
             staged_audit = audit_bundle(destination, layout, environment)
@@ -3920,7 +3904,7 @@ def stage_runtime(layout: WorkLayout) -> dict[str, Any]:
             "status": "complete",
             "fingerprint": fingerprint,
             "app": str(destination),
-            "executable": str(destination / "Contents" / "MacOS" / product_name()),
+            "executable": str(destination / "Contents" / "MacOS" / PRODUCT_NAME),
             "source_app": str(source_app),
             "local_overlay_sha256": overlay_digest,
             "build_identity": build.get("build_identity"),
@@ -3950,7 +3934,7 @@ def package_bundle(layout: WorkLayout) -> dict[str, Any]:
         fail("staged candidate has no complete bundle audit; run stage-runtime")
     app = validate_app_path(candidate.get("app", ""), layout, "staged candidate", built=True)
     candidates_root = layout.candidates.resolve()
-    if candidates_root not in app.parents or app.name != f"{product_name()}.app":
+    if candidates_root not in app.parents or app.name != f"{PRODUCT_NAME}.app":
         fail(f"staged candidate escapes the candidate root: {app}")
     fingerprint = bundle_fingerprint(app)
     if candidate.get("fingerprint") != fingerprint:
@@ -3966,7 +3950,7 @@ def package_bundle(layout: WorkLayout) -> dict[str, Any]:
     release = layout.release
     skip_acceptance = os.environ.get("MACOS_SKIP_ACCEPTANCE", "0").lower() in {"1", "true", "yes"}
     if skip_acceptance:
-        archive = release / f"{product_name()}-{version}-macos-arm64-experimental.zip"
+        archive = release / f"{PRODUCT_NAME}-{version}-macos-arm64-experimental.zip"
         acceptance_status = "skipped"
     else:
         accepted_path = layout.stage / "accepted.json"
@@ -3984,7 +3968,7 @@ def package_bundle(layout: WorkLayout) -> dict[str, Any]:
         for key in ("lock_sha256", "overlay_sha256", "clang_version", "clang_sha256", "xcode", "sdk", "linker", "rust", "gn_args_sha256", "digest"):
             if str(candidate_identity.get(key, "")) != str(accepted_identity.get(key, "")):
                 fail(f"accepted build identity mismatch in {key}; rerun test-staged")
-        archive = release / f"{product_name()}-{version}-macos-arm64.zip"
+        archive = release / f"{PRODUCT_NAME}-{version}-macos-arm64.zip"
         acceptance_status = "local-stage-only"
     temporary = release / f".{archive.name}.tmp-{os.getpid()}-{time.time_ns()}"
     ditto = Path("/usr/bin/ditto")
@@ -4097,7 +4081,7 @@ def build_release_manifest(layout: WorkLayout, lock: Mapping[str, Any], candidat
         "source_clean": source_clean,
         "chromium_version": lock["chromium"]["version"],
         "chromium_commit": lock["chromium"]["commit"],
-        "ungoogled_commit": lock["product"]["core_revision"] if DEFAULT_PROFILE == "macos-helium-release" else lock["ungoogled"]["commit"],
+        "ungoogled_commit": lock["ungoogled"]["commit"],
         "clang_version": str(build_identity.get("clang_version", "")),
         "clang_sha256": str(build_identity.get("clang_sha256", "")),
         "lock_sha256": sha256(layout.repo_root / LOCK_RELATIVE),
@@ -4635,7 +4619,6 @@ def parse_arguments(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    global DEFAULT_PROFILE, LOCK_RELATIVE
     arguments = parse_arguments(argv)
     try:
         repo_root = canonical_path(arguments.repo_root, "repository root", must_exist=True)
@@ -4644,17 +4627,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         arch = normalize_arch(arguments.arch)
         if arguments.headed_reference and arguments.command != "test-staged":
             fail("--headed-reference applies only to test-staged")
-        if arch != "arm64" or arguments.profile not in {"macos-release", "macos-helium-release"}:
-            fail("the native macOS backend supports arm64 and macos-release or macos-helium-release")
-        DEFAULT_PROFILE = arguments.profile
-        LOCK_RELATIVE = Path("config/macos-helium.inputs.lock" if DEFAULT_PROFILE == "macos-helium-release" else "config/macos.inputs.lock")
+        if arch != "arm64" or arguments.profile != DEFAULT_PROFILE:
+            fail("the native macOS backend supports arm64 and macos-release")
         configured_root = os.environ.get("CHROMIUM_WORK_ROOT")
         work_root = configured_root or str(repo_root / ".work" / "macos-arm64")
         layout = WorkLayout(validate_work_root(work_root, repo_root), repo_root)
         with work_lock(layout):
             command = arguments.command
             if command == "doctor":
-                run_doctor(layout, require_references=DEFAULT_PROFILE != "macos-helium-release")
+                run_doctor(layout)
             elif command == "smoke-preflight":
                 run_doctor(layout, require_references=False)
             elif command == "update-lock":
