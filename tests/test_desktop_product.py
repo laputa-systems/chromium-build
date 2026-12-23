@@ -69,6 +69,20 @@ class DesktopProductTests(unittest.TestCase):
         self.assertEqual([name for name in appliance if name not in workstation], ["desktop-no-devtools-frontend.patch"])
         self.assertEqual([name for name in workstation if name not in appliance], [])
 
+    def test_loose_devtools_inputs_are_not_staged(self):
+        loose = "gen/third_party/devtools-frontend/src/front_end/Tests.js"
+        with tempfile.TemporaryDirectory() as directory:
+            out, source, deps = write_stage_inputs(Path(directory))
+            (out / "helium").rename(out / "chrome")
+            (out / "helium_crashpad_handler").rename(out / "chrome_crashpad_handler")
+            (out / loose).parent.mkdir(parents=True)
+            (out / loose).write_text("export {};\n", encoding="utf-8")
+            deps.write_text(f"chrome\nlocales/en-US.pak\n{loose}\n", encoding="utf-8")
+            desktop = linux_product.desktop("chromium", "chromium-desktop-release")
+            files, _, omitted = STAGE["collect_helium_files"](out / "chrome", deps, source, desktop)
+        self.assertNotIn(loose, {str(path) for path in files})
+        self.assertIn({"path": "gen/third_party/devtools-frontend", "reason": "packed in resources.pak"}, omitted)
+
     def test_workstation_leaves_mesa_to_the_system(self):
         self.assertFalse(set(STAGE["MESA_SEEDS"]) & set(STAGE["system_seeds"]("amd64", bundle_mesa=False)))
         self.assertIn("GBM_BACKENDS_PATH", PACKAGE["LAUNCHER"])

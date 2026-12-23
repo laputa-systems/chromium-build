@@ -337,6 +337,9 @@ def copy_system_closure(stage: Path, architecture: str, executable: str = "heliu
     return sorted(copied)
 
 
+LOOSE_DEVTOOLS = PurePosixPath("gen/third_party/devtools-frontend")
+
+
 def collect_helium_files(
     chrome: Path,
     runtime_deps: Path,
@@ -350,8 +353,13 @@ def collect_helium_files(
     generated: dict[PurePosixPath, str] = {}
     omitted = [dict(entry) for entry in EXCLUDED_UPSTREAM]
     allowed = (out,)
-    for relative in linux_runtime.read_runtime_deps(runtime_deps):
+    dependencies = linux_runtime.read_runtime_deps(runtime_deps)
+    if any(relative.is_relative_to(LOOSE_DEVTOOLS) for relative in dependencies):
+        omitted.append({"path": str(LOOSE_DEVTOOLS), "reason": "packed in resources.pak"})
+    for relative in dependencies:
         if desktop.name == "chromium" and relative.parts[0] == "locales" and relative.name != "en-US.pak":
+            continue
+        if relative.is_relative_to(LOOSE_DEVTOOLS):
             continue
         add_file(files, relative, out / relative, allowed)
     required = (desktop.executable, desktop.crashpad, *HELIUM_REQUIRED[2:])
