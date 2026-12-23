@@ -130,6 +130,13 @@ class FetchInputsTest(unittest.TestCase):
             self.assertEqual(FETCH_ONE(item, root)["action"], "reused")
             self.assertEqual(archive.stat().st_mode & 0o444, 0o444)
 
+    def test_only_the_workstation_profile_fetches_the_library_sources(self):
+        notice_inputs = FETCH["notice_inputs"]
+        names = {item["name"] for item in notice_inputs(ROOT, "chromium", "chromium-desktop-release")}
+        self.assertLessEqual({"alsa-lib-1.2.15.3.tar.bz2", "nss-3.133.tar.gz"}, names)
+        for product, profile in (("chromium", "chromium-wayland-release"), ("chromium", "headless-release"), ("helium", "helium-wayland-release")):
+            self.assertEqual(notice_inputs(ROOT, product, profile), [])
+
     def test_only_arm64_helium_fetches_native_host_tools(self):
         lock = json.loads((ROOT / "config/helium.inputs.lock").read_text(encoding="utf-8"))
         arm64 = {item["name"]: item for item in LOCKED_INPUTS(lock, "arm64")}

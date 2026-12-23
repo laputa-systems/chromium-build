@@ -1,0 +1,345 @@
+{
+  "schema": 1,
+  "allowed_licenses": ["AGPL-3.0-only", "Apache-2.0", "CC-BY-3.0", "CC-BY-4.0", "CC-BY-SA-3.0", "CC-BY-SA-4.0", "CC0-1.0", "GPL-3.0-only", "GPL-3.0-or-later", "MIT", "MPL-2.0", "Unlicense"],
+  "excluded": {
+    "BGR-0": "No licence is stated in the list, on https://stanev.org/abp or in https://github.com/RealEnder/adblockbg.",
+    "plowe-0": "The McRae General Public License (https://pgl.yoyo.org/license/) forbids commercial use.",
+    "dpollock-0": "The list header permits copying for non-commercial uses only.",
+    "POL-0": "CC BY-NC-SA 4.0 forbids commercial use.",
+    "HRV-0": "The Dandelicence restricts selling small runs; it is not on the SPDX licence list.",
+    "NOR-0": "The Dandelicence restricts selling small runs; it is not on the SPDX licence list.",
+    "POL-3": "CERT Polska publishes its own terms of use, not a licence on the SPDX licence list."
+  },
+  "lists": {
+    "ALB-0": {
+      "license": "Unlicense",
+      "texts": ["Unlicense.txt"],
+      "states": "https://unlicense.org/"
+    },
+    "CHN-0": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE"
+    },
+    "CZE-0": {
+      "license": "CC-BY-SA-4.0",
+      "texts": ["CC-BY-SA-4.0.txt"],
+      "states": "CC-BY-SA v4.0"
+    },
+    "DEU-0": {
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "texts": ["filters/EasyList.txt", "GPL-3.0.txt", "CC-BY-SA-3.0.txt"],
+      "states": "https://easylist.to/pages/licence.html"
+    },
+    "EST-0": {
+      "license": "CC0-1.0",
+      "texts": ["CC0-1.0.txt"],
+      "states": "CC0 1.0 Universal"
+    },
+    "FIN-0": {
+      "license": "Unlicense",
+      "texts": ["Unlicense.txt"],
+      "states": "https://unlicense.org/"
+    },
+    "FRA-0": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE"
+    },
+    "GRC-0": {
+      "license": "CC-BY-SA-4.0",
+      "texts": ["CC-BY-SA-4.0.txt"],
+      "states": "https://creativecommons.org/licenses/by-sa/4.0/"
+    },
+    "HUN-0": {
+      "license": "CC-BY-4.0",
+      "texts": ["CC-BY-4.0.txt"],
+      "states": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "IDN-0": {
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "texts": ["filters/ABPindo.txt", "GPL-3.0.txt", "CC-BY-SA-3.0.txt"],
+      "states": "https://raw.githubusercontent.com/ABPindo/indonesianadblockrules/master/LICENSE"
+    },
+    "IND-0": {
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "texts": ["filters/EasyList.txt", "GPL-3.0.txt", "CC-BY-SA-3.0.txt"],
+      "states": "https://easylist.to/pages/licence.html"
+    },
+    "IRN-0": {
+      "license": "AGPL-3.0-only",
+      "texts": ["AGPL-3.0.txt"],
+      "states": "https://codeberg.org/KhodeKiaa/PersianBlocker/src/branch/main/LICENSE"
+    },
+    "ISL-0": {
+      "license": "MPL-2.0",
+      "texts": ["MPL-2.0.txt"],
+      "evidence": "https://raw.githubusercontent.com/brave/adblock-lists/81ca1eac5895cb8abd1344f3a43ea3a19fe84074/LICENSE"
+    },
+    "ISR-0": {
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "texts": ["filters/EasyList.txt", "GPL-3.0.txt", "CC-BY-SA-3.0.txt"],
+      "states": "https://easylist.to/pages/licence.html"
+    },
+    "ITA-0": {
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "texts": ["filters/EasyList.txt", "GPL-3.0.txt", "CC-BY-SA-3.0.txt"],
+      "states": "https://easylist.to/pages/licence.html"
+    },
+    "JPN-1": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE"
+    },
+    "KOR-1": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/List-KR/List-KR/blob/master/LICENSE"
+    },
+    "LTU-0": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://www.gnu.org/licenses/gpl-3.0.txt"
+    },
+    "LVA-0": {
+      "license": "CC-BY-SA-4.0",
+      "texts": ["CC-BY-SA-4.0.txt"],
+      "states": "https://creativecommons.org/licenses/by-sa/4.0/"
+    },
+    "MKD-0": {
+      "license": "MIT",
+      "texts": ["filters/Macedonian-adBlock-Filters.txt"],
+      "evidence": "https://raw.githubusercontent.com/DeepSpaceHarbor/Macedonian-adBlock-Filters/2d2a86f13f29e78c9ba117cfcbbaccfc9ea5f577/LICENSE"
+    },
+    "NLD-0": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE"
+    },
+    "ROU-1": {
+      "license": "MIT",
+      "texts": ["filters/ROad-Block.txt"],
+      "evidence": "https://raw.githubusercontent.com/tcptomato/ROad-Block/c9b3c4690de6183b0b5e7fe2053a3edea9890fcc/LICENSE"
+    },
+    "RUS-0": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/dimisa-RUAdList/RUAdListCDN/blob/main/LICENSE"
+    },
+    "RUS-1": {
+      "license": "CC-BY-3.0",
+      "texts": ["CC-BY-3.0.txt"],
+      "states": "http://creativecommons.org/licenses/by/3.0/"
+    },
+    "SVN-0": {
+      "license": "Unlicense",
+      "texts": ["Unlicense.txt"],
+      "states": "http://unlicense.org/"
+    },
+    "SWE-1": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/lassekongo83/Frellwits-filter-lists/blob/master/LICENSE"
+    },
+    "THA-0": {
+      "license": "Apache-2.0",
+      "texts": ["Apache-2.0.txt"],
+      "states": "https://github.com/easylist-thailand/easylist-thailand/blob/master/LICENSE"
+    },
+    "TUR-0": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE"
+    },
+    "UKR-0": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE"
+    },
+    "VIE-1": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "GPLv3 (https://github.com/abpvn/abpvn/blob/master/LICENSE)"
+    },
+    "adguard-cookies": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE"
+    },
+    "adguard-generic": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE"
+    },
+    "adguard-mobile": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE"
+    },
+    "adguard-mobile-app-banners": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE"
+    },
+    "adguard-other-annoyances": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE"
+    },
+    "adguard-popup-overlays": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE"
+    },
+    "adguard-social": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE"
+    },
+    "adguard-spyware-url": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    "adguard-widgets": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE"
+    },
+    "ara-0": {
+      "license": "CC-BY-SA-3.0",
+      "texts": ["CC-BY-SA-3.0.txt"],
+      "states": "https://creativecommons.org/licenses/by-sa/3.0/"
+    },
+    "block-lan": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    "curben-phishing": {
+      "license": "CC-BY-SA-4.0",
+      "texts": ["filters/phishing-filter.txt", "filters/malware-filter-MIT.txt", "CC0-1.0.txt", "CC-BY-SA-4.0.txt"],
+      "states": "https://gitlab.com/malware-filter/phishing-filter#license"
+    },
+    "easylist": {
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "texts": ["filters/EasyList.txt", "GPL-3.0.txt", "CC-BY-SA-3.0.txt"],
+      "states": "https://easylist.to/pages/licence.html"
+    },
+    "easylist-annoyances": {
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "texts": ["filters/EasyList.txt", "GPL-3.0.txt", "CC-BY-SA-3.0.txt"],
+      "states": "https://easylist.to/pages/licence.html"
+    },
+    "easylist-chat": {
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "texts": ["filters/EasyList.txt", "GPL-3.0.txt", "CC-BY-SA-3.0.txt"],
+      "states": "https://easylist.to/pages/licence.html"
+    },
+    "easylist-newsletters": {
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "texts": ["filters/EasyList.txt", "GPL-3.0.txt", "CC-BY-SA-3.0.txt"],
+      "states": "https://easylist.to/pages/licence.html"
+    },
+    "easylist-notifications": {
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "texts": ["filters/EasyList.txt", "GPL-3.0.txt", "CC-BY-SA-3.0.txt"],
+      "states": "https://easylist.to/pages/licence.html"
+    },
+    "easyprivacy": {
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "texts": ["filters/EasyList.txt", "GPL-3.0.txt", "CC-BY-SA-3.0.txt"],
+      "states": "https://easylist.to/pages/licence.html"
+    },
+    "fanboy-ai-suggestions": {
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "texts": ["filters/EasyList.txt", "GPL-3.0.txt", "CC-BY-SA-3.0.txt"],
+      "states": "https://easylist.to/pages/licence.html"
+    },
+    "fanboy-cookiemonster": {
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "texts": ["filters/EasyList.txt", "GPL-3.0.txt", "CC-BY-SA-3.0.txt"],
+      "states": "https://easylist.to/pages/licence.html"
+    },
+    "fanboy-social": {
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "texts": ["filters/EasyList.txt", "GPL-3.0.txt", "CC-BY-SA-3.0.txt"],
+      "states": "https://easylist.to/pages/licence.html"
+    },
+    "fanboy-thirdparty_social": {
+      "license": "CC-BY-3.0",
+      "texts": ["CC-BY-3.0.txt"],
+      "states": "http://creativecommons.org/licenses/by/3.0/"
+    },
+    "helium-annoyances": {
+      "license": "AGPL-3.0-only",
+      "texts": ["AGPL-3.0.txt"],
+      "states": "https://github.com/imputnet/helium-services/blob/main/LICENSE"
+    },
+    "helium-unbreak": {
+      "license": "AGPL-3.0-only",
+      "texts": ["AGPL-3.0.txt"],
+      "states": "https://github.com/imputnet/helium-services/blob/main/LICENSE"
+    },
+    "spa-0": {
+      "license": "GPL-3.0-or-later OR CC-BY-SA-3.0",
+      "texts": ["filters/EasyList.txt", "GPL-3.0.txt", "CC-BY-SA-3.0.txt"],
+      "states": "https://easylist.to/pages/licence.html"
+    },
+    "spa-1": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/AdguardTeam/AdguardFilters/blob/master/LICENSE"
+    },
+    "ublock-annoyances": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    "ublock-badware": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    "ublock-cookies-adguard": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    "ublock-cookies-easylist": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    "ublock-experimental": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    "ublock-filters": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    "ublock-privacy": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    "ublock-quick-fixes": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    "ublock-unbreak": {
+      "license": "GPL-3.0-only",
+      "texts": ["GPL-3.0.txt"],
+      "states": "https://github.com/uBlockOrigin/uAssets/blob/master/LICENSE"
+    },
+    "urlhaus-1": {
+      "license": "CC0-1.0 AND MIT",
+      "texts": ["filters/urlhaus-filter.txt", "filters/malware-filter-MIT.txt", "CC0-1.0.txt"],
+      "states": "https://gitlab.com/malware-filter/urlhaus-filter#license"
+    }
+  }
+}

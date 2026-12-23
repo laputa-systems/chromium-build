@@ -1,0 +1,142 @@
+{
+  "AGPL-3.0.txt": {
+    "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+    "from": "https://raw.githubusercontent.com/imputnet/helium-services/01c0515a27948a34dd0d4fd67c6014020fb52d0a/LICENSE"
+  },
+  "Apache-2.0.txt": {
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "from": "https://www.apache.org/licenses/LICENSE-2.0.txt"
+  },
+  "CC-BY-3.0.txt": {
+    "sha256": "e6bc9e9c474700b708f568bac9e5a8a9bcb2b1dad53442f5ba449fcb848b8e76",
+    "from": "https://creativecommons.org/licenses/by/3.0/legalcode.txt"
+  },
+  "CC-BY-4.0.txt": {
+    "sha256": "7e7170e3cebf88a9f60c7b8421418323c09304da1af4d5e90f4da1dc1c8a2661",
+    "from": "https://raw.githubusercontent.com/hufilter/hufilter/eeb4391d8ee0fbc4590ed6c2cb65b122779cdd18/LICENSE"
+  },
+  "CC-BY-SA-3.0.txt": {
+    "sha256": "3f941b3b89cf7b8370ceb83cc76d2120d471b58735d8ca60238a751a48d7f72f",
+    "from": "https://creativecommons.org/licenses/by-sa/3.0/legalcode.txt"
+  },
+  "CC-BY-SA-4.0.txt": {
+    "sha256": "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5",
+    "from": "https://creativecommons.org/licenses/by-sa/4.0/legalcode.txt"
+  },
+  "CC0-1.0.txt": {
+    "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+    "from": "https://creativecommons.org/publicdomain/zero/1.0/legalcode.txt"
+  },
+  "GPL-3.0.txt": {
+    "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "from": "https://raw.githubusercontent.com/AdguardTeam/AdguardFilters/378a138ac076c59abd8dd3c8f0558e22e3b80139/LICENSE"
+  },
+  "LGPL-2.1.txt": {
+    "sha256": "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b",
+    "from": "alsa-lib-1.2.15.3/COPYING in https://alsa-project.org/files/pub/lib/alsa-lib-1.2.15.3.tar.bz2"
+  },
+  "MPL-2.0.txt": {
+    "sha256": "3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04",
+    "from": "https://www.mozilla.org/media/MPL/2.0/index.txt"
+  },
+  "Unlicense.txt": {
+    "sha256": "b5065838cbac452dfc855ba6e6e031481ad2c68406f70d21ead9321374653e6c",
+    "from": "https://unlicense.org/UNLICENSE"
+  },
+  "alsa-lib.txt": {
+    "sha256": "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b",
+    "from": "alsa-lib-1.2.15.3/COPYING in https://alsa-project.org/files/pub/lib/alsa-lib-1.2.15.3.tar.bz2"
+  },
+  "eudev.txt": {
+    "sha256": "ab15fd526bd8dd18a9e77ebc139656bf4d33e97fc7238cd11bf60e2b9b8666c6",
+    "from": "eudev-3.2.14/COPYING in https://github.com/eudev-project/eudev/releases/download/v3.2.14/eudev-3.2.14.tar.gz"
+  },
+  "expat.txt": {
+    "sha256": "31b15de82aa19a845156169a17a5488bf597e561b2c318d159ed583139b25e87",
+    "from": "expat-2.11.0/COPYING in https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.xz"
+  },
+  "filters/ABPindo.txt": {
+    "sha256": "54223f6a760578de556e7c3fb4936ac31c4e3efa60ffd55a7f2e4cc9cd08359e",
+    "from": "https://raw.githubusercontent.com/ABPindo/indonesianadblockrules/77711d1f57ef287bc96f86ba01401fd7bbbff5ca/LICENSE"
+  },
+  "filters/EasyList.txt": {
+    "sha256": "edf78316e6391405a54e34ced6d7c4d71a8bee65c99de1b6c6c6ada5681df3cb",
+    "from": "text of https://easylist.to/pages/licence.html"
+  },
+  "filters/Macedonian-adBlock-Filters.txt": {
+    "sha256": "852bcc033a46c62f99fb5ffd43b3241ba2c0c440c6034aa2114505f2c4f03c4a",
+    "from": "https://raw.githubusercontent.com/DeepSpaceHarbor/Macedonian-adBlock-Filters/2d2a86f13f29e78c9ba117cfcbbaccfc9ea5f577/LICENSE"
+  },
+  "filters/ROad-Block.txt": {
+    "sha256": "695291536491e3707fe2c08cc5d1c61c07bb563e837d27ab3f21ccb2d0ccedbd",
+    "from": "https://raw.githubusercontent.com/tcptomato/ROad-Block/c9b3c4690de6183b0b5e7fe2053a3edea9890fcc/LICENSE"
+  },
+  "filters/malware-filter-MIT.txt": {
+    "sha256": "ded212ed5aa1602579095de45a7b6e1b2b6cab386a8b2b70bec5f7124c81238e",
+    "from": "https://gitlab.com/malware-filter/urlhaus-filter/-/raw/7a4f72782dbf9f1aa874f36474ffb7f11959d318/LICENSE"
+  },
+  "filters/phishing-filter.txt": {
+    "sha256": "3f70da1053453fecf3bfff555e66aba04f0444d08cac13bafb4b93d5d99d6708",
+    "from": "License section of https://gitlab.com/malware-filter/phishing-filter/-/raw/main/README.md"
+  },
+  "filters/urlhaus-filter.txt": {
+    "sha256": "d2268e85765c6853862b22ef6433980f930da6ed40ffa9b8fb59accfa6b7c52c",
+    "from": "License section of https://gitlab.com/malware-filter/urlhaus-filter/-/raw/main/README.md"
+  },
+  "flatbuffers.txt": {
+    "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "from": "https://raw.githubusercontent.com/google/flatbuffers/7e163021e59cca4f8e1e35a7c828b5c6b7915953/LICENSE"
+  },
+  "fontconfig.txt": {
+    "sha256": "51a51aa9823704fd90bccc616cdd17ebabb5b2b3e9cbde886ca02c7002288067",
+    "from": "fontconfig-2.17.1/COPYING in https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.17.1/fontconfig-2.17.1.tar.xz"
+  },
+  "gcc-COPYING.RUNTIME.txt": {
+    "sha256": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74",
+    "from": "https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-15.2.0/COPYING.RUNTIME"
+  },
+  "gcc-COPYING3.txt": {
+    "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+    "from": "https://raw.githubusercontent.com/gcc-mirror/gcc/releases/gcc-15.2.0/COPYING3"
+  },
+  "helium.txt": {
+    "sha256": "7952925b3b9f6577548f235839d53694179d519cdf2af3b6fe996273cb239b2e",
+    "from": "https://raw.githubusercontent.com/imputnet/helium/2f81b9cafa38a95071e20de3f9cd6b0aca6d3c65/LICENSE"
+  },
+  "libffi.txt": {
+    "sha256": "17b64dc60f3b6897a60f971e288b973f655c2edcdf08b25f3c3dd5549857881c",
+    "from": "libffi-3.8.2/LICENSE in https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz"
+  },
+  "libxkbcommon.txt": {
+    "sha256": "967e97b28658f0037bbe164a237bdfb0c3ec790e67f6c29372ea5b09306f61f3",
+    "from": "libxkbcommon-xkbcommon-1.13.1/LICENSE in https://github.com/xkbcommon/libxkbcommon/archive/refs/tags/xkbcommon-1.13.1.tar.gz"
+  },
+  "musl.txt": {
+    "sha256": "b870108ec5e7790e9f9919064f1b9421d62d5f9b0e6c230c6adf7ea2da62e97b",
+    "from": "musl-1.2.6/COPYRIGHT in https://musl.libc.org/releases/musl-1.2.6.tar.gz"
+  },
+  "noto-fonts.txt": {
+    "sha256": "f2095b08bed08b23a6fe26112fcd679a2bee3f002eef077eb05d215ed1051bd8",
+    "from": "https://raw.githubusercontent.com/notofonts/notofonts.github.io/noto-monthly-release-2026.11.01/fonts/LICENSE"
+  },
+  "nspr.txt": {
+    "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
+    "from": "nspr-4.38.2/nspr/LICENSE in https://ftp.mozilla.org/pub/mozilla.org/nspr/releases/v4.38.2/src/nspr-4.38.2.tar.gz"
+  },
+  "nss-hacl.txt": {
+    "sha256": "998ce04fb8ad9dedb0bc1b44938f8c3dcf1089780fa105ce1c8c30fb5554d78c",
+    "from": "header of nss-3.133/nss/lib/freebl/verified/Hacl_Chacha20.c in https://ftp.mozilla.org/pub/security/nss/releases/NSS_3_133_RTM/src/nss-3.133.tar.gz"
+  },
+  "nss.txt": {
+    "sha256": "a20c1a32d1f8102432360b42e932869f7c11c7cdbacf9cac554c422132af47f4",
+    "from": "nss-3.133/nss/COPYING in https://ftp.mozilla.org/pub/security/nss/releases/NSS_3_133_RTM/src/nss-3.133.tar.gz"
+  },
+  "seahash.txt": {
+    "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+    "from": "https://gitlab.redox-os.org/redox-os/seahash/-/raw/3088c5c912b70b586d27bf553fbe964e025a2c89/LICENSE"
+  },
+  "sqlite.txt": {
+    "sha256": "ee6af51062b30d532991face5164136ae6f84e265ecf8abe89dc69dac45ca1e7",
+    "from": "sqlite-src-3530400/LICENSE.md in https://www.sqlite.org/2026/sqlite-src-3530400.zip"
+  }
+}

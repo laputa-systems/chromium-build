@@ -16,6 +16,7 @@ from pathlib import Path, PurePosixPath
 
 import linux_product
 import linux_runtime
+import release_notices
 from script_support import JsonObject
 
 HOST_LIBRARIES = linux_runtime.MUSL_LIBRARIES
@@ -502,6 +503,23 @@ def package_symbols(stage: Path, manifest: JsonObject, archive_root: str, artifa
     return {"archive": archive.name, "size": archive.stat().st_size, "sha256": digest(archive), "files": manifest["symbols"]}
 
 
+def add_notices(package: Path, archive_root: str, artifacts: Path, desktop: linux_product.Desktop) -> JsonObject:
+    root = linux_product.config_root()
+    assert desktop.notices is not None
+    inputs = release_notices.Inputs(
+        root=root,
+        work=Path(os.environ.get("CHROMIUM_WORK_ROOT", "/work")),
+        producer_tree=Path(os.environ.get("CHROMIUM_PRODUCER_TREE", "/producer/tree.tar")),
+        product=linux_product.resolve(desktop.name, os.environ.get("CHROMIUM_ARCH", "amd64"), linux_product.WORKSTATION_PROFILE),
+    )
+    if not inputs.producer_tree.is_file():
+        raise RuntimeError(f"missing {inputs.producer_tree}; package this profile with chromium-build, which supplies the repository tree")
+    return release_notices.add_notices(
+        package, archive_root, root / desktop.notices, inputs,
+        lambda tree, name: archive_package(tree, name, artifacts, lambda path: None)[0],
+    )
+
+
 def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_product.Desktop | None = None) -> None:
     desktop = desktop or linux_product.desktop("helium", "helium-wayland-release")
     assert desktop is not None
@@ -526,6 +544,8 @@ def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_pr
             launcher_text = SYSTEM_MESA_LAUNCHER if desktop.system_mesa else LAUNCHER
         launcher.write_text(launcher_text, encoding="utf-8")
         linux_runtime.apply_runpaths(temporary)
+        archive_root = archive_name(version, revision, architecture, desktop.archive)
+        source = add_notices(temporary, archive_root, artifacts, desktop) if desktop.notices else None
         for path in temporary.rglob("*"):
             if path.is_dir():
                 path.chmod(0o755)
@@ -543,7 +563,6 @@ def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_pr
         )
         browser = linux_runtime.inspect_elf(temporary / desktop.executable, temporary)
         host_libraries = HOST_LIBRARIES | ({linux_runtime.SYSTEM_GBM} if desktop.system_mesa else set())
-        archive_root = archive_name(version, revision, architecture, desktop.archive)
         symbols = package_symbols(stage, manifest, archive_root, artifacts) if desktop.separate_symbols else None
         files = sorted(path for path in temporary.rglob("*") if path.is_file())
         packaged = {
@@ -562,6 +581,7 @@ def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_pr
             ) if (temporary / "lib").is_dir() else [],
             "audit": audit,
             **({"symbols": symbols} if symbols else {}),
+            **({"source": source} if source else {}),
             "files": [
                 {
                     "path": path.relative_to(temporary).as_posix(),

@@ -1,0 +1,438 @@
+{
+  "schema": 1,
+  "source_inputs": {
+    "alsa-lib-1.2.15.3.tar.bz2": {
+      "version": "1.2.15.3",
+      "filename": "alsa-lib-1.2.15.3.tar.bz2",
+      "url": "https://alsa-project.org/files/pub/lib/alsa-lib-1.2.15.3.tar.bz2",
+      "size": 1126411,
+      "sha512": "7fc0fa8a5ae02d3404d2c262c6a14fcbb8b08e25993eac86b9e89b8419ed4d293b422da77b3eb7a1930f26c316b638e5aa7bdba78b0ada9908b0362d132a0cc0"
+    },
+    "eudev-3.2.14.tar.gz": {
+      "version": "3.2.14",
+      "filename": "eudev-3.2.14.tar.gz",
+      "url": "https://github.com/eudev-project/eudev/releases/download/v3.2.14/eudev-3.2.14.tar.gz",
+      "size": 2188254,
+      "sha512": "1e7593b53c5508a99fe7ff5d24d1d09b3753d9cfba086e7d8cc6ab80cc88013ec687dc4f1eac7b7889051f4e5fd5c40d2b87f5f2d948479d679c8836014d08e0"
+    },
+    "nspr-4.38.2.tar.gz": {
+      "version": "4.38.2",
+      "filename": "nspr-4.38.2.tar.gz",
+      "url": "https://ftp.mozilla.org/pub/mozilla.org/nspr/releases/v4.38.2/src/nspr-4.38.2.tar.gz",
+      "size": 1025394,
+      "sha512": "f17302b0973ab006f9e6af70199ac6bb40d6266f96ab4d6692f56c24979907a7f0a20cf9d926aa80084f2e0ce7dfd56de89a7547b5e7e8caafa7afa5eb0b7bd8"
+    },
+    "nss-3.133.tar.gz": {
+      "version": "3.133",
+      "filename": "nss-3.133.tar.gz",
+      "url": "https://ftp.mozilla.org/pub/security/nss/releases/NSS_3_133_RTM/src/nss-3.133.tar.gz",
+      "size": 87844450,
+      "sha512": "0ee463238456df344f49ea0ceda1a206b093285f66a5cc88c4977121ed7f874348dfae6612e1d715bad598126e1cdfd6a1ba5835b210234e1206690528df5d6a"
+    },
+    "aports-alsa-lib-1.2.15.3-r0-APKBUILD": {
+      "version": "1.2.15.3-r0",
+      "filename": "aports-alsa-lib-1.2.15.3-r0-APKBUILD",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/2939b0cfc6acaf6eeb012f4e371d46c537d4e9f9/main/alsa-lib/APKBUILD",
+      "size": 1142,
+      "sha512": "4b8c772e0861946b0ff1d7d0d630547515532a21cd62be1bbc28e5ef776ba4c924a5563987abae244644abf9091fd961fbb7e5f04ac5a295e2fc0969762e5e07"
+    },
+    "aports-alsa-lib-1.2.15.3-r0-remove-test.patch": {
+      "version": "1.2.15.3-r0",
+      "filename": "aports-alsa-lib-1.2.15.3-r0-remove-test.patch",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/2939b0cfc6acaf6eeb012f4e371d46c537d4e9f9/main/alsa-lib/remove-test.patch",
+      "size": 4689,
+      "sha512": "8d0f34d9a0431a8113e0b0e5dfe69b7166c619fcfe085b5d4823f215d481682473f5cc41fb0dd819371af5909fdc66e6e833b4efaddec05a12afc7168fd09aad"
+    },
+    "aports-eudev-3.2.14-r6-APKBUILD": {
+      "version": "3.2.14-r6",
+      "filename": "aports-eudev-3.2.14-r6-APKBUILD",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/4133df77f8cc98f92679b79de07736589fa48bff/main/eudev/APKBUILD",
+      "size": 3661,
+      "sha512": "a1fa470335d9e91f12243ef40fba4295b23e9787e4b98c23bad563c643e610a90e8c02aa408586fdd1e4a4c288ad34768099f64f3ac1fe380d9a4c1f2480030a"
+    },
+    "aports-eudev-3.2.14-r6-78-sound-card.rules_Import_ID_PATH_early.patch": {
+      "version": "3.2.14-r6",
+      "filename": "aports-eudev-3.2.14-r6-78-sound-card.rules_Import_ID_PATH_early.patch",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/4133df77f8cc98f92679b79de07736589fa48bff/main/eudev/78-sound-card.rules_Import_ID_PATH_early.patch",
+      "size": 1604,
+      "sha512": "8872f124267485d682dea9c7c47aaa8c228aadef90981c430af7ca7f7025b344d2c3c07c653241190a3f44096aa1d3aff990dd05210f5b278d999d6fede659b5"
+    },
+    "aports-eudev-3.2.14-r6-eudev-hwids.trigger": {
+      "version": "3.2.14-r6",
+      "filename": "aports-eudev-3.2.14-r6-eudev-hwids.trigger",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/4133df77f8cc98f92679b79de07736589fa48bff/main/eudev/eudev-hwids.trigger",
+      "size": 41,
+      "sha512": "fc826ec651d2945f7a40d05fcd41444867daac55da02f65c079b163604ff53fe2e169e5f7e652937c5e19d14c16adfa26a3abe1ea517d73e529e3a0c8a1bad1f"
+    },
+    "aports-eudev-3.2.14-r6-eudev.trigger": {
+      "version": "3.2.14-r6",
+      "filename": "aports-eudev-3.2.14-r6-eudev.trigger",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/4133df77f8cc98f92679b79de07736589fa48bff/main/eudev/eudev.trigger",
+      "size": 82,
+      "sha512": "059318db7f6b9c5662d422a2029a3f2b9c577aa07a30ff49836dfc9c2fa93abcfa6670e89c2c4578cd5f84f33dd9d07669e65ea5749b9554440071829950ae0f"
+    },
+    "aports-eudev-3.2.14-r6-load-fbcon.patch": {
+      "version": "3.2.14-r6",
+      "filename": "aports-eudev-3.2.14-r6-load-fbcon.patch",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/4133df77f8cc98f92679b79de07736589fa48bff/main/eudev/load-fbcon.patch",
+      "size": 532,
+      "sha512": "ff5928fd555e095d9f3234dd004ac4c5925405d308777e9b018e8e03112cd109935b51d75a3bc4a2a1018eb486e8a5e5ef6ee978860002a8fff93b116e9721f5"
+    },
+    "aports-eudev-3.2.14-r6-no-sgx.patch": {
+      "version": "3.2.14-r6",
+      "filename": "aports-eudev-3.2.14-r6-no-sgx.patch",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/4133df77f8cc98f92679b79de07736589fa48bff/main/eudev/no-sgx.patch",
+      "size": 713,
+      "sha512": "1558800e4132ed2c10b37805fca044ff3129cdfebec71d3e758143fab9ffda824e86d52960926a9042b21fc22f0cda8fe6690484913bd7c3dc4436af92923efe"
+    },
+    "aports-eudev-3.2.14-r6-udev-postmount.initd": {
+      "version": "3.2.14-r6",
+      "filename": "aports-eudev-3.2.14-r6-udev-postmount.initd",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/4133df77f8cc98f92679b79de07736589fa48bff/main/eudev/udev-postmount.initd",
+      "size": 1208,
+      "sha512": "8ef1b911843ab13acb1c1b9b7a0a5cd76659f395c3db9e579429556f23eacebb414507dc0231e2455e7589bc70054fa1e6b6dd93dd833f7101c0da0597aabf88"
+    },
+    "aports-nspr-4.38.2-r0-APKBUILD": {
+      "version": "4.38.2-r0",
+      "filename": "aports-nspr-4.38.2-r0-APKBUILD",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/4e10628e0ece580cd8f88bec18b55ddbd0be249a/main/nspr/APKBUILD",
+      "size": 1929,
+      "sha512": "b81166f0780fdca05f1c08f44a7244759cc8f3081395c71534b0bdc2465f1b736677502ef939d4e69fcdbd880409704396a7c77569382fb3561802f63c0fd89f"
+    },
+    "aports-nspr-4.38.2-r0-lfs64.patch": {
+      "version": "4.38.2-r0",
+      "filename": "aports-nspr-4.38.2-r0-lfs64.patch",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/4e10628e0ece580cd8f88bec18b55ddbd0be249a/main/nspr/lfs64.patch",
+      "size": 508,
+      "sha512": "626208e91c296bb26cee84e2b5dcc2ff2d576e06dacf7008655590c0b76ea21cb33cd96994fad3b0e771e8d7d60a3d90f71f81f33a8e9c1b7ce8536f5c6cab8a"
+    },
+    "aports-nss-3.133-r0-APKBUILD": {
+      "version": "3.133-r0",
+      "filename": "aports-nss-3.133-r0-APKBUILD",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/44c2406adf5fc57ec177dadd295b897743b7a8eb/main/nss/APKBUILD",
+      "size": 5104,
+      "sha512": "918b4bca446746679d5fba3a79a81d224499bcf1fddaf27432bb2839334d17a1e70b91eac3108a7074aa4d1c1151c92491cc7474c9419bbd177f00949b075fda"
+    },
+    "aports-nss-3.133-r0-gyp-config.patch": {
+      "version": "3.133-r0",
+      "filename": "aports-nss-3.133-r0-gyp-config.patch",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/44c2406adf5fc57ec177dadd295b897743b7a8eb/main/nss/gyp-config.patch",
+      "size": 2047,
+      "sha512": "30a10d2e5e61e1434696a0aefd186f5a4674bd255cf37c74def5006a4fb404508616ce456428008b77e3a57bcc889ffeb312ccae6ec768d607d26e8fa513a0ca"
+    },
+    "aports-nss-3.133-r0-no-werror.patch": {
+      "version": "3.133-r0",
+      "filename": "aports-nss-3.133-r0-no-werror.patch",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/44c2406adf5fc57ec177dadd295b897743b7a8eb/main/nss/no-werror.patch",
+      "size": 300,
+      "sha512": "6c432488b5b2cdfc89928ea512f396dfa8b383766ad7edb6f051ff16e6e2f2bfe6f3d11e95e7183d271ad29dcd03e46ba67775db8052b100bc39b3d798d2fe55"
+    },
+    "aports-nss-3.133-r0-nss-config.in": {
+      "version": "3.133-r0",
+      "filename": "aports-nss-3.133-r0-nss-config.in",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/44c2406adf5fc57ec177dadd295b897743b7a8eb/main/nss/nss-config.in",
+      "size": 2488,
+      "sha512": "2971669e128f06a9af40a5ba88218fa7c9eecfeeae8b0cf42e14f31ed12bf6fa4c5ce60289e078f50e2669a9376b56b45d7c29d726a7eac69ebe1d1e22dc710b"
+    },
+    "aports-nss-3.133-r0-nss-softokn.pc.in": {
+      "version": "3.133-r0",
+      "filename": "aports-nss-3.133-r0-nss-softokn.pc.in",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/44c2406adf5fc57ec177dadd295b897743b7a8eb/main/nss/nss-softokn.pc.in",
+      "size": 326,
+      "sha512": "09c69d4cc39ec9deebc88696a80d0f15eb2d8c94d9daa234a2adfec941b63805eb4ce7f2e1943857b938bddcaee1beac246a0ec627b71563d9f846e6119a4a15"
+    },
+    "aports-nss-3.133-r0-nss-util.pc.in": {
+      "version": "3.133-r0",
+      "filename": "aports-nss-3.133-r0-nss-util.pc.in",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/44c2406adf5fc57ec177dadd295b897743b7a8eb/main/nss/nss-util.pc.in",
+      "size": 266,
+      "sha512": "0f2efa8563b11da68669d281b4459289a56f5a3a906eb60382126f3adcfe47420cdcedc6ab57727a3afeeffa2bbb4c750b43bef8b5f343a75c968411dfa30e09"
+    },
+    "aports-nss-3.133-r0-nss.pc.in": {
+      "version": "3.133-r0",
+      "filename": "aports-nss-3.133-r0-nss.pc.in",
+      "url": "https://raw.githubusercontent.com/alpinelinux/aports/44c2406adf5fc57ec177dadd295b897743b7a8eb/main/nss/nss.pc.in",
+      "size": 252,
+      "sha512": "75dbd648a461940647ff373389cc73bc8ec609139cd46c91bcce866af02be6bcbb0524eb3dfb721fbd5b0bc68c20081ed6f7debf6b24317f2a7ba823e8d3c531"
+    }
+  },
+  "components": [
+    {
+      "name": "chromium",
+      "version": "156.0.8078.79",
+      "license": "BSD-3-Clause",
+      "declared_by": "LICENSE in the Chromium source",
+      "files": [
+        "chrome",
+        "chrome_crashpad_handler",
+        "chrome_sandbox",
+        "libEGL.so",
+        "libGLESv2.so",
+        "libVkICD_mock_icd.so",
+        "libvk_swiftshader.so",
+        "libvulkan.so.1",
+        "*.pak",
+        "icudtl.dat",
+        "snapshot_blob.bin",
+        "v8_context_snapshot.bin",
+        "vk_swiftshader_icd.json",
+        "angledata/*",
+        "IwaKeyDistribution/*",
+        "pyproto/*",
+        "resources/accessibility/*",
+        "chromium.png"
+      ],
+      "texts": ["source:LICENSE"],
+      "inputs": ["chromium", "linux_overlay"],
+      "note": "credits.html is the page the browser shows at chrome://credits. credits-target.html is Chromium's own list for the //chrome:chrome target with this build's arguments. Together they carry the licence texts of Chromium's third-party components."
+    },
+    {
+      "name": "ffmpeg",
+      "version": "in the Chromium source",
+      "license": "LGPL-2.1-or-later",
+      "declared_by": "third_party/ffmpeg/README.chromium and CREDITS.chromium",
+      "files": ["chrome"],
+      "texts": ["source:third_party/ffmpeg/COPYING.LGPLv2.1", "source:third_party/ffmpeg/CREDITS.chromium"],
+      "inputs": ["chromium"],
+      "source_by": "third_party/ffmpeg in the Chromium source archives, with the patches listed below. The build scripts in this source archive rebuild the browser with a modified copy.",
+      "note": "Linked statically into chrome, configured with CONFIG_GPL 0, CONFIG_NONFREE 0 and CONFIG_VERSION3 0."
+    },
+    {
+      "name": "llvm-runtimes",
+      "version": "in the Chromium source and the pinned LLVM toolchain",
+      "license": "Apache-2.0 WITH LLVM-exception",
+      "declared_by": "LICENSE.TXT of each runtime",
+      "files": ["chrome", "chrome_crashpad_handler", "chrome_sandbox", "libEGL.so", "libGLESv2.so", "libVkICD_mock_icd.so", "libvk_swiftshader.so", "libvulkan.so.1"],
+      "texts": ["source:third_party/libc++/src/LICENSE.TXT", "source:third_party/compiler-rt/src/LICENSE.TXT"],
+      "inputs": ["chromium"],
+      "note": "libc++, libc++abi, libunwind and compiler-rt, linked statically."
+    },
+    {
+      "name": "rust-std",
+      "version": "1.100.0",
+      "license": "MIT OR Apache-2.0",
+      "declared_by": "COPYRIGHT-library.html of the Rust toolchain",
+      "files": ["chrome"],
+      "texts": ["source:third_party/rust-toolchain/share/doc/rustc/COPYRIGHT-library.html"],
+      "inputs": ["linux_overlay"],
+      "note": "The Rust standard library and its dependencies, linked statically."
+    },
+    {
+      "name": "ungoogled-chromium",
+      "version": "28a211ab4ab6b83d919966a4f58a6df23cf4fb29",
+      "license": "BSD-3-Clause",
+      "declared_by": "LICENSE in ungoogled-chromium",
+      "files": ["chrome"],
+      "texts": ["source:third_party/ungoogled-chromium/LICENSE"],
+      "inputs": ["ungoogled"],
+      "patches": ["ungoogled/*"]
+    },
+    {
+      "name": "ungoogled-chromium-portablelinux",
+      "version": "6f0aa178c2394fc0a177edc0fd64e41f402a0418",
+      "license": "BSD-3-Clause",
+      "declared_by": "LICENSE in ungoogled-chromium-portablelinux",
+      "files": ["chrome"],
+      "texts": ["input:portablelinux:*/LICENSE"],
+      "inputs": ["portablelinux"],
+      "patches": ["portablelinux/*"]
+    },
+    {
+      "name": "copium",
+      "version": "153.0",
+      "license": "BSD-3-Clause",
+      "declared_by": "README.md in copium, which names Chromium's licence",
+      "files": ["chrome"],
+      "texts": ["input:copium:copium/README.md", "source:LICENSE"],
+      "inputs": ["copium"],
+      "patches": ["copium/*"]
+    },
+    {
+      "name": "alpine-chromium-patches",
+      "version": "4a3cc589c1e0ad0f7a26b519014e6322e1d5c419",
+      "license": "BSD-3-Clause",
+      "declared_by": "community/chromium/APKBUILD in aports, which names Chromium's licence",
+      "files": ["chrome"],
+      "texts": ["input:alpine:*/community/chromium/APKBUILD", "source:LICENSE"],
+      "inputs": ["alpine"],
+      "patches": ["alpine/*"]
+    },
+    {
+      "name": "helium",
+      "version": "2f81b9cafa38a95071e20de3f9cd6b0aca6d3c65",
+      "license": "GPL-3.0-only",
+      "declared_by": "LICENSE in github.com/imputnet/helium",
+      "files": ["chrome", "resources.pak", "resources/helium_adblock/*"],
+      "texts": ["helium.txt"],
+      "source": "https://github.com/imputnet/helium",
+      "patches": ["local/adblock-*", "local/helium-*"],
+      "source_by": "The patches are the source of this code. They are in this source archive under chromium-build/config/patches, in the form they are edited in.",
+      "note": "The native ad blocker and two small fixes, as patches this repository keeps and modifies."
+    },
+    {
+      "name": "ublock-scriptlets",
+      "version": "1.73.0",
+      "license": "GPL-3.0-only",
+      "declared_by": "LICENSE.txt in github.com/gorhill/uBlock",
+      "files": ["resources.pak", "resources/helium_adblock/resources.json"],
+      "texts": ["GPL-3.0.txt"],
+      "source": "https://github.com/gorhill/uBlock",
+      "source_by": "adblock_filters/resources.json in this source archive holds each scriptlet's JavaScript source, base64-encoded; the upstream tag is 1.73.0.",
+      "note": "The scriptlets that filter rules call."
+    },
+    {
+      "name": "chromium-build",
+      "version": "this commit",
+      "license": "Apache-2.0",
+      "declared_by": "LICENSE in this repository",
+      "files": ["chromium", "chromium.desktop", "fontconfig/fonts.conf", "chrome"],
+      "texts": ["repo:LICENSE"],
+      "source": "https://github.com/laputa-systems/chromium-build",
+      "patches": ["local/*"]
+    },
+    {
+      "name": "alsa-lib",
+      "packages": ["alsa-lib-1.2.15.3-r0"],
+      "license": "LGPL-2.1-or-later",
+      "declared_by": "Alpine package alsa-lib-1.2.15.3-r0",
+      "files": ["lib/libasound.so.2"],
+      "texts": ["alsa-lib.txt"],
+      "source": "https://alsa-project.org/files/pub/lib/alsa-lib-1.2.15.3.tar.bz2",
+      "source_sha512": "7fc0fa8a5ae02d3404d2c262c6a14fcbb8b08e25993eac86b9e89b8419ed4d293b422da77b3eb7a1930f26c316b638e5aa7bdba78b0ada9908b0362d132a0cc0",
+      "source_inputs": ["alsa-lib-1.2.15.3.tar.bz2", "aports-alsa-lib-1.2.15.3-r0-APKBUILD", "aports-alsa-lib-1.2.15.3-r0-remove-test.patch"],
+      "note": "A separate shared object that the browser loads from lib/; replace the file to use another build."
+    },
+    {
+      "name": "eudev",
+      "packages": ["eudev-libs-3.2.14-r6"],
+      "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
+      "declared_by": "Alpine package eudev-libs-3.2.14-r6 and the headers of src/libudev",
+      "files": ["lib/libudev.so.1"],
+      "texts": ["eudev.txt", "LGPL-2.1.txt"],
+      "source": "https://github.com/eudev-project/eudev/releases/download/v3.2.14/eudev-3.2.14.tar.gz",
+      "source_sha512": "1e7593b53c5508a99fe7ff5d24d1d09b3753d9cfba086e7d8cc6ab80cc88013ec687dc4f1eac7b7889051f4e5fd5c40d2b87f5f2d948479d679c8836014d08e0",
+      "source_inputs": [
+        "eudev-3.2.14.tar.gz",
+        "aports-eudev-3.2.14-r6-APKBUILD",
+        "aports-eudev-3.2.14-r6-78-sound-card.rules_Import_ID_PATH_early.patch",
+        "aports-eudev-3.2.14-r6-eudev-hwids.trigger",
+        "aports-eudev-3.2.14-r6-eudev.trigger",
+        "aports-eudev-3.2.14-r6-load-fbcon.patch",
+        "aports-eudev-3.2.14-r6-no-sgx.patch",
+        "aports-eudev-3.2.14-r6-udev-postmount.initd"
+      ],
+      "note": "A separate shared object that the browser loads from lib/; replace the file to use another build. The Alpine package declares GPL-2.0-or-later and the headers of src/libudev state LGPL-2.1-or-later."
+    },
+    {
+      "name": "expat",
+      "packages": ["libexpat-2.11.0-r0"],
+      "license": "MIT",
+      "declared_by": "Alpine package libexpat-2.11.0-r0",
+      "files": ["lib/libexpat.so.1"],
+      "texts": ["expat.txt"],
+      "source": "https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.xz",
+      "source_sha512": "9a820eba2d2fc966d891e60e38c832a1477e16aa2f35c2f0e9cec36b10a70cccbf6b94dd2750b74925b74210543c57acb22b344ce522b7d03bfdadeeacbcca03"
+    },
+    {
+      "name": "libffi",
+      "packages": ["libffi-3.8.2-r0"],
+      "license": "MIT",
+      "declared_by": "Alpine package libffi-3.8.2-r0",
+      "files": ["lib/libffi.so.8"],
+      "texts": ["libffi.txt"],
+      "source": "https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz",
+      "source_sha512": "35e863cb05ee0a36ac8ecaea1754be7931ed41da3b43f1b65e36abc0581de3cd4b0a020b78d20283502acd6d34385584f8bb5d15d94422c2bab444982b957af6"
+    },
+    {
+      "name": "libxkbcommon",
+      "packages": ["libxkbcommon-1.13.1-r0"],
+      "license": "MIT AND MIT-open-group AND HPND AND HPND-sell-variant AND LicenseRef-digital-equipment-corporation",
+      "declared_by": "Alpine package libxkbcommon-1.13.1-r0",
+      "files": ["lib/libxkbcommon.so.0"],
+      "texts": ["libxkbcommon.txt"],
+      "source": "https://github.com/xkbcommon/libxkbcommon/archive/refs/tags/xkbcommon-1.13.1.tar.gz",
+      "source_sha512": "450c33fe26af6b847cf7516685d0df63c2ba0126887e27595c40fe80e4d0487009aa6cdf38ff1270d595c7900cbf3c11e7aa4f9cff80fa361742b5ebb10d83bd"
+    },
+    {
+      "name": "nspr",
+      "packages": ["nspr-4.38.2-r0"],
+      "license": "MPL-2.0",
+      "declared_by": "Alpine package nspr-4.38.2-r0",
+      "files": ["lib/libnspr4.so", "lib/libplc4.so", "lib/libplds4.so"],
+      "texts": ["nspr.txt"],
+      "source": "https://ftp.mozilla.org/pub/mozilla.org/nspr/releases/v4.38.2/src/nspr-4.38.2.tar.gz",
+      "source_sha512": "f17302b0973ab006f9e6af70199ac6bb40d6266f96ab4d6692f56c24979907a7f0a20cf9d926aa80084f2e0ce7dfd56de89a7547b5e7e8caafa7afa5eb0b7bd8",
+      "source_inputs": ["nspr-4.38.2.tar.gz", "aports-nspr-4.38.2-r0-APKBUILD", "aports-nspr-4.38.2-r0-lfs64.patch"]
+    },
+    {
+      "name": "nss",
+      "packages": ["nss-3.133-r0"],
+      "license": "MPL-2.0 AND MIT",
+      "declared_by": "Alpine package nss-3.133-r0 (MPL-2.0) and the headers of lib/freebl/verified (MIT)",
+      "files": ["lib/libnss3.so", "lib/libnssutil3.so", "lib/libsmime3.so", "lib/libsoftokn3.so", "lib/libfreebl3.so", "lib/libfreeblpriv3.so", "lib/libnssckbi.so"],
+      "texts": ["nss.txt", "nss-hacl.txt"],
+      "source": "https://ftp.mozilla.org/pub/security/nss/releases/NSS_3_133_RTM/src/nss-3.133.tar.gz",
+      "source_sha512": "0ee463238456df344f49ea0ceda1a206b093285f66a5cc88c4977121ed7f874348dfae6612e1d715bad598126e1cdfd6a1ba5835b210234e1206690528df5d6a",
+      "source_inputs": ["nss-3.133.tar.gz", "aports-nss-3.133-r0-APKBUILD", "aports-nss-3.133-r0-gyp-config.patch", "aports-nss-3.133-r0-no-werror.patch", "aports-nss-3.133-r0-nss-config.in", "aports-nss-3.133-r0-nss-softokn.pc.in", "aports-nss-3.133-r0-nss-util.pc.in", "aports-nss-3.133-r0-nss.pc.in"]
+    },
+    {
+      "name": "sqlite",
+      "packages": ["sqlite-libs-3.53.4-r0"],
+      "license": "blessing",
+      "declared_by": "Alpine package sqlite-libs-3.53.4-r0",
+      "files": ["lib/libsqlite3.so.0"],
+      "texts": ["sqlite.txt"],
+      "source": "https://www.sqlite.org/2026/sqlite-src-3530400.zip",
+      "source_sha512": "4530f39a68e4e32460fc2656bc3ad9d8d73394390cb5c6668ff0755cb50d39219035677994d65078ad45ad126256c8c4e6a91afc5fcbc321883c805b11e7754e"
+    },
+    {
+      "name": "musl",
+      "packages": ["musl-dev-1.2.6-r3"],
+      "license": "MIT",
+      "declared_by": "Alpine package musl-dev-1.2.6-r3",
+      "files": ["chrome_sandbox", "chrome", "chrome_crashpad_handler"],
+      "texts": ["musl.txt"],
+      "source": "https://musl.libc.org/releases/musl-1.2.6.tar.gz",
+      "source_sha512": "1adad96eddb3a2eb0cacb3e363b0046568925fcdd75cf8b0503f2139df1f693d64730779ca0ce8131b7624ab2d37f4247bb1d3393c523de6e30d2b1d7732555c",
+      "note": "Linked statically into chrome_sandbox; the other programs contain only its start-up objects and use the host's musl."
+    },
+    {
+      "name": "gcc",
+      "packages": ["gcc-15.2.0-r5"],
+      "license": "GPL-3.0-or-later WITH GCC-exception-3.1",
+      "declared_by": "header of libgcc/crtstuff.c",
+      "files": ["chrome", "chrome_crashpad_handler"],
+      "texts": ["gcc-COPYING3.txt", "gcc-COPYING.RUNTIME.txt"],
+      "source": "https://gcc.gnu.org/pub/gcc/releases/gcc-15.2.0/gcc-15.2.0.tar.xz",
+      "source_sha512": "89047a2e07bd9da265b507b516ed3635adb17491c7f4f67cf090f0bd5b3fc7f2ee6e4cc4008beef7ca884b6b71dffe2bb652b21f01a702e17b468cca2d10b2de",
+      "note": "Only the start-up objects crtbeginS.o and crtendS.o.",
+      "source_by": "The GCC release archive above holds the source, libgcc/crtstuff.c."
+    },
+    {
+      "name": "fontconfig",
+      "packages": ["fontconfig-2.17.1-r1"],
+      "license": "MIT",
+      "declared_by": "Alpine package fontconfig-2.17.1-r1",
+      "files": ["fontconfig/conf.d/*"],
+      "texts": ["fontconfig.txt"],
+      "source": "https://gitlab.freedesktop.org/api/v4/projects/890/packages/generic/fontconfig/2.17.1/fontconfig-2.17.1.tar.xz",
+      "source_sha512": "c09c1f041f61ee0d220ff906a86b5c4b329106dc96f8c04b23f8fdeb480df626717fe3613bccb41cb39e86334078139322710377f5ddaa3abe48569e798161c9",
+      "note": "Configuration files only."
+    },
+    {
+      "name": "noto-fonts",
+      "packages": ["font-noto-2026.11.01-r0", "font-noto-common-2026.11.01-r0", "font-noto-math-2026.11.01-r0", "font-noto-symbols-2026.11.01-r0"],
+      "license": "OFL-1.1",
+      "declared_by": "Alpine package font-noto-2026.11.01-r0",
+      "files": ["fonts/noto/*", "fontconfig/conf.d/45-noto*", "fontconfig/conf.d/58-noto*"],
+      "texts": ["noto-fonts.txt"],
+      "source": "https://github.com/notofonts/notofonts.github.io/archive/refs/tags/noto-monthly-release-2026.11.01.tar.gz",
+      "source_sha512": "8403c35e1bfc1950d89da9d0408fd89c8818860d5af8b25fcc36c0dd6df1ce4779e53a8ed468b459e3520796350031bb7b68c7844ab5f43543bbd1f8ed89ec94"
+    }
+  ],
+  "crate_texts": {
+    "flatbuffers": ["flatbuffers.txt"],
+    "seahash": ["seahash.txt"],
+    "selectors": ["MPL-2.0.txt"]
+  }
+}

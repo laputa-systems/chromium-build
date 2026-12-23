@@ -92,8 +92,9 @@ client) is not known until it is built.
 - **musl and the pinned Rust 1.100 toolchain.** The crates are pure Rust
   apart from build scripts; nothing in the list links C, but the build is
   unproven on our musl target.
-- **Licences.** `adblock` is MPL-2.0; the patches are GPL-3.0 (Helium). Both
-  must enter the package's licence notices.
+- **Licences.** `adblock` is MPL-2.0; the patches are GPL-3.0 (Helium). The
+  Hydrogen workstation archive carries [notices for both](linux.md#licences-and-source).
+  The Helium and appliance archives do not yet.
 
 ## Builds to compare
 

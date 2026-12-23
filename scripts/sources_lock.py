@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES_LOCK = "sources.lock.json"
 LOCKS = {
     "linux": "config/inputs.lock",
+    "linux-notices": "config/workstation-notices.json",
     "helium": "config/helium.inputs.lock",
     "macos": "config/macos.inputs.lock",
     "macos-helium": "config/macos-helium.inputs.lock",
@@ -28,7 +29,7 @@ BUILDER_APK_LOCKS = {
     **{("helium", architecture): f"config/helium.packages.{architecture}.lock" for architecture in TARGETS},
     **{("wayland", architecture): f"config/packages.wayland.{architecture}.lock" for architecture in TARGETS},
 }
-SCOPE_TARGETS = {"linux": "x86_64-unknown-linux-musl", "macos": "aarch64-apple-darwin", "macos-helium": "aarch64-apple-darwin"}
+SCOPE_TARGETS = {"linux": "x86_64-unknown-linux-musl", "linux-notices": "x86_64-unknown-linux-musl", "macos": "aarch64-apple-darwin", "macos-helium": "aarch64-apple-darwin"}
 ROLES = {
     "chromium": "source",
     "ungoogled": "source",

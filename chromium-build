@@ -415,6 +415,7 @@ run_gate() {
     fi
     docker run --rm --network=none ${browser_resources[@]+"${browser_resources[@]}"} \
         ${limits[@]+"${limits[@]}"} \
+        ${producer_tree[@]+"${producer_tree[@]}"} \
         -e CHROMIUM_ARCH="$ARCH" \
         -e CHROMIUM_PROFILE="$PROFILE" \
         "${product_environment[@]}" \
@@ -543,7 +544,15 @@ case "$command_name" in
         docker run --rm --network=none -v "$CACHE_VOLUME:/ccache" "$IMAGE" ccache --show-stats
         ;;
     stage-runtime) run_gate stage-runtime.py --chrome "/work/out/$PROFILE/$EXECUTABLE" --output "/work/stage/$PROFILE" ;;
-    package) run_gate package-runtime.py --stage "/work/stage/$PROFILE" --output "/work/package/$PROFILE" ;;
+    package)
+        if [ "$PROFILE" = chromium-desktop-release ]; then
+            [ -z "$(git -C "$ROOT" status --porcelain)" ] || fail 'packaging this profile needs a clean checkout; its archive names the commit'
+            mkdir -p "$ROOT/.work/tmp"
+            git -C "$ROOT" archive --format=tar --prefix=chromium-build/ -o "$ROOT/.work/tmp/producer-tree.tar" HEAD
+            producer_tree=(-v "$ROOT/.work/tmp/producer-tree.tar:/producer/tree.tar:ro")
+        fi
+        run_gate package-runtime.py --stage "/work/stage/$PROFILE" --output "/work/package/$PROFILE"
+        ;;
     ensure-source) ensure_source ;;
     install)
         if [ "$PRODUCT" = helium ]; then

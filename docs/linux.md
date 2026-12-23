@@ -182,6 +182,43 @@ the result in the profile. `helium_test_fast.py` runs a packaged browser with
 a damaged and a stale engine to check that. Turning a list on or off changes
 the fingerprint, so that profile compiles its own engine.
 
+`config/filter-lists.json` decides which filter lists this profile carries. It
+holds the allowed licences, the licence and texts of each list, and the lists
+left out with the reason. `prepare` removes the excluded lists from the files,
+the catalog and the manifest, so the settings page does not offer them, and
+stops on a list with no entry, a licence that is not allowed, or a list header
+that no longer states its recorded licence. The appliance profile does not
+apply this policy and still carries every list in the bundle.
+
+#### Licences and source
+
+`package` adds these to the workstation archive, and `release_notices.py`
+stops it when one cannot be completed:
+
+- `licenses/`: the licence texts of every component. `licenses/chromium/credits.html`
+  is byte for byte the page at `chrome://credits`. That page covers Chromium's
+  third-party code but not Chromium's licence file, the ad blocker's crates,
+  the filter lists, the Rust standard library, musl or the bundled Alpine
+  libraries and fonts, so those have their own texts.
+- `NOTICES.txt`: each component's version, licence, files, texts and source.
+- `CORRESPONDING-SOURCE.txt`: this repository's commit, the source URLs with
+  checksums, and the applied patches.
+- `chromium-desktop.spdx.json`: an SPDX 2.3 SBOM of the archive's files.
+
+It also writes `chromium-desktop-<version>-r<revision>-linux-x86_64-musl.source.tar.xz`,
+which must be published beside the archive. It holds this repository, the
+applied patches, the patch sources, the crates, the filter lists as built in,
+and the source and Alpine recipe of the ALSA, eudev, NSPR and NSS libraries.
+Chromium's own source is named by URL and checksum only.
+
+`config/workstation-notices.json` lists the components and which files each
+one accounts for. A bundled file no component claims, an Alpine package whose
+version differs from the package lock, or a component without a text stops
+packaging, so an upgrade has to review them. `config/licenses` holds the texts
+that no build input carries, copied from the places `sources.json` names.
+Packaging needs a clean checkout, and an image built from it, because the
+archive names the commit.
+
 `stage-runtime` strips the browser, the Crashpad handler and Chromium's own
 libraries, and `package` writes their symbols to
 `chromium-desktop-<version>-r<revision>-linux-x86_64-musl.symbols.tar.xz`

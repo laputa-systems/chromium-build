@@ -11,6 +11,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import linux_product
 from linux_native_tools import (
     NATIVE_EXECUTABLES,
     install_native_executable,
@@ -438,6 +439,8 @@ def main():
     if args.native_inputs:
         filters = lock["adblock_inputs"]["adblock_filters"]
         subprocess.run([sys.executable, str(Path(__file__).with_name("setup-chromium-adblock.py")), "vendor", "--source", str(args.source), "--inputs", str(args.native_inputs), "--filters", filters["filename"], "--filters-sha256", filters["sha256"], "--crate-patches", str(args.inventory.parent / "patches/adblock-crates"), "--record", str(args.metadata / "adblock.json")], check=True)
+        if os.environ.get("CHROMIUM_PROFILE") == linux_product.WORKSTATION_PROFILE:
+            subprocess.run([sys.executable, str(Path(__file__).with_name("filter_lists.py")), "prune", "--filters", str(args.source / "third_party/adblock_filters"), "--policy", str(args.inventory.parent / "filter-lists.json")], check=True)
     pruning_root = next(path for path in args.ungoogled_root.glob("ungoogled-chromium-*") if (path / "chromium_version.txt").is_file())
     ungoogled_chromium_version = (pruning_root / "chromium_version.txt").read_text(encoding="utf-8").strip()
     ungoogled_revision = (pruning_root / "revision.txt").read_text(encoding="utf-8").strip()
