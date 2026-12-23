@@ -196,6 +196,9 @@ What each remaining library is for:
 | `libxkbcommon` | Wayland keymaps. |
 | `libffi` | Chromium's in-tree libwayland. |
 | `libexpat` | Chromium's in-tree Fontconfig. |
+| `libEGL.so`, `libGLESv2.so`, `libvulkan.so.1` | Chromium's own ANGLE and Vulkan loader. |
+| `libvk_swiftshader.so` | Dawn's software adapter for WebGPU. |
+| `libVkICD_mock_icd.so` | Nothing. ANGLE's build lists its test driver as a runtime file (CHB-18). |
 
 `package` leaves the archive in the work volume. `qualify-package.py`
 recognizes the archive by name and then also requires keyboard and pointer

@@ -1,5 +1,5 @@
 Prefix: CHB
-Next: 41
+Next: 42
 
 ### CHB-11 · P1 · bound back-to-back begin frames sent to the browser UI compositor in unthrottled headless
 
@@ -14,8 +14,8 @@ Next: 41
 
 - **Area:** Build
 - **Where:** config/inputs.lock (Chromium 156.0.8078.79, `package_revision` 3), config/helium.inputs.lock (Helium 0.20.3.1, Chromium 156.0.8078.79), config/patches/helium/, scripts/linux_product.py PRODUCTS and PROFILES, scripts/prepare-helium.py, config/profiles/helium-wayland-release.gn, config/profiles/chromium-wayland-release.gn
-- **Problem:** Two browser lines still ship from this repository. The chromium product now pins Chromium 156.0.8078.79 and builds the lean chromium-wayland-release desktop for linux/amd64 and linux/arm64 (`fe2308d`, #29), and bctl promoted Hydrogen (BCTL-59); the helium product, locks, patches and docs remain. Most of Helium (256 of 346 patches) is branding, UI, settings, services and features that bctl disables or that local patches undo, and its rounded contents cost bctl a render pass per headed frame (bctl BCTL-48). The owner accepted retiring the Helium build on 2026-11-19 and made it the browser-build priority.
-- **Recommendation:** Follow docs/rfc/CHB-21-chromium-replaces-helium.md. The Chromium 156 pin, chromium-wayland-release profile, arm64 builder, adblock-rust series, begin-frame fix and musl patches are carried, and Hydrogen is qualified and promoted in bctl (BCTL-59); remaining is retirement: remove the helium product, `config/helium.*`, `config/patches/helium/`, `scripts/prepare-helium.py`, `scripts/setup-helium-adblock.py` (or first collapse the two `setup-*-adblock.py` scripts into one filters-parametrised module with `prepare-source.py`, `prepare-helium.py` and `macos_helium.py` passing tests), the Helium test scripts, Helium's Makefile/CI branches, cache volumes and builder image, and the Helium docs; then re-target or close CHB-8, CHB-9 and CHB-20.
+- **Problem:** Two browser lines still ship from this repository. The chromium product now pins Chromium 156.0.8078.79 and builds the lean chromium-wayland-release desktop for linux/amd64 and linux/arm64 (`fe2308d`, #29) and the chromium-desktop-release workstation desktop for linux/amd64, and bctl promoted Hydrogen (BCTL-59); the helium product, locks, patches and docs remain. Most of Helium (256 of 346 patches) is branding, UI, settings, services and features that bctl disables or that local patches undo, and its rounded contents cost bctl a render pass per headed frame (bctl BCTL-48). The owner accepted retiring the Helium build on 2026-11-19 and made it the browser-build priority.
+- **Recommendation:** Follow docs/rfc/CHB-21-chromium-replaces-helium.md. The Chromium 156 pin, chromium-wayland-release profile, arm64 builder, adblock-rust series, begin-frame fix and musl patches are carried, and Hydrogen is qualified and promoted in bctl (BCTL-59); remaining is Laputa Workstation's move from the Helium package to the workstation archive, then retirement: remove the helium product, `config/helium.*`, `config/patches/helium/`, `scripts/prepare-helium.py`, `scripts/setup-helium-adblock.py` (or first collapse the two `setup-*-adblock.py` scripts into one filters-parametrised module with `prepare-source.py`, `prepare-helium.py` and `macos_helium.py` passing tests), the Helium test scripts, Helium's Makefile/CI branches, cache volumes and builder image, and the Helium docs; then re-target or close CHB-8, CHB-9 and CHB-20.
 - **Fix with:** none
 - **Effort:** L
 - **Design:** docs/rfc/CHB-21-chromium-replaces-helium.md
