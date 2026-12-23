@@ -154,6 +154,67 @@ verifies the acceptance and manifest identities, installs under
 Use `./chromium-build --product chromium --profile chromium-wayland-release install`
 to install the qualified builder archive or pass `--archive` for a local one.
 
+### Workstation profile
+
+`chromium-desktop-release` is the everyday-browser profile, for linux/amd64
+only. Its archive is `chromium-desktop-<version>-r<revision>-linux-x86_64-musl.tar.xz`.
+The profile file imports `chromium-wayland-release.gn` and lists only what it
+changes; `scripts/generate-gn-args.py` flattens the two, and
+`scripts/verify-gn-args.py` checks the result against the appliance contract
+plus those changes. An argument that belongs to both desktops goes in the
+appliance file.
+
+| Changed | Effect |
+| --- | --- |
+| `use_alsa=true` | Audio output and capture through `libasound`. The host supplies `/usr/share/alsa`. |
+| `enable_pdf=true` | The PDF viewer. |
+| `desktop-no-devtools-frontend.patch` is not applied | The DevTools frontend. This is why the profile has its own source tree, image and work volume. |
+| `use_glib=false`, `use_gio=false` | No GLib, GIO, ATK, AT-SPI or D-Bus library. **Screen readers cannot read this browser.** GSettings proxy settings are not read. |
+| `angle_enable_vulkan_validation_layers=false`, `dawn_enable_vulkan_validation_layers=false` | The 27 MB Khronos validation layer is not built or shipped. |
+
+The browser still has no GTK, Qt, D-Bus or portal code, so it has no native
+file chooser. A page's file input does nothing and Save As cancels; downloads
+to the default directory work. CHB-41 tracks a replacement.
+
+Mesa is not in this archive. The host must provide `libgbm.so.1`, or the
+browser does not start, and `libEGL.so.1` and `libGLESv2.so.2`, or it renders
+without a GPU. All three must come from one Mesa build. The appliance archive
+bundles Mesa because its guest has none; on a host that has one, two Mesa
+builds in a process load each other's drivers. The package manifest lists the
+library under `host_requirements` and the two loaded by name under
+`system_graphics`. `stage-runtime`, `package` and the installer reject any
+other library that is neither bundled nor part of musl.
+
+What each remaining library is for:
+
+| Library | Used by |
+| --- | --- |
+| `libnss3`, `libnssutil3`, `libsmime3`, `libnspr4`, `libplc4`, `libplds4` | Client certificates and the user's own certificate authorities. Chromium verifies servers with its built-in verifier and root store. |
+| `libsoftokn3`, `libfreebl3`, `libfreeblpriv3`, `libnssckbi`, `libsqlite3` | Modules NSS loads by name to open the user's certificate database. |
+| `libudev` | Finding security keys, gamepads, and WebUSB, WebHID, Web Serial and MIDI devices. |
+| `libasound` | Audio. |
+| `libxkbcommon` | Wayland keymaps. |
+| `libffi` | Chromium's in-tree libwayland. |
+| `libexpat` | Chromium's in-tree Fontconfig. |
+
+`package` leaves the archive in the work volume. `qualify-package.py`
+recognizes the archive by name and then also requires keyboard and pointer
+input through the compositor, samples written to an ALSA device, a rendered
+PDF, the DevTools Elements and Console panels, and a net log of a fresh
+profile that names none of Helium's hosts. `test-fast` and `test-staged`
+collect that evidence without a sound card or input device: the ALSA default
+device is a capture file, and input comes from Sway's virtual keyboard and
+pointer protocols. `chromium-build install` does not accept this profile; use
+`scripts/install-runtime.py`.
+
+`CHROMIUM_CONTAINER_LIMITS` adds `docker run` flags to every offline phase,
+for a shared build host:
+
+```sh
+CHROMIUM_CONTAINER_LIMITS='--memory 12g --memory-swap 12g --cpus 24 --cpu-shares 128' \
+  ./chromium-build --product chromium --profile chromium-desktop-release build --jobs 14
+```
+
 ### amd64 static setuid helper
 
 For a prepared r2 desktop build, apply the new patch and relink just the
@@ -247,7 +308,7 @@ bundled Linux PGO profile is selected from `chrome/build/pgo_profiles` through
 enables VA-API video decode, disables D-Bus and GTK, and omits the DevTools
 frontend resources while retaining raw CDP. `helium-no-devtools-frontend.patch`
 and `helium-no-dbus.patch` carry those exclusions. The frontend is omitted
-permanently, in Hydrogen too (`desktop-no-devtools-frontend.patch`); `TODO.md`
+permanently, in the Hydrogen appliance too (`desktop-no-devtools-frontend.patch`); `TODO.md`
 tracks completing the non-D-Bus fallbacks. With `use_dbus=false` and
 `use_gtk=false`, the packaged browser does not require a session bus or GTK:
 native file choosers, GTK theming, and native dialogs are gone, and uploads

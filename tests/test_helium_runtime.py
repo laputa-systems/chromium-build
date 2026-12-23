@@ -427,7 +427,6 @@ class ElfAuditTests(unittest.TestCase):
             )
             require_musl(program, root)
             (lib / "libgbm.so").unlink()
-            compile_shared(lib, "libother", "int other(void){return 1;}\n")
             undeclared = linux_runtime.system_libraries({"host_requirements": ["libc.musl-x86_64.so.1"]})
             declared = linux_runtime.system_libraries({"host_requirements": ["libgbm.so.1", "libother.so"]})
             self.assertEqual(declared, {"libgbm.so.1"})
