@@ -452,11 +452,6 @@ def run(args: argparse.Namespace) -> int:
     started = time.monotonic()
     try:
         version_environment = dict(os.environ)
-        library_dir = args.helium.parent / "lib"
-        if library_dir.is_dir():
-            version_environment["LD_LIBRARY_PATH"] = str(library_dir) + (
-                f":{version_environment['LD_LIBRARY_PATH']}" if version_environment.get("LD_LIBRARY_PATH") else ""
-            )
         version = subprocess.run(
             [str(args.helium), "--version"],
             env=version_environment,
@@ -507,10 +502,6 @@ def run(args: argparse.Namespace) -> int:
         else:
             environment.update(LIBGL_ALWAYS_SOFTWARE="1", GALLIUM_DRIVER="llvmpipe")
             angle_args = ["--use-gl=angle", "--use-angle=gl"]
-        if library_dir.is_dir():
-            environment["LD_LIBRARY_PATH"] = str(library_dir) + (
-                f":{environment['LD_LIBRARY_PATH']}" if environment.get("LD_LIBRARY_PATH") else ""
-            )
         command = [
             str(args.helium),
             "--ozone-platform=wayland",

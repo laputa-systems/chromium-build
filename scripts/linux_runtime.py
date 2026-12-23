@@ -50,6 +50,9 @@ GRAPHICS_GNU_PREFIXES = (
     "libstdc++.so.6",
 )
 READELF = os.environ.get("LLVM_READELF", "llvm-readelf")
+PATCHELF = os.environ.get("PATCHELF", "patchelf")
+RUNPATH_EXECUTABLE = "$ORIGIN/lib"
+RUNPATH_LIBRARY = "$ORIGIN"
 
 
 @dataclass(frozen=True)
@@ -219,17 +222,29 @@ def _dynamic_paths(elf: ElfInfo, root: Path, forbidden_roots: tuple[Path, ...]) 
     return directories
 
 
+def expected_runpath(info: ElfInfo) -> str | None:
+    parent = info.relative.parent
+    if parent == PurePosixPath("lib"):
+        return RUNPATH_LIBRARY
+    if parent == PurePosixPath("."):
+        if info.interpreter is not None or info.elf_type.startswith("EXEC"):
+            return RUNPATH_EXECUTABLE
+        if any(name not in MUSL_LIBRARIES for name in info.needed):
+            return RUNPATH_EXECUTABLE
+    return None
+
+
 def _resolve_needed(
     elf: ElfInfo,
     name: str,
     root: Path,
     search_dirs: tuple[Path, ...],
-    forbidden_roots: tuple[Path, ...],
+    dynamic_dirs: list[Path],
 ) -> Path | None:
     if "/" in name or entry_is_unsafe(name):
         raise RuntimeAuditError(f"{elf.relative}: unsafe NEEDED entry: {name}")
     candidates = []
-    for directory in (elf.path.parent, root / "lib", root, *search_dirs, *_dynamic_paths(elf, root, forbidden_roots)):
+    for directory in (*dynamic_dirs, *search_dirs):
         candidate = directory / name
         if candidate.exists():
             resolved = candidate.resolve()
@@ -242,6 +257,49 @@ def _resolve_needed(
             f"{elf.relative}: {name} has conflicting providers: {', '.join(str(path) for path in unique)}"
         )
     return unique[0] if unique else None
+
+
+def _run_patchelf(arguments: list[str], path: Path, patchelf: str) -> None:
+    try:
+        result = subprocess.run(
+            [patchelf, *arguments, str(path)],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+    except OSError as error:
+        raise RuntimeAuditError(f"cannot run {patchelf}: {error}") from error
+    if result.returncode:
+        detail = result.stderr.strip() or result.stdout.strip()
+        raise RuntimeAuditError(f"patchelf failed for {path}: {detail}")
+
+
+def apply_runpaths(root: Path, *, readelf: str = READELF, patchelf: str | None = None) -> list[PurePosixPath]:
+    root = root.resolve()
+    if not root.is_dir():
+        raise RuntimeAuditError(f"missing runtime root: {root}")
+    tool = patchelf or os.environ.get("PATCHELF", PATCHELF)
+    changed = []
+    for path in iter_elfs(root):
+        info = inspect_elf(path, root, readelf)
+        expected = expected_runpath(info)
+        target = () if expected is None else (expected,)
+        if info.runpath == target and not info.rpath:
+            continue
+        mode = path.stat().st_mode & 0o7777
+        if expected is None:
+            _run_patchelf(["--remove-rpath"], path, tool)
+        else:
+            _run_patchelf(["--set-rpath", expected], path, tool)
+        path.chmod(mode)
+        after = inspect_elf(path, root, readelf)
+        if after.rpath or after.runpath != target:
+            raise RuntimeAuditError(
+                f"{info.relative}: patchelf left RPATH [{':'.join(after.rpath)}] "
+                f"RUNPATH [{':'.join(after.runpath)}], expected [{':'.join(target)}]"
+            )
+        changed.append(info.relative)
+    return changed
 
 
 def entry_is_unsafe(name: str) -> bool:
@@ -300,6 +358,24 @@ def audit_tree(
             if child is not None:
                 pending.append(child)
     for info in infos:
+        try:
+            dynamic_dirs = _dynamic_paths(info, root, forbidden_path_roots)
+        except RuntimeAuditError as error:
+            failures.append(str(error))
+            dynamic_dirs = []
+        expected = expected_runpath(info)
+        target = () if expected is None else (expected,)
+        if info.rpath:
+            failures.append(f"{info.relative}: unexpected RPATH [{':'.join(info.rpath)}]")
+        if info.runpath != target:
+            found = ":".join(info.runpath) if info.runpath else "none"
+            wanted = ":".join(target) if target else "none"
+            if any(os.path.isabs(entry) for entry in info.runpath):
+                failures.append(
+                    f"{info.relative}: absolute RUNPATH [{found}] is not relocatable; expected [{wanted}]"
+                )
+            else:
+                failures.append(f"{info.relative}: expected RUNPATH [{wanted}], found [{found}]")
         for name in info.needed:
             if name in GLIBC_LIBRARIES or name.startswith("ld-linux"):
                 failures.append(f"{info.relative}: requires glibc library {name}")
@@ -310,7 +386,7 @@ def audit_tree(
                 failures.append(f"{info.relative}: requires GNU C++ runtime {name} outside the allowed closure")
                 continue
             try:
-                resolved = _resolve_needed(info, name, root, search_dirs, forbidden_path_roots)
+                resolved = _resolve_needed(info, name, root, search_dirs, dynamic_dirs)
             except RuntimeAuditError as error:
                 failures.append(str(error))
                 continue

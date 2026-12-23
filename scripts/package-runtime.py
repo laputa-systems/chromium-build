@@ -38,10 +38,9 @@ LAUNCHER = """#!/bin/sh
 set -eu
 self=$(readlink -f -- "$0")
 root=${self%/*}
-LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 FONTCONFIG_FILE="$root/fontconfig/fonts.conf"
 FONTCONFIG_PATH="$root/fontconfig"
-export LD_LIBRARY_PATH FONTCONFIG_FILE FONTCONFIG_PATH
+export FONTCONFIG_FILE FONTCONFIG_PATH
 exec "$root/chrome" "$@"
 """
 
@@ -49,12 +48,17 @@ HELIUM_LAUNCHER = """#!/bin/sh
 set -eu
 self=$(readlink -f -- "$0")
 root=${self%/*}
-LD_LIBRARY_PATH="$root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 FONTCONFIG_FILE="$root/fontconfig/fonts.conf"
 FONTCONFIG_PATH="$root/fontconfig"
-export LD_LIBRARY_PATH FONTCONFIG_FILE FONTCONFIG_PATH
+export FONTCONFIG_FILE FONTCONFIG_PATH
 exec "$root/helium" "$@"
 """
+
+ARCHIVE_NAME = re.compile(
+    r"^(?P<product>helium|chromium)-(?P<version>[0-9]+(?:\.[0-9]+)*)-"
+    r"r(?P<revision>[0-9]+)-linux-(?P<linux_arch>x86_64|aarch64)-musl\.tar\.xz$"
+)
+ARCHITECTURES = {"x86_64": "amd64", "aarch64": "arm64"}
 
 
 def digest(path: Path) -> str:
@@ -152,6 +156,7 @@ def package_chromium(stage: Path, output: Path) -> None:
         temporary.chmod(0o755)
         copy_staged(stage, temporary, manifest)
         libraries = bundle_libraries(temporary)
+        linux_runtime.apply_runpaths(temporary)
         audit_closure(temporary)
         bundle_fonts(temporary)
         launcher = temporary / "chromium"
@@ -204,6 +209,31 @@ def archive_name(version: str, revision: int, architecture: str = "amd64", produ
     return f"{product}-{version}-r{revision}-linux-{linux_arch}-musl"
 
 
+def add_package_tree(bundle: tarfile.TarFile, package: Path, archive_root: str) -> None:
+    def add(path: Path, arcname: str) -> None:
+        info = bundle.gettarinfo(str(path), arcname=arcname)
+        if info is None:
+            return
+        info.uid = 0
+        info.gid = 0
+        info.uname = "root"
+        info.gname = "root"
+        info.mtime = 0
+        if info.isreg():
+            info.mode = path.stat().st_mode & 0o7777
+            with path.open("rb") as stream:
+                bundle.addfile(info, stream)
+        else:
+            if info.isdir():
+                info.mode = 0o755
+            bundle.addfile(info)
+
+    add(package, archive_root)
+    for path in sorted(package.rglob("*"), key=lambda entry: entry.relative_to(package).as_posix()):
+        relative = path.relative_to(package).as_posix()
+        add(path, f"{archive_root}/{relative}")
+
+
 def archive_package(
     package: Path,
     archive_root: str,
@@ -216,7 +246,7 @@ def archive_package(
     temporary = artifacts / f".{archive.name}.tmp-{os.getpid()}"
     try:
         with tarfile.open(temporary, "w:xz", preset=6) as bundle:
-            bundle.add(package, arcname=archive_root, recursive=True)
+            add_package_tree(bundle, package, archive_root)
         temporary.chmod(0o644)
         verify(temporary)
         os.replace(temporary, archive)
@@ -254,6 +284,190 @@ def verify_archive(archive: Path, archive_root: str, expected: JsonObject) -> No
         )
 
 
+def verify_source_sidecar(archive: Path) -> None:
+    sidecar = archive.with_name(archive.name + ".sha256")
+    if not sidecar.is_file():
+        return
+    fields = sidecar.read_text(encoding="utf-8").split()
+    if not fields or len(fields[0]) != 64 or any(character not in "0123456789abcdefABCDEF" for character in fields[0]):
+        raise RuntimeError(f"archive checksum is malformed: {sidecar}")
+    if fields[0].lower() != digest(archive):
+        raise RuntimeError(f"archive checksum does not match: {archive}")
+
+
+def extract_archive(archive: Path, directory: Path) -> tuple[Path, str, dict[str, int]]:
+    archive_root = archive.name.removesuffix(".tar.xz")
+    modes: dict[str, int] = {}
+    with tarfile.open(archive, "r:xz") as bundle:
+        names = set()
+        for member in bundle.getmembers():
+            relative = PurePosixPath(member.name)
+            if member.name == archive_root and member.isdir():
+                continue
+            if relative.is_absolute() or ".." in relative.parts or not member.name.startswith(f"{archive_root}/"):
+                raise RuntimeError(f"archive entry escapes its root: {member.name}")
+            if member.isdev() or member.isfifo():
+                raise RuntimeError(f"archive contains a device: {member.name}")
+            name = member.name[len(archive_root) + 1 :]
+            if name in names:
+                raise RuntimeError(f"archive contains a duplicate entry: {member.name}")
+            names.add(name)
+            modes[name] = member.mode & 0o7777
+        bundle.extractall(directory, filter="data")
+    root = directory / archive_root
+    if not root.is_dir():
+        raise RuntimeError(f"archive has no root directory: {archive_root}")
+    for name, mode in modes.items():
+        path = root / name
+        if path.is_symlink():
+            continue
+        if path.is_dir():
+            path.chmod(0o755)
+        elif path.is_file():
+            path.chmod(mode)
+    return root, archive_root, modes
+
+
+def verify_source_manifest(root: Path) -> JsonObject:
+    manifest_path = root / "package-manifest.json"
+    if not manifest_path.is_file():
+        raise RuntimeError("archive package has no package-manifest.json")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("schema") != 1 or manifest.get("status") != "complete":
+        raise RuntimeError("archive package manifest is incomplete or has an unsupported schema")
+    entries = manifest.get("files")
+    if not isinstance(entries, list) or not entries:
+        raise RuntimeError("archive package manifest has no files")
+    names = set()
+    for entry in entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+            raise TypeError("archive package manifest has an invalid file entry")
+        relative = PurePosixPath(entry["path"])
+        if relative.is_absolute() or ".." in relative.parts or str(relative) in names:
+            raise RuntimeError(f"archive package manifest has an unsafe or duplicate path: {entry['path']}")
+        names.add(str(relative))
+        path = root / relative
+        if not path.is_file() or path.is_symlink():
+            raise RuntimeError(f"archive package file is missing: {relative}")
+        if digest(path) != entry.get("sha256"):
+            raise RuntimeError(f"archive package file digest does not match: {relative}")
+    actual = {
+        path.relative_to(root).as_posix()
+        for path in root.rglob("*")
+        if path.is_file() and not path.is_symlink()
+    }
+    unexpected = sorted(actual - names - {"package-manifest.json"})
+    if unexpected:
+        raise RuntimeError(f"archive contains files outside its manifest: {unexpected[:5]}")
+    return manifest
+
+
+def repack_archive(source: Path, output: Path, artifacts: Path, revision: int | None = None) -> Path:
+    match = ARCHIVE_NAME.fullmatch(source.name)
+    if match is None:
+        raise RuntimeError(f"unsupported archive name: {source.name}")
+    product = match["product"]
+    source_revision = int(match["revision"])
+    target_revision = source_revision + 1 if revision is None else revision
+    if target_revision <= source_revision:
+        raise RuntimeError(f"target revision {target_revision} must exceed source revision {source_revision}")
+    verify_source_sidecar(source)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    extraction = Path(tempfile.mkdtemp(prefix=f".{output.name}.source-", dir=output.parent))
+    temporary = Path(tempfile.mkdtemp(prefix=f".{output.name}.", dir=output.parent))
+    try:
+        extraction.chmod(0o755)
+        temporary.chmod(0o755)
+        root, _, modes = extract_archive(source, extraction)
+        manifest = verify_source_manifest(root)
+        architecture = ARCHITECTURES[match["linux_arch"]]
+        if manifest.get("product") != product:
+            raise RuntimeError("archive package manifest product does not match its filename")
+        if manifest.get("architecture") != architecture:
+            raise RuntimeError("archive package manifest architecture does not match its filename")
+        if manifest.get("product_version") != match["version"]:
+            raise RuntimeError("archive package manifest version does not match its filename")
+        for child in sorted(root.iterdir(), key=lambda path: path.name):
+            if child.is_dir() and not child.is_symlink():
+                shutil.copytree(child, temporary / child.name, symlinks=True)
+            else:
+                shutil.copy2(child, temporary / child.name, follow_symlinks=False)
+        for name, mode in modes.items():
+            path = temporary / name
+            if not path.is_symlink() and path.is_file():
+                path.chmod(mode)
+        linux_runtime.apply_runpaths(temporary)
+        launcher_name = manifest.get("launcher")
+        if not isinstance(launcher_name, str):
+            raise TypeError("archive package manifest has no launcher")
+        if product == "helium" and launcher_name == "helium-wrapper":
+            launcher_text = HELIUM_LAUNCHER
+        elif product == "chromium" and launcher_name == "chromium":
+            launcher_text = LAUNCHER
+        else:
+            raise RuntimeError(f"unsupported launcher {launcher_name!r} for product {product!r}")
+        launcher = temporary / launcher_name
+        launcher.write_text(launcher_text, encoding="utf-8")
+        launcher.chmod(0o755)
+        for entry in manifest["files"]:
+            mode = entry.get("mode")
+            if not isinstance(mode, str):
+                continue
+            path = temporary / entry["path"]
+            if path.is_file() and not path.is_symlink():
+                path.chmod(int(mode, 8))
+        executable = manifest.get("executable")
+        if not isinstance(executable, str):
+            raise TypeError("archive package manifest has no executable")
+        browser = linux_runtime.inspect_elf(temporary / executable, temporary)
+        audit = linux_runtime.audit_tree(
+            temporary,
+            architecture,
+            gnu_runtime_allowed=linux_runtime.graphics_gnu_allowlist(temporary),
+        )
+        archive_root = archive_name(str(manifest["product_version"]), target_revision, architecture, product)
+        audit["root"] = archive_root
+        files = sorted(
+            (path for path in temporary.rglob("*") if path.is_file() and path.name != "package-manifest.json"),
+            key=lambda path: path.relative_to(temporary).as_posix(),
+        )
+        updated: JsonObject = {
+            **manifest,
+            "host_requirements": sorted(HOST_LIBRARIES & set(browser.needed)),
+            "bundled_libraries": sorted(
+                path.name for path in (temporary / "lib").iterdir() if is_elf(path)
+            ) if (temporary / "lib").is_dir() else [],
+            "audit": audit,
+            "files": [
+                {
+                    "path": path.relative_to(temporary).as_posix(),
+                    "size": path.stat().st_size,
+                    "sha256": digest(path),
+                    "mode": oct(path.stat().st_mode & 0o7777),
+                }
+                for path in files
+            ],
+        }
+        manifest_path = temporary / "package-manifest.json"
+        manifest_path.write_text(json.dumps(updated, indent=2) + "\n", encoding="utf-8")
+        manifest_path.chmod(0o644)
+        archive, checksum = archive_package(
+            temporary,
+            archive_root,
+            artifacts,
+            lambda path: verify_archive(path, archive_root, updated),
+        )
+        if output.exists():
+            shutil.rmtree(output)
+        os.replace(temporary, output)
+        print(f"package: repacked {source.name} as {archive.name} ({checksum})")
+        return archive
+    finally:
+        shutil.rmtree(extraction, ignore_errors=True)
+        if temporary.exists():
+            shutil.rmtree(temporary, ignore_errors=True)
+
+
 def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_product.Desktop | None = None) -> None:
     desktop = desktop or linux_product.desktop("helium", "helium-wayland-release")
     assert desktop is not None
@@ -273,6 +487,7 @@ def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_pr
         bundle_fonts(temporary)
         launcher = temporary / launcher_name
         launcher.write_text(HELIUM_LAUNCHER if desktop.name == "helium" else LAUNCHER, encoding="utf-8")
+        linux_runtime.apply_runpaths(temporary)
         for path in temporary.rglob("*"):
             if path.is_dir():
                 path.chmod(0o755)
@@ -333,11 +548,17 @@ def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_pr
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--stage", type=Path, required=True)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--stage", type=Path)
+    source.add_argument("--repack", type=Path, metavar="ARCHIVE")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--product", choices=("chromium", "helium"), default=os.environ.get("CHROMIUM_PRODUCT", "chromium"))
     parser.add_argument("--artifacts", type=Path, default=Path(os.environ.get("CHROMIUM_ARTIFACTS_ROOT", "/work/artifacts")))
+    parser.add_argument("--revision", type=int)
     args = parser.parse_args()
+    if args.repack is not None:
+        repack_archive(args.repack, args.output, args.artifacts, args.revision)
+        return
     profile = os.environ.get("CHROMIUM_PROFILE", linux_product.DEFAULT_PROFILES[args.product])
     desktop = linux_product.desktop(args.product, profile)
     if desktop:

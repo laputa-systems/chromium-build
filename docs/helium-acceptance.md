@@ -39,6 +39,13 @@ and no Wayland or X server, and the acceptance sidecar adds these checks:
 The headless run refuses root and requires unprivileged user namespaces. No
 check may use `--no-sandbox`, `--single-process`, or `--no-zygote`.
 
+From package revision 10 onward, the archive's root executables carry RUNPATH
+`$ORIGIN/lib` and every ELF under `lib/` carries RUNPATH `$ORIGIN`, and the
+wrapper does not set `LD_LIBRARY_PATH`. `helium --version` and every `DT_NEEDED`
+except `libc.musl-x86_64.so.1` must resolve with `LD_LIBRARY_PATH` unset in the
+pinned Alpine base image. Bundled libraries that `dlopen` siblings, including
+NSS `libsoftokn3`/`libfreeblpriv3`, rely on the calling object's RUNPATH.
+
 For package revision 3 the arm64 archive must also pass the repository's purity
 gate: extract it and run `check-purity.sh <dir> aarch64 <llvm-tools-dir>`. It
 must report `0 impure`, which proves every shipped ELF and archive names only

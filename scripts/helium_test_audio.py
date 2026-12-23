@@ -104,11 +104,6 @@ def run(args: argparse.Namespace) -> int:
         else:
             environment.update(LIBGL_ALWAYS_SOFTWARE="1", GALLIUM_DRIVER="llvmpipe")
             angle_args = ["--use-gl=angle", "--use-angle=gl"]
-        library_dir = args.helium.parent / "lib"
-        if library_dir.is_dir():
-            environment["LD_LIBRARY_PATH"] = str(library_dir) + (
-                f":{environment['LD_LIBRARY_PATH']}" if environment.get("LD_LIBRARY_PATH") else ""
-            )
         command = [
             str(args.helium),
             "--ozone-platform=wayland",
