@@ -86,6 +86,24 @@ is qualified on arm64 musl. VA-API returns with one GN flag if a guest ever
 exposes a hardware video decoder. GPU acceleration in the VM would come through
 virtio-gpu (Venus or virgl), not VA-API.
 
+### A workstation profile
+
+The owner approved a second desktop profile on 2026-12-23:
+`chromium-desktop-release`, for people rather than appliances. It replaces the
+interim Helium package in Laputa Workstation. It imports the appliance profile
+and restores ALSA, the PDF viewer and the DevTools frontend. It drops
+GLib, GIO, ATK and AT-SPI, which costs screen-reader support, and ships no
+Mesa. The appliance profile and its archive do not change.
+[linux.md](../linux.md#workstation-profile) describes the profile.
+
+Three things stay off until someone needs them:
+
+| Feature | Library cost |
+| --- | --- |
+| VA-API decode | `libva` and `libva-drm` (208 KB) and `libdrm` (88 KB), plus a driver on the host |
+| Printing | None for print to PDF. Printing to CUPS adds `libcups` and 12 libraries it needs, mainly GnuTLS and libunistring (7.8 MB) |
+| Native notifications | `libdbus` (297 KB), a session bus and a notification daemon |
+
 ### Chromium revision
 
 Advance `config/inputs.lock` to the Chromium version the Helium line ships

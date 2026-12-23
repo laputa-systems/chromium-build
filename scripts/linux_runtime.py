@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -56,6 +57,9 @@ RUNPATH_LIBRARY = "$ORIGIN"
 RUNPATH_GBM_BACKEND = "$ORIGIN/.."
 # libgbm loads this backend by path and shares private structures with it, so it must come from the same Mesa build.
 GBM_BACKEND = PurePosixPath("lib/gbm/dri_gbm.so")
+# What a package without its own Mesa takes from the system's. The browser links the first and loads the others by name.
+SYSTEM_GBM = "libgbm.so.1"
+SYSTEM_GRAPHICS_LOADED = ("libEGL.so.1", "libGLESv2.so.2")
 
 
 @dataclass(frozen=True)
@@ -163,6 +167,12 @@ def graphics_gnu_allowlist(root: Path) -> set[PurePosixPath]:
         for path in lib.iterdir()
         if path.name.startswith(GRAPHICS_GNU_PREFIXES)
     } | {GBM_BACKEND}
+
+
+def system_libraries(manifest: Mapping[str, object]) -> frozenset[str]:
+    """Return the non-musl libraries a package manifest may leave to the system."""
+    required = manifest.get("host_requirements")
+    return frozenset({SYSTEM_GBM}.intersection(required)) if isinstance(required, list) else frozenset()
 
 
 def validate_relative_path(value: str) -> PurePosixPath:
@@ -319,6 +329,7 @@ def audit_tree(
     search_dirs: tuple[Path, ...] = (),
     readelf: str = READELF,
     gnu_runtime_allowed: set[PurePosixPath] | None = None,
+    system_libraries: frozenset[str] = frozenset(),
     forbidden_path_roots: tuple[Path, ...] = (Path("/work"), Path("/opt/chromium")),
 ) -> dict[str, object]:
     if architecture not in MUSL_INTERPRETERS:
@@ -394,6 +405,8 @@ def audit_tree(
                 resolved = _resolve_needed(info, name, root, search_dirs, dynamic_dirs)
             except RuntimeAuditError as error:
                 failures.append(str(error))
+                continue
+            if resolved is None and name in system_libraries and info.interpreter is not None:
                 continue
             if resolved is None:
                 failures.append(f"{info.relative}: missing runtime library {name}")

@@ -75,7 +75,7 @@ class RejectionTests(unittest.TestCase):
         self.assertRejectedAll((
             (
                 ["--profile", "nope", "build"],
-                "Chromium profile nope is not supported; expected headless-debug, headless-release, or chromium-wayland-release",
+                "Chromium profile nope is not supported; expected headless-debug, headless-release, chromium-wayland-release, or chromium-desktop-release",
             ),
             (
                 ["--product", "helium", "--profile", "headless-debug", "build"],

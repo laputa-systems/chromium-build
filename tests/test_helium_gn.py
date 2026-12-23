@@ -216,6 +216,28 @@ class VerifyArgsTest(unittest.TestCase):
             result = self.run_contract(Path(directory), "x64", "chromium-wayland-release")
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_workstation_profile_changes_only_the_named_appliance_arguments(self):
+        verify_args = load_verify_args()
+        with tempfile.TemporaryDirectory() as directory:
+            appliance, workstation = Path(directory) / "appliance", Path(directory) / "workstation"
+            appliance.mkdir()
+            workstation.mkdir()
+            self.assertEqual(self.run_contract(appliance, "x64", "chromium-wayland-release").returncode, 0)
+            result = self.run_contract(workstation, "x64", "chromium-desktop-release")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            before = verify_args.parse_args(appliance / "x64-args.gn")
+            after = verify_args.parse_args(workstation / "x64-args.gn")
+        changed = {name: value for name, value in after.items() if before.get(name) != value}
+        self.assertEqual(set(before) - set(after), set())
+        self.assertEqual(changed, {
+            "use_alsa": True,
+            "enable_pdf": True,
+            "use_glib": False,
+            "use_gio": False,
+            "angle_enable_vulkan_validation_layers": False,
+            "dawn_enable_vulkan_validation_layers": False,
+        })
+
     def test_helium_profile_matches_the_effective_contract(self):
         with tempfile.TemporaryDirectory() as directory:
             result = self.run_contract(Path(directory), "x64")

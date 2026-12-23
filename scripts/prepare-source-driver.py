@@ -11,6 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import linux_product
 from script_support import (
     ScriptFailure,
     atomic_write,
@@ -192,6 +193,15 @@ DESKTOP_PATCHES = (
 )
 
 
+WORKSTATION_OMITTED_PATCHES = frozenset({"desktop-no-devtools-frontend.patch"})
+
+
+def desktop_patches(profile: str | None) -> tuple[str, ...]:
+    if profile == linux_product.WORKSTATION_PROFILE:
+        return tuple(name for name in DESKTOP_PATCHES if name not in WORKSTATION_OMITTED_PATCHES)
+    return DESKTOP_PATCHES
+
+
 def extract(archive: Path, destination: Path) -> None:
     destination.mkdir(parents=True, exist_ok=True)
     if archive.suffix == ".zst":
@@ -242,7 +252,8 @@ def prepare_chromium(root: Path, work: Path, inputs: Path, metadata: Path, sourc
     require_file(archive, "Chromium archive is missing")
     if source.exists():
         raise ScriptFailure("prepared source already exists; preserve or move it before preparing")
-    desktop = os.environ.get("CHROMIUM_PROFILE") == "chromium-wayland-release"
+    profile = os.environ.get("CHROMIUM_PROFILE")
+    desktop = profile in linux_product.CHROMIUM_DESKTOP_PROFILES
     rust_target = ({"arm64": "aarch64-unknown-linux-musl", "amd64": "x86_64-unknown-linux-musl"} if desktop else {"arm64": "aarch64-alpine-linux-musl", "amd64": "x86_64-alpine-linux-musl"}).get(arch)
     if rust_target is None:
         raise ScriptFailure(f"unsupported architecture {arch}")
@@ -289,7 +300,7 @@ def prepare_chromium(root: Path, work: Path, inputs: Path, metadata: Path, sourc
         ]
         if desktop:
             command.extend(["--native-inputs", str(inputs), "--arch", arch])
-        for patch in DESKTOP_PATCHES if desktop else LOCAL_PATCHES:
+        for patch in desktop_patches(profile) if desktop else LOCAL_PATCHES:
             command.extend(["--local-patch", str(root / "config/patches" / patch)])
         run(command)
         source_dir.rename(source)
@@ -416,7 +427,7 @@ def helium_integration(root: Path, metadata: Path, arch: str) -> tuple[list[str]
     return disposition["local_patches"], [root / "config/patches/helium", root / "config/patches"], ["alpine", "copium"]
 
 
-def desktop_integration(root: Path, metadata: Path) -> tuple[list[str], list[Path], list[str]]:
+def desktop_integration(root: Path, metadata: Path, profile: str | None = None) -> tuple[list[str], list[Path], list[str]]:
     require_file(metadata / "source-complete.stamp", "prepared Chromium source receipt is missing")
     inventory = json.loads((root / "config/patch-inventory.json").read_text(encoding="utf-8"))
     disposition = json.loads((root / "config/patch-disposition.json").read_text(encoding="utf-8"))
@@ -434,8 +445,9 @@ def desktop_integration(root: Path, metadata: Path) -> tuple[list[str], list[Pat
         for name in layer["patches"]
         if name in applied
     ]
-    configured = portable + [Path(name).name for name in DESKTOP_PATCHES]
-    directories = sorted({(root / "config/patches" / name).parent for name in DESKTOP_PATCHES})
+    patches = desktop_patches(profile)
+    configured = portable + [Path(name).name for name in patches]
+    directories = sorted({(root / "config/patches" / name).parent for name in patches})
     return configured, directories, ["alpine", "copium", "portablelinux"]
 
 
@@ -443,10 +455,10 @@ def update_integration(root: Path, work: Path, metadata: Path, source: Path, arc
     product = os.environ.get("CHROMIUM_PRODUCT", "chromium")
     if product == "helium":
         configured, patch_directories, upstream_sets = helium_integration(root, metadata, arch)
-    elif os.environ.get("CHROMIUM_PROFILE") == "chromium-wayland-release":
-        configured, patch_directories, upstream_sets = desktop_integration(root, metadata)
+    elif os.environ.get("CHROMIUM_PROFILE") in linux_product.CHROMIUM_DESKTOP_PROFILES:
+        configured, patch_directories, upstream_sets = desktop_integration(root, metadata, os.environ["CHROMIUM_PROFILE"])
     else:
-        raise ScriptFailure("--update-integration supports Helium and the chromium-wayland-release desktop")
+        raise ScriptFailure("--update-integration supports Helium and the Chromium desktop profiles")
     report_path = metadata / "patches.json"
     report = json.loads(require_file(report_path, "patch report is missing").read_text(encoding="utf-8"))
     existing = [entry["name"] for entry in report.get("local_patches", [])]

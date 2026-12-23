@@ -1,0 +1,8 @@
+import("chromium-wayland-release.gn")
+
+use_alsa = true
+enable_pdf = true
+use_glib = false
+use_gio = false
+angle_enable_vulkan_validation_layers = false
+dawn_enable_vulkan_validation_layers = false

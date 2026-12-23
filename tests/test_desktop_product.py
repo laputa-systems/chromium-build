@@ -10,8 +10,10 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+import desktop_checks
 import helium_test_fast
 import linux_product
+from script_support import ScriptFailure
 from test_helium_runtime import write_stage_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +21,7 @@ STAGE = runpy.run_path(str(ROOT / "scripts/stage-runtime.py"))
 PACKAGE = runpy.run_path(str(ROOT / "scripts/package-runtime.py"))
 DRIVER = runpy.run_path(str(ROOT / "scripts/test-fast-driver.py"))
 FUNCTIONAL = runpy.run_path(str(ROOT / "scripts/test-functional-driver.py"))
+PREPARE = runpy.run_path(str(ROOT / "scripts/prepare-source-driver.py"))
 
 
 class DesktopProductTests(unittest.TestCase):
@@ -50,9 +53,55 @@ class DesktopProductTests(unittest.TestCase):
             main.__globals__["package_chromium"].assert_not_called()
         self.assertIn('exec "$root/chrome" "$@"', PACKAGE["LAUNCHER"])
 
+    def test_workstation_does_not_share_the_appliance_tree_or_archive(self):
+        appliance = linux_product.resolve("chromium", "amd64", "chromium-wayland-release", ROOT)
+        workstation = linux_product.resolve("chromium", "amd64", "chromium-desktop-release", ROOT)
+        self.assertEqual(workstation.inputs_lock, appliance.inputs_lock)
+        self.assertEqual(workstation.package_lock, appliance.package_lock)
+        self.assertNotEqual(workstation.work_volume, appliance.work_volume)
+        self.assertNotEqual(workstation.image, appliance.image)
+        with self.assertRaisesRegex(ScriptFailure, "amd64 only"):
+            linux_product.resolve("chromium", "arm64", "chromium-desktop-release", ROOT)
+
+    def test_workstation_keeps_every_desktop_patch_but_the_devtools_removal(self):
+        appliance = PREPARE["desktop_patches"]("chromium-wayland-release")
+        workstation = PREPARE["desktop_patches"]("chromium-desktop-release")
+        self.assertEqual([name for name in appliance if name not in workstation], ["desktop-no-devtools-frontend.patch"])
+        self.assertEqual([name for name in workstation if name not in appliance], [])
+
+    def test_loose_devtools_inputs_are_not_staged(self):
+        loose = "gen/third_party/devtools-frontend/src/front_end/Tests.js"
+        with tempfile.TemporaryDirectory() as directory:
+            out, source, deps = write_stage_inputs(Path(directory))
+            (out / "helium").rename(out / "chrome")
+            (out / "helium_crashpad_handler").rename(out / "chrome_crashpad_handler")
+            (out / loose).parent.mkdir(parents=True)
+            (out / loose).write_text("export {};\n", encoding="utf-8")
+            deps.write_text(f"chrome\nlocales/en-US.pak\n{loose}\n", encoding="utf-8")
+            desktop = linux_product.desktop("chromium", "chromium-desktop-release")
+            files, _, omitted = STAGE["collect_helium_files"](out / "chrome", deps, source, desktop)
+        self.assertNotIn(loose, {str(path) for path in files})
+        self.assertIn({"path": "gen/third_party/devtools-frontend", "reason": "packed in resources.pak"}, omitted)
+
+    def test_workstation_leaves_mesa_to_the_system(self):
+        self.assertFalse(set(STAGE["MESA_SEEDS"]) & set(STAGE["system_seeds"]("amd64", bundle_mesa=False)))
+        self.assertIn("GBM_BACKENDS_PATH", PACKAGE["LAUNCHER"])
+        self.assertNotIn("GBM_BACKENDS_PATH", PACKAGE["SYSTEM_MESA_LAUNCHER"])
+
+    def test_net_log_naming_a_helium_host_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / "net-log.json"
+            clean = '{"constants":{},"events":[{"params":{"url":"http://127.0.0.1:1/"}}]}'
+            log.write_text(clean, encoding="utf-8")
+            self.assertEqual(desktop_checks.check_net_log(log)["url_hosts"], {"127.0.0.1": 1})
+            for content in (clean.replace("127.0.0.1:1", "services.helium.imput.net"), "{}"):
+                log.write_text(content, encoding="utf-8")
+                with self.assertRaises(desktop_checks.DesktopCheckError):
+                    desktop_checks.check_net_log(log)
+
     def test_driver_dispatch(self):
         for module in (DRIVER, FUNCTIONAL):
-            for product, profile, script in (("chromium", "chromium-wayland-release", "helium_test_fast.py"), ("helium", "helium-wayland-release", "helium_test_fast.py"), ("chromium", "headless-release", "test-fast.py" if module is DRIVER else "test-functional.py")):
+            for product, profile, script in (("chromium", "chromium-wayland-release", "helium_test_fast.py"), ("chromium", "chromium-desktop-release", "helium_test_fast.py"), ("helium", "helium-wayland-release", "helium_test_fast.py"), ("chromium", "headless-release", "test-fast.py" if module is DRIVER else "test-functional.py")):
                 if module is FUNCTIONAL and profile == "headless-release":
                     continue
                 with self.subTest(product=product, profile=profile, driver=module["__file__"]), tempfile.TemporaryDirectory() as directory:

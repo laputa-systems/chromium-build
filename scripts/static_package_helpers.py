@@ -16,7 +16,6 @@ import linux_product
 import linux_runtime
 from runtime_install import (
     InstallError,
-    desktop_for,
     require_regular_file,
     safe_member,
     sidecar_digest,
@@ -103,8 +102,8 @@ def verify(archive: Path, architecture: str, source_revision: str, verifier: Pat
         raise InstallError("static helper verification is amd64-only")
     if not archive.name.endswith("-linux-x86_64-musl.tar.xz"):
         raise InstallError(f"archive filename does not match expected architecture {architecture}")
-    desktop = desktop_for(archive.name.partition("-")[0])
-    if desktop.name != "chromium":
+    desktop = linux_product.archive_desktop(archive.name)
+    if desktop is None or desktop.name != "chromium":
         raise InstallError("static helper verification requires a Chromium desktop archive")
     require_regular_file(archive, "archive")
     if archive.stat().st_size > 1024 * MIB:
@@ -131,7 +130,7 @@ def verify(archive: Path, architecture: str, source_revision: str, verifier: Pat
             if type(observed) is not type(expected) or observed != expected:
                 raise InstallError(f"package manifest has the wrong {key}, expected {expected}")
         version = manifest.get("product_version")
-        if not isinstance(version, str) or not version or not archive.name.startswith(f"{desktop.name}-{version}-"):
+        if not isinstance(version, str) or not version or not archive.name.startswith(f"{desktop.archive}-{version}-"):
             raise InstallError("package manifest version does not match the archive filename")
         if not isinstance(manifest.get("files"), list):
             raise InstallError("package manifest has no files list")

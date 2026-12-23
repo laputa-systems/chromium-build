@@ -1,5 +1,5 @@
 Prefix: CHB
-Next: 41
+Next: 42
 
 ### CHB-11 · P1 · bound back-to-back begin frames sent to the browser UI compositor in unthrottled headless
 
@@ -14,8 +14,8 @@ Next: 41
 
 - **Area:** Build
 - **Where:** config/inputs.lock (Chromium 156.0.8078.79, `package_revision` 3), config/helium.inputs.lock (Helium 0.20.3.1, Chromium 156.0.8078.79), config/patches/helium/, scripts/linux_product.py PRODUCTS and PROFILES, scripts/prepare-helium.py, config/profiles/helium-wayland-release.gn, config/profiles/chromium-wayland-release.gn
-- **Problem:** Two browser lines still ship from this repository. The chromium product now pins Chromium 156.0.8078.79 and builds the lean chromium-wayland-release desktop for linux/amd64 and linux/arm64 (`fe2308d`, #29), and bctl promoted Hydrogen (BCTL-59); the helium product, locks, patches and docs remain. Most of Helium (256 of 346 patches) is branding, UI, settings, services and features that bctl disables or that local patches undo, and its rounded contents cost bctl a render pass per headed frame (bctl BCTL-48). The owner accepted retiring the Helium build on 2026-11-19 and made it the browser-build priority.
-- **Recommendation:** Follow docs/rfc/CHB-21-chromium-replaces-helium.md. The Chromium 156 pin, chromium-wayland-release profile, arm64 builder, adblock-rust series, begin-frame fix and musl patches are carried, and Hydrogen is qualified and promoted in bctl (BCTL-59); remaining is retirement: remove the helium product, `config/helium.*`, `config/patches/helium/`, `scripts/prepare-helium.py`, `scripts/setup-helium-adblock.py` (or first collapse the two `setup-*-adblock.py` scripts into one filters-parametrised module with `prepare-source.py`, `prepare-helium.py` and `macos_helium.py` passing tests), the Helium test scripts, Helium's Makefile/CI branches, cache volumes and builder image, and the Helium docs; then re-target or close CHB-8, CHB-9 and CHB-20.
+- **Problem:** Two browser lines still ship from this repository. The chromium product now pins Chromium 156.0.8078.79 and builds the lean chromium-wayland-release desktop for linux/amd64 and linux/arm64 (`fe2308d`, #29) and the chromium-desktop-release workstation desktop for linux/amd64, and bctl promoted Hydrogen (BCTL-59); the helium product, locks, patches and docs remain. Most of Helium (256 of 346 patches) is branding, UI, settings, services and features that bctl disables or that local patches undo, and its rounded contents cost bctl a render pass per headed frame (bctl BCTL-48). The owner accepted retiring the Helium build on 2026-11-19 and made it the browser-build priority.
+- **Recommendation:** Follow docs/rfc/CHB-21-chromium-replaces-helium.md. The Chromium 156 pin, chromium-wayland-release profile, arm64 builder, adblock-rust series, begin-frame fix and musl patches are carried, and Hydrogen is qualified and promoted in bctl (BCTL-59); remaining is Laputa Workstation's move from the Helium package to the workstation archive, then retirement: remove the helium product, `config/helium.*`, `config/patches/helium/`, `scripts/prepare-helium.py`, `scripts/setup-helium-adblock.py` (or first collapse the two `setup-*-adblock.py` scripts into one filters-parametrised module with `prepare-source.py`, `prepare-helium.py` and `macos_helium.py` passing tests), the Helium test scripts, Helium's Makefile/CI branches, cache volumes and builder image, and the Helium docs; then re-target or close CHB-8, CHB-9 and CHB-20.
 - **Fix with:** none
 - **Effort:** L
 - **Design:** docs/rfc/CHB-21-chromium-replaces-helium.md
@@ -56,11 +56,20 @@ Next: 41
 - **Fix with:** none
 - **Effort:** M
 
+### CHB-41 · P2 · the workstation browser cannot open a file chooser
+
+- **Area:** Browser · Linux desktop
+- **Where:** Chromium 156.0.8078.79 `ui/shell_dialogs/shell_dialog_linux.cc` (`CreateSelectFileDialog`), `chrome/browser/file_select_helper.cc`, `chrome/browser/download/download_file_picker.cc`; config/profiles/chromium-desktop-release.gn; config/patches/desktop-no-dbus.patch
+- **Problem:** With GTK, Qt and D-Bus off, `CreateSelectFileDialog` returns null. Clicking a page's file input does nothing, and Save As cancels. Downloads to the default directory still work. The interim Helium package has the same gap (`use_dbus=false`, `use_gtk=false`), so the workstation profile does not regress it, but an everyday browser needs uploads.
+- **Recommendation:** Pick one of two and qualify it with compositor input in `scripts/desktop_checks.py`: a small Views dialog inside the browser, which adds no library, or a helper program the browser starts, as `platform_util_linux_no_dbus.cc` does for `xdg-open`. The XDG portal needs D-Bus (`libdbus`, 297 KB) and a session bus.
+- **Fix with:** none
+- **Effort:** M
+
 ### CHB-18 · P3 · qualify browser payload reductions against required appliance capabilities
 
 - **Area:** Build
 - **Where:** scripts/stage-runtime.py; scripts/package-runtime.py; config/profiles/chromium-wayland-release.gn (and Helium GN profiles while retained); bctl BCTL-32 release census
-- **Problem:** The Hydrogen chromium-wayland-release profile now builds with printing, PDF, ALSA, VA-API, Screen AI, background mode, native notifications and the DevTools frontend disabled (`fe2308d`; `docs/linux.md`), and `stage-runtime.py` keeps only `en-US.pak` for the chromium desktop. SwiftShader/graphics libraries and the bundled Noto fonts in `scripts/package-runtime.py` remain; Helium's profiles still keep broad locales until retirement. Runtime-disable flags do not prove their code or files are unused, and current size/load contributions and feature requirements are not fully qualified. Crashpad is out of scope by owner decision and has its own ticket (CHB-37).
+- **Problem:** The Hydrogen chromium-wayland-release profile now builds with printing, PDF, ALSA, VA-API, Screen AI, background mode, native notifications and the DevTools frontend disabled (`fe2308d`; `docs/linux.md`). The workstation profile, `chromium-desktop-release`, also drops GLib, ATK, the Vulkan validation layers and bundled Mesa; the appliance keeps all of them. ANGLE's mock Vulkan driver (`libVkICD_mock_icd.so`, 0.7 MB) and the `pyproto` Python files are test inputs that both archives still ship. `stage-runtime.py` keeps only `en-US.pak` for the chromium desktop. SwiftShader/graphics libraries and the bundled Noto fonts in `scripts/package-runtime.py` remain; Helium's profiles still keep broad locales until retirement. Runtime-disable flags do not prove their code or files are unused, and current size/load contributions and feature requirements are not fully qualified. Crashpad is out of scope by owner decision and has its own ticket (CHB-37).
 - **Recommendation:** Use a fresh digest-bound image size/runtime-load census to select one cut at a time. Start from the lean Hydrogen profile and separate graphics-library loading/web-feature coverage from fonts and locales, preserving multilingual shaping/fallback/screenshot behavior when considering font or locale changes. Keep required licenses and provenance. Do not remove components solely because a launcher flag disables behavior.
 - **Fix with:** `blast-radius`
 - **Effort:** L
@@ -69,7 +78,7 @@ Next: 41
 
 - **Area:** Helium
 - **Where:** components/helium_adblock/core/helium_adblock_service_refresh.cc (adblock-service-refresh.patch); components/helium_services/helium_services_helpers.cc GetUBlockAssetsURL; config/patches/adblock-offline-desktop.patch (Chromium desktop)
-- **Problem:** With default prefs, a fresh profile of the macOS Helium candidate fetches https://services.helium.imput.net/ubo/assets.json soon after launch (seen in a net log). The filter refresh calls GetUBlockAssetsURL whenever kHeliumServicesEnabled and kHeliumUBlockAssetsEnabled are on; revision 9 now defaults native adblock on, so the same path is active by default in the Helium builds. The Chromium desktop (`chromium-wayland-release`) already forces bundled-only lists and makes `Refresh` a no-op via `adblock-offline-desktop.patch` (`fe2308d`). The build has no Helium-infrastructure dependency, but the running Helium browser still does, and the lists it blocks with can drift from the pinned helium-filters bundle. The Linux Helium package carries the same patches; that it makes the same request there is unproven.
+- **Problem:** With default prefs, a fresh profile of the macOS Helium candidate fetches https://services.helium.imput.net/ubo/assets.json soon after launch (seen in a net log). The filter refresh calls GetUBlockAssetsURL whenever kHeliumServicesEnabled and kHeliumUBlockAssetsEnabled are on; revision 9 now defaults native adblock on, so the same path is active by default in the Helium builds. Both Chromium desktops already force bundled-only lists and make `Refresh` a no-op via `adblock-offline-desktop.patch` (`fe2308d`). The build has no Helium-infrastructure dependency, but the running Helium browser still does, and the lists it blocks with can drift from the pinned helium-filters bundle. The Linux Helium r10 package makes the same request: `check_net_log` in `scripts/desktop_checks.py` finds `imput.net` in its net log.
 - **Recommendation:** Decide whether refreshed lists come from the pinned bundle only (disabling the remote refresh source, as `adblock-offline-desktop.patch` does for Hydrogen) or from the upstream list URLs fetched directly. Then default the Helium services prefs accordingly in a local patch and prove with a net log that a fresh profile makes no request to imput.net; if CHB-21 retires Helium, this ticket closes with it.
 - **Fix with:** none
 - **Effort:** S

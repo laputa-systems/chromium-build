@@ -45,6 +45,16 @@ export FONTCONFIG_FILE FONTCONFIG_PATH GBM_BACKENDS_PATH
 exec "$root/chrome" "$@"
 """
 
+SYSTEM_MESA_LAUNCHER = """#!/bin/sh
+set -eu
+self=$(readlink -f -- "$0")
+root=${self%/*}
+FONTCONFIG_FILE="$root/fontconfig/fonts.conf"
+FONTCONFIG_PATH="$root/fontconfig"
+export FONTCONFIG_FILE FONTCONFIG_PATH
+exec "$root/chrome" "$@"
+"""
+
 HELIUM_LAUNCHER = """#!/bin/sh
 set -eu
 self=$(readlink -f -- "$0")
@@ -283,6 +293,7 @@ def verify_archive(archive: Path, archive_root: str, expected: JsonObject) -> No
             extracted,
             expected["architecture"],
             gnu_runtime_allowed=linux_runtime.graphics_gnu_allowlist(extracted),
+            system_libraries=linux_runtime.system_libraries(expected),
         )
 
 
@@ -488,7 +499,7 @@ def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_pr
         version, revision, architecture = product_identity()
     else:
         product = linux_product.resolve(desktop.name, os.environ.get("CHROMIUM_ARCH", "amd64"), "chromium-wayland-release")
-        revision = json.loads(product.inputs_lock.read_text(encoding="utf-8"))["chromium"]["package_revision"]
+        revision = desktop.package_revision or json.loads(product.inputs_lock.read_text(encoding="utf-8"))["chromium"]["package_revision"]
         version, architecture = product.chromium_version, product.arch
     manifest = stage_manifest(stage, "helium" if desktop.name == "helium" else "chromium-desktop")
     launcher_name = "helium-wrapper" if desktop.name == "helium" else "chromium"
@@ -499,7 +510,11 @@ def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_pr
         copy_staged(stage, temporary, manifest)
         bundle_fonts(temporary)
         launcher = temporary / launcher_name
-        launcher.write_text(HELIUM_LAUNCHER if desktop.name == "helium" else LAUNCHER, encoding="utf-8")
+        if desktop.name == "helium":
+            launcher_text = HELIUM_LAUNCHER
+        else:
+            launcher_text = SYSTEM_MESA_LAUNCHER if desktop.system_mesa else LAUNCHER
+        launcher.write_text(launcher_text, encoding="utf-8")
         linux_runtime.apply_runpaths(temporary)
         for path in temporary.rglob("*"):
             if path.is_dir():
@@ -514,8 +529,10 @@ def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_pr
             temporary,
             architecture,
             gnu_runtime_allowed=linux_runtime.graphics_gnu_allowlist(temporary),
+            system_libraries=frozenset({linux_runtime.SYSTEM_GBM}) if desktop.system_mesa else frozenset(),
         )
         browser = linux_runtime.inspect_elf(temporary / desktop.executable, temporary)
+        host_libraries = HOST_LIBRARIES | ({linux_runtime.SYSTEM_GBM} if desktop.system_mesa else set())
         files = sorted(path for path in temporary.rglob("*") if path.is_file())
         packaged = {
             "schema": 1,
@@ -526,7 +543,8 @@ def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_pr
             "launcher": launcher_name,
             "executable": desktop.executable,
             "stage": str(stage),
-            "host_requirements": sorted(HOST_LIBRARIES & set(browser.needed)),
+            "host_requirements": sorted(host_libraries & set(browser.needed)),
+            **({"system_graphics": list(linux_runtime.SYSTEM_GRAPHICS_LOADED)} if desktop.system_mesa else {}),
             "bundled_libraries": sorted(
                 path.name for path in (temporary / "lib").iterdir() if path.is_file() and is_elf(path)
             ) if (temporary / "lib").is_dir() else [],
@@ -542,7 +560,7 @@ def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_pr
             ],
         }
         (temporary / "package-manifest.json").write_text(json.dumps(packaged, indent=2) + "\n", encoding="utf-8")
-        archive_root = archive_name(version, revision, architecture, desktop.name)
+        archive_root = archive_name(version, revision, architecture, desktop.archive)
         archive, checksum = archive_package(
             temporary,
             archive_root,

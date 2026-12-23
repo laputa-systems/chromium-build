@@ -259,20 +259,21 @@ def system_library(name: str, directories: tuple[Path, ...]) -> Path | None:
     return None
 
 
-def system_seeds(architecture: str) -> tuple[str, ...]:
-    if architecture == "arm64":
+def system_seeds(architecture: str, bundle_mesa: bool = True) -> tuple[str, ...]:
+    if architecture == "arm64" or not bundle_mesa:
         return NSS_SEEDS
     return NSS_SEEDS + MESA_SEEDS
 
 
-def copy_system_closure(stage: Path, architecture: str, executable: str = "helium") -> list[str]:
+def copy_system_closure(stage: Path, architecture: str, executable: str = "helium", system_mesa: bool = False) -> list[str]:
     directories = (Path("/usr/lib"), Path("/lib"))
+    bundle_mesa = architecture != "arm64" and not system_mesa
     seeds = []
-    for name in system_seeds(architecture):
+    for name in system_seeds(architecture, bundle_mesa):
         found = system_library(name, directories)
         if found is not None:
             seeds.append(found)
-    if architecture != "arm64":
+    if bundle_mesa:
         for pattern in MESA_SEED_GLOBS:
             for directory in directories:
                 seeds.extend(sorted(directory.glob(pattern)))
@@ -281,7 +282,7 @@ def copy_system_closure(stage: Path, architecture: str, executable: str = "heliu
             seeds.extend(sorted(dri_root.rglob("*_dri.so")))
     browser = linux_runtime.inspect_elf(stage / executable, stage)
     for needed in browser.needed:
-        if needed in linux_runtime.MUSL_LIBRARIES:
+        if needed in linux_runtime.MUSL_LIBRARIES or (system_mesa and needed == linux_runtime.SYSTEM_GBM):
             continue
         found = system_library(needed, directories)
         if found is not None:
@@ -293,7 +294,7 @@ def copy_system_closure(stage: Path, architecture: str, executable: str = "heliu
     lib.mkdir(exist_ok=True)
     copied: dict[str, Path] = {}
     pending = list(seeds)
-    if architecture != "arm64":
+    if bundle_mesa:
         backend = Path("/usr") / linux_runtime.GBM_BACKEND
         if not backend.is_file():
             raise RuntimeError(f"Mesa GBM backend is not in the build image: {backend}")
@@ -336,6 +337,9 @@ def copy_system_closure(stage: Path, architecture: str, executable: str = "heliu
     return sorted(copied)
 
 
+LOOSE_DEVTOOLS = PurePosixPath("gen/third_party/devtools-frontend")
+
+
 def collect_helium_files(
     chrome: Path,
     runtime_deps: Path,
@@ -349,8 +353,13 @@ def collect_helium_files(
     generated: dict[PurePosixPath, str] = {}
     omitted = [dict(entry) for entry in EXCLUDED_UPSTREAM]
     allowed = (out,)
-    for relative in linux_runtime.read_runtime_deps(runtime_deps):
+    dependencies = linux_runtime.read_runtime_deps(runtime_deps)
+    if any(relative.is_relative_to(LOOSE_DEVTOOLS) for relative in dependencies):
+        omitted.append({"path": str(LOOSE_DEVTOOLS), "reason": "packed in resources.pak"})
+    for relative in dependencies:
         if desktop.name == "chromium" and relative.parts[0] == "locales" and relative.name != "en-US.pak":
+            continue
+        if relative.is_relative_to(LOOSE_DEVTOOLS):
             continue
         add_file(files, relative, out / relative, allowed)
     required = (desktop.executable, desktop.crashpad, *HELIUM_REQUIRED[2:])
@@ -398,7 +407,7 @@ def stage_helium(chrome: Path, output: Path, runtime_deps: Path, source_root: Pa
             target = temporary / destination
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
-        libraries = copy_system_closure(temporary, architecture, desktop.executable)
+        libraries = copy_system_closure(temporary, architecture, desktop.executable, desktop.system_mesa)
         linux_runtime.apply_runpaths(temporary)
         browser = linux_runtime.inspect_elf(temporary / desktop.executable, temporary)
         if browser.interpreter != linux_runtime.MUSL_INTERPRETERS[architecture]:
@@ -407,6 +416,7 @@ def stage_helium(chrome: Path, output: Path, runtime_deps: Path, source_root: Pa
             temporary,
             architecture,
             gnu_runtime_allowed=linux_runtime.graphics_gnu_allowlist(temporary),
+            system_libraries=frozenset({linux_runtime.SYSTEM_GBM}) if desktop.system_mesa else frozenset(),
         )
         for path in temporary.rglob("*"):
             if path.is_dir():

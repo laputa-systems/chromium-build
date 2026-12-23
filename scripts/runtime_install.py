@@ -164,6 +164,7 @@ def manifest_for(root: Path, report: JsonObject, archive: Path) -> JsonObject:
             root,
             manifest["architecture"],
             gnu_runtime_allowed=linux_runtime.graphics_gnu_allowlist(root),
+            system_libraries=linux_runtime.system_libraries(manifest),
         )
     except linux_runtime.RuntimeAuditError as error:
         raise InstallError(str(error)) from error

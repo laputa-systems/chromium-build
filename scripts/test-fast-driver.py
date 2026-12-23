@@ -69,7 +69,7 @@ def main() -> None:
         str(output),
     ]
     if desktop and product == "chromium":
-        command.extend(["--product", product, "--inputs-lock", str(root / desktop.inputs)])
+        command.extend(["--product", product, "--profile", profile, "--inputs-lock", str(root / desktop.inputs)])
     if os.geteuid() == 0 and shutil.which("su"):
         command = ["su", "chromium", "-s", "/bin/sh", "-c", "exec " + " ".join(subprocess.list2cmdline([item]) for item in command)]
     run(command)

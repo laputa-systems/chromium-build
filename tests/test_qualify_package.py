@@ -66,6 +66,50 @@ class ReportChecksTest(unittest.TestCase):
             REPORT_CHECKS(report)
 
 
+WORKSTATION_PASSING = {
+    "input": {
+        "typed": "hydrogen desktop",
+        "events": {"key": {"trusted": True}, "pointer": {"trusted": True}},
+        "alsa": {"bytes": 8, "nonzero_bytes": 4},
+    },
+    "pdf": {"color_share": 0.5},
+    "devtools": {"tabs": ["Elements", "Console"]},
+    "net_log": {"bytes": 10, "helium_hosts": []},
+}
+
+
+class WorkstationReportTest(unittest.TestCase):
+    def report(self) -> dict[str, Any]:
+        report: dict[str, Any] = copy.deepcopy(PASSING)
+        report["version"] = "Chromium 156.0.8078.79"
+        report["version_info"]["Browser"] = "Chrome/156.0.8078.79"
+        report["headless"]["version_info"]["Browser"] = "Chrome/156.0.8078.79"
+        report["desktop"] = copy.deepcopy(WORKSTATION_PASSING)
+        return report
+
+    def test_workstation_needs_every_desktop_check(self):
+        workstation = linux_product.desktop("chromium", "chromium-desktop-release")
+        self.assertTrue(all(REPORT_CHECKS(self.report(), workstation).values()))
+        cases = {
+            "keyboard-input": lambda desktop: desktop["input"]["events"]["key"].update(trusted=False),
+            "pointer-input": lambda desktop: desktop["input"]["events"]["pointer"].update(trusted=False),
+            "alsa-output": lambda desktop: desktop["input"]["alsa"].update(nonzero_bytes=0),
+            "pdf-viewer": lambda desktop: desktop.pop("pdf"),
+            "devtools-frontend": lambda desktop: desktop["devtools"].update(tabs=["Console"]),
+            "no-helium-services": lambda desktop: desktop["net_log"].update(helium_hosts=["imput.net"]),
+        }
+        for check, damage in cases.items():
+            report = self.report()
+            damage(report["desktop"])
+            with self.subTest(check), self.assertRaisesRegex(runtime_install.InstallError, check):
+                REPORT_CHECKS(report, workstation)
+
+    def test_appliance_does_not_need_the_workstation_checks(self):
+        report = self.report()
+        del report["desktop"]
+        self.assertTrue(all(REPORT_CHECKS(report, linux_product.desktop("chromium", "chromium-wayland-release")).values()))
+
+
 HOST_PASSING = {
     "status": "complete",
     "scope": "headless",
@@ -160,6 +204,7 @@ class StaticHelpersTest(unittest.TestCase):
         modes = {"chrome_sandbox": 0o4755}
         cases = {
             "complete": None,
+            "workstation archive": None,
             "missing helper": "archive is missing chrome_sandbox",
             "wrong ELF machine": "expected amd64 ELF machine",
             "missing provenance": "provenance.json is missing",
@@ -172,7 +217,8 @@ class StaticHelpersTest(unittest.TestCase):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 version = "156.0.8078.79"
-                archive_root = f"chromium-{version}-r2-linux-x86_64-musl"
+                archive_name = "chromium-desktop" if case == "workstation archive" else "chromium"
+                archive_root = f"{archive_name}-{version}-r2-linux-x86_64-musl"
                 archive = root / f"{archive_root}.tar.xz"
                 payloads = {name: name.encode() for name in modes}
                 digests = {name: hashlib.sha256(payload).hexdigest() for name, payload in payloads.items()}

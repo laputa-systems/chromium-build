@@ -69,7 +69,7 @@ def main() -> None:
     args = (out / "args.gn").read_text(encoding="utf-8")
     if not re.search(r'^static_musl_sysroot = "/opt/static-musl"$', args, re.MULTILINE):
         raise ScriptFailure("the GN output does not link helpers against the static musl sysroot")
-    product = linux_product.resolve("chromium", architecture, "chromium-wayland-release", root)
+    product = linux_product.resolve("chromium", architecture, os.environ["CHROMIUM_PROFILE"], root)
     lock = json.loads(product.inputs_lock.read_text(encoding="utf-8"))
     evidence = metadata / "static-helpers"
     shutil.rmtree(evidence, ignore_errors=True)
