@@ -32,10 +32,10 @@ fail() {
 
 usage() {
     printf '%s\n' \
-        'usage: chromium-build [--product chromium|helium] [--platform linux|macos] [--arch arm64|amd64] [--profile PROFILE] command' \
-        '       chromium-build image [--product chromium|helium] [--arch amd64|arm64] [--jobs N]' \
-        '       chromium-build ensure-source|fetch|prepare|gate-a|gate-b|gate-c|gate-d|gate-e|gate-f|poc|build|cache-stats|stage-runtime|test-fast|test|test-staged|package [--product chromium|helium] [--arch amd64|arm64] [--profile PROFILE] [--jobs N]' \
-        '       chromium-build install [--product chromium|helium] [--profile PROFILE] [--prefix DIR] [--bin-dir DIR] [--archive PATH] [--rollback]' \
+        'usage: chromium-build [--product chromium] [--platform linux|macos] [--arch arm64|amd64] [--profile PROFILE] command' \
+        '       chromium-build image [--product chromium] [--arch amd64|arm64] [--jobs N]' \
+        '       chromium-build ensure-source|fetch|prepare|gate-a|gate-b|gate-c|gate-d|gate-e|gate-f|poc|build|cache-stats|stage-runtime|test-fast|test|test-staged|package [--product chromium] [--arch amd64|arm64] [--profile PROFILE] [--jobs N]' \
+        '       chromium-build install [--product chromium] [--profile PROFILE] [--prefix DIR] [--bin-dir DIR] [--archive PATH] [--rollback]' \
         '       chromium-build build-target <ninja-output-or-label> [--arch amd64] [--jobs N]' \
         '       chromium-build --profile chromium-wayland-release|chromium-desktop-release update-integration|static-helpers [--jobs N]' \
         '       chromium-build --platform macos doctor|smoke-preflight|update-lock|fetch|prepare|configure|build|cache-stats|stage-runtime|package|verify-release|test-staged [--arch arm64]' \
@@ -133,10 +133,7 @@ done
 [ -n "$ARCH" ] || {
     if [ "$PLATFORM" = macos ]; then ARCH=arm64; else ARCH=amd64; fi
 }
-case "$PRODUCT" in
-    chromium|helium) ;;
-    *) fail "unknown product $PRODUCT" ;;
-esac
+[ "$PRODUCT" = chromium ] || fail "unknown product $PRODUCT"
 case "$ARCH" in
     aarch64) ARCH=arm64 ;;
     arm64|amd64) ;;
@@ -144,12 +141,11 @@ case "$ARCH" in
 esac
 case "$PLATFORM" in
     macos)
-        [ "$PRODUCT" = chromium ] || fail "product $PRODUCT is not supported on macOS"
         [ "$ARCH" = arm64 ] || fail 'macOS supports native arm64 only'
         PROFILE=${PROFILE:-macos-release}
-        case "$PROFILE" in macos-release|macos-helium-release) ;; *) fail "macOS profile $PROFILE is not supported; expected macos-release or macos-helium-release" ;; esac
-        [ -z "$ARCHIVE_PATH" ] || fail '--archive is Linux Helium only'
-        [ "$ROLLBACK" = 0 ] || fail '--rollback is Linux Helium install only'
+        [ "$PROFILE" = macos-release ] || fail "macOS profile $PROFILE is not supported; expected macos-release"
+        [ -z "$ARCHIVE_PATH" ] || fail '--archive is Linux-only'
+        [ "$ROLLBACK" = 0 ] || fail '--rollback is Linux-only'
         native_args=(--repo-root "$ROOT" --platform macos --arch "$ARCH" --profile "$PROFILE" --command "$command_name")
         [ "$YES" = 1 ] && native_args+=(--yes)
         [ "$LATEST" = 1 ] && native_args+=(--latest)
@@ -163,16 +159,11 @@ case "$PLATFORM" in
         ;;
     linux)
         [ -z "$HEADED_REFERENCE" ] || fail '--headed-reference is macOS-only'
-        if [ "$PRODUCT" = helium ]; then
-            PROFILE=${PROFILE:-helium-wayland-release}
-            [ "$PROFILE" = helium-wayland-release ] || fail "Helium profile $PROFILE is not supported; expected helium-wayland-release"
-        else
-            PROFILE=${PROFILE:-headless-debug}
-            case "$PROFILE" in
-                headless-debug|headless-release|chromium-wayland-release|chromium-desktop-release) ;;
-                *) fail "Chromium profile $PROFILE is not supported; expected headless-debug, headless-release, chromium-wayland-release, or chromium-desktop-release" ;;
-            esac
-        fi
+        PROFILE=${PROFILE:-headless-debug}
+        case "$PROFILE" in
+            headless-debug|headless-release|chromium-wayland-release|chromium-desktop-release) ;;
+            *) fail "Chromium profile $PROFILE is not supported; expected headless-debug, headless-release, chromium-wayland-release, or chromium-desktop-release" ;;
+        esac
         ;;
     *)
         fail "unsupported platform $PLATFORM"
@@ -180,16 +171,16 @@ case "$PLATFORM" in
 esac
 
 is_desktop() {
-    [ "$PRODUCT" = helium ] || [ "$PROFILE" = chromium-wayland-release ] || [ "$PROFILE" = chromium-desktop-release ]
+    [ "$PROFILE" = chromium-wayland-release ] || [ "$PROFILE" = chromium-desktop-release ]
 }
 
 if [ -n "$ARCHIVE_PATH" ]; then
-    [ "$PRODUCT" = helium ] && [ "$command_name" = install ] || fail '--archive is only supported by Helium install'
+    [ "$PROFILE" = chromium-wayland-release ] && [ "$command_name" = install ] || fail '--archive is only supported by chromium-wayland-release install'
     [ "$ROLLBACK" = 0 ] || fail '--archive and --rollback are mutually exclusive'
     case "$ARCHIVE_PATH" in /*) ;; *) fail "--archive must be an absolute path: $ARCHIVE_PATH" ;; esac
 fi
 if [ "$ROLLBACK" = 1 ]; then
-    [ "$PRODUCT" = helium ] && [ "$command_name" = install ] || fail '--rollback is only supported by Helium install'
+    [ "$PROFILE" = chromium-wayland-release ] && [ "$command_name" = install ] || fail '--rollback is only supported by chromium-wayland-release install'
 fi
 
 case "$ARCH" in
@@ -197,29 +188,22 @@ case "$ARCH" in
         platform=linux/amd64
         base_image=alpine@sha256:d56c381f961d307a21b3ca004cf1e3910f106644aefb1f43e654c8a56c4fd395
         rust_host_linker=/opt/chromium-build/scripts/rust-host-linker
-        if [ "$PRODUCT" = helium ]; then
-            llvm_url=https://github.com/laputa-systems/llvm-prebuilt-musl/releases/download/release-10dbf21a8bc2ec9a7f60d2f15eed2307c52c290f/llvm-23.1.5-x86_64-unknown-linux-musl.tar.xz
-            llvm_sha256=9e688c32a83b7a54628aa1881802cf435ad49911d2f5ba620e1d6941bb0499c2
-            llvm_size=100747496
-            llvm_revision=release-10dbf21a8bc2ec9a7f60d2f15eed2307c52c290f
-        else
-            llvm_url=https://commondatastorage.googleapis.com/chromium-browser-clang/Linux_x64/clang-llvmorg-24-init-3796-g20e97c4b-2.tar.xz
-            llvm_sha256=86d53b33007a35695645e3867589a20f6f8aeedd146331e1a2ec8fd371e05ea2
-            llvm_size=59131228
-            llvm_revision=llvmorg-24-init-3796-g20e97c4b-2
-        fi
+        llvm_url=https://commondatastorage.googleapis.com/chromium-browser-clang/Linux_x64/clang-llvmorg-24-init-3796-g20e97c4b-2.tar.xz
+        llvm_sha256=86d53b33007a35695645e3867589a20f6f8aeedd146331e1a2ec8fd371e05ea2
+        llvm_size=59131228
+        llvm_revision=llvmorg-24-init-3796-g20e97c4b-2
         ;;
     arm64)
         platform=linux/arm64
         base_image=alpine@sha256:260479a1cfaf304c4c20da7f8405d3ce313513dcd534bb743257bdd2fe0f3e2d
         rust_host_linker=
-        if [ "$PRODUCT" = helium ] || [ "$PROFILE" = chromium-wayland-release ]; then
+        if [ "$PROFILE" = chromium-wayland-release ]; then
             llvm_url=https://github.com/laputa-systems/llvm-prebuilt-musl/releases/download/release-10dbf21a8bc2ec9a7f60d2f15eed2307c52c290f/llvm-23.1.5-aarch64-unknown-linux-musl.tar.xz
             llvm_sha256=975da816c5519b62f6960b35ec0f862498c90abaccb06d9a100848bf02020e31
             llvm_size=93823420
             llvm_revision=release-10dbf21a8bc2ec9a7f60d2f15eed2307c52c290f
         else
-            fail 'Chromium 153 publishes no native Linux arm64 LLVM 24 archive; the Chromium backend currently supports amd64 only (Helium uses the laputa LLVM 23 musl toolchain for arm64)'
+            fail 'Chromium publishes no native Linux arm64 LLVM archive; the Chromium backend currently supports amd64 only (chromium-wayland-release uses the laputa LLVM 23 musl toolchain for arm64)'
         fi
         ;;
 esac
@@ -262,14 +246,14 @@ if is_desktop && [ "$command_name" = install ]; then
     [ -z "$INSTALL_PREFIX" ] || install_args+=(--prefix "$INSTALL_PREFIX")
     [ -z "$INSTALL_BIN_DIR" ] || install_args+=(--bin-dir "$INSTALL_BIN_DIR")
     if [ -z "$ARCHIVE_PATH" ] && [ "$ROLLBACK" = 0 ]; then
-        version=$("${CHROMIUM_PYTHON:-python3}" -c 'import json, sys; lock = json.load(open(sys.argv[1])); product = lock["product" if sys.argv[2] == "helium" else "chromium"]; print("{}-r{}".format(product["version"], product["package_revision"]))' "$INPUTS_LOCK" "$PRODUCT")
+        version=$("${CHROMIUM_PYTHON:-python3}" -c 'import json, sys; chromium = json.load(open(sys.argv[1]))["chromium"]; print("{}-r{}".format(chromium["version"], chromium["package_revision"]))' "$INPUTS_LOCK")
         case "$ARCH" in
             amd64) linux_triple=x86_64 ;;
             arm64) linux_triple=aarch64 ;;
         esac
         archive_root="$PRODUCT-$version-linux-$linux_triple-musl"
         mkdir -p "$ROOT/.work/tmp"
-        staging=$(mktemp -d "$ROOT/.work/tmp/helium-install.XXXXXX")
+        staging=$(mktemp -d "$ROOT/.work/tmp/chromium-install.XXXXXX")
         trap '[ -z "$staging" ] || rm -rf -- "$staging"' EXIT
         docker run --rm --network=none \
             -v "$WORK_VOLUME:/work:ro" \
@@ -526,7 +510,7 @@ case "$command_name" in
     prepare) run_gate prepare-source-driver.py ;;
     update-integration) run_gate prepare-source-driver.py --update-integration ;;
     static-helpers)
-        [ "$PRODUCT" = chromium ] && is_desktop \
+        is_desktop \
             || fail 'static-helpers supports the Chromium desktop profiles only'
         [ -z "$(git -C "$ROOT" status --porcelain)" ] || fail 'static-helpers needs a clean producer checkout'
         source_revision=$(git -C "$ROOT" rev-parse HEAD)
@@ -555,9 +539,6 @@ case "$command_name" in
         ;;
     ensure-source) ensure_source ;;
     install)
-        if [ "$PRODUCT" = helium ]; then
-            fail 'Helium install needs --archive or --rollback; builder-volume installation is not implemented yet'
-        fi
         install_package
         ;;
     test-fast) run_gate test-fast-driver.py ;;

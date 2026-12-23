@@ -21,12 +21,9 @@ def tarball(members: dict[str, bytes]) -> bytes:
     return buffer.getvalue()
 
 
-class VendorCases(unittest.TestCase):
-    script: str
-    filters_directory: str
-
+class VendorTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.setup = runpy.run_path(str(ROOT / "scripts" / self.script))
+        self.setup = runpy.run_path(str(ROOT / "scripts/setup-adblock.py"))
         self.directory = tempfile.TemporaryDirectory()
         root = Path(self.directory.name)
         self.source = root / "src"
@@ -73,7 +70,7 @@ class VendorCases(unittest.TestCase):
         self.assertFalse((vendored / "logo.png").exists())
         self.assertEqual((vendored / ".cargo-checksum.json").read_text(), '{"files":{}}')
         self.assertEqual([c["name"] for c in record["crates"]], ["seahash"])
-        self.assertTrue((self.source / f"{self.filters_directory}/assets/assets.json").is_file())
+        self.assertTrue((self.source / "third_party/adblock_filters/assets/assets.json").is_file())
 
     def test_a_crate_that_does_not_match_the_lock_is_refused(self) -> None:
         crate = tarball({"seahash-4.1.0/src/lib.rs": b""})
@@ -122,19 +119,6 @@ class VendorCases(unittest.TestCase):
         self.patches.rmdir()
         with self.assertRaisesRegex(SystemExit, "crate patch directory .* does not exist"):
             self.vendor()
-
-
-class HeliumVendorTest(VendorCases):
-    script = "setup-helium-adblock.py"
-    filters_directory = "third_party/helium_filters"
-
-
-class ChromiumVendorTest(VendorCases):
-    script = "setup-chromium-adblock.py"
-    filters_directory = "third_party/adblock_filters"
-
-
-del VendorCases
 
 
 if __name__ == "__main__":

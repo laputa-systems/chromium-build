@@ -17,15 +17,22 @@ from unittest.mock import patch
 import linux_product
 import runtime_install
 import static_package_helpers
-from test_helium_runtime import HOST_ARCH, INSTALL, fake_home, file_digest, make_archive
+from test_desktop_runtime import (
+    HOST_ARCH,
+    INSTALL,
+    fake_home,
+    file_digest,
+    make_archive,
+)
 
 QUALIFY = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/qualify-package.py"))
 REPORT_CHECKS = QUALIFY["report_checks"]
 HOST_HEADLESS_CHECKS = QUALIFY["host_headless_checks"]
+APPLIANCE = linux_product.desktop("chromium", linux_product.APPLIANCE_PROFILE)
 
 PASSING = {
-    "version": "Helium 0.20.3.1 (Chromium 156.0.8078.79)",
-    "version_info": {"Browser": "Helium/0.20.3.1", "User-Agent": "Mozilla/5.0 Chrome/156.0.0.0"},
+    "version": "Chromium 156.0.8078.79",
+    "version_info": {"Browser": "Chrome/156.0.8078.79", "User-Agent": "Mozilla/5.0 Chrome/156.0.0.0"},
     "window": {"pid": 10},
     "compositor": {"pixels": {}},
     "screenshot": {"sha256": "0" * 64},
@@ -33,7 +40,7 @@ PASSING = {
     "cleanup": {"ok": True},
     "headless": {
         "devtools_endpoint": "ws://127.0.0.1:4444/devtools/browser/x",
-        "version_info": {"Browser": "Helium/0.20.3.1", "User-Agent": "Mozilla/5.0 HeadlessChrome/156.0.0.0"},
+        "version_info": {"Browser": "Chrome/156.0.8078.79", "User-Agent": "Mozilla/5.0 HeadlessChrome/156.0.0.0"},
         "page": {"evaluated": {"status": "ready", "layout": True}},
         "sandbox": {"renderers": [{"pid": 21, "no_new_privs": "1", "seccomp": "2", "nspid": ["21", "2"]}]},
         "exit": {"returncode": 0, "survivors": []},
@@ -43,13 +50,13 @@ PASSING = {
 
 class ReportChecksTest(unittest.TestCase):
     def test_complete_headed_and_headless_report_qualifies(self):
-        self.assertTrue(all(REPORT_CHECKS(PASSING).values()))
+        self.assertTrue(all(REPORT_CHECKS(PASSING, APPLIANCE).values()))
 
     def test_headless_failures_block_qualification(self):
         cases = {
             "headless-sandbox-renderer": lambda report: report["headless"]["sandbox"]["renderers"][0].update(nspid=["21"]),
             "headless-clean-exit": lambda report: report["headless"]["exit"].update(survivors=[22]),
-            "headless-identity": lambda report: report["headless"]["version_info"].update(Browser="Chrome/156.0.8078.79"),
+            "headless-identity": lambda report: report["headless"]["version_info"].update(Browser="Helium/0.20.3.1"),
             "headless-page": lambda report: report["headless"]["page"].update(evaluated={"status": "not-ready"}),
             "headless-user-agent": lambda report: report["headless"]["version_info"].update({"User-Agent": "Mozilla/5.0 Helium/0.20.3.1"}),
         }
@@ -57,13 +64,13 @@ class ReportChecksTest(unittest.TestCase):
             report = copy.deepcopy(PASSING)
             damage(report)
             with self.subTest(check), self.assertRaisesRegex(runtime_install.InstallError, check):
-                REPORT_CHECKS(report)
+                REPORT_CHECKS(report, APPLIANCE)
 
     def test_wayland_only_report_does_not_qualify(self):
         report = copy.deepcopy(PASSING)
         del report["headless"]
         with self.assertRaisesRegex(runtime_install.InstallError, "headless-devtools"):
-            REPORT_CHECKS(report)
+            REPORT_CHECKS(report, APPLIANCE)
 
 
 WORKSTATION_PASSING = {
@@ -113,8 +120,8 @@ class WorkstationReportTest(unittest.TestCase):
 HOST_PASSING = {
     "status": "complete",
     "scope": "headless",
-    "product": "helium",
-    "product_version": "0.20.3.1",
+    "product": "chromium",
+    "product_version": "156.0.8078.79",
     "chromium_version": "156.0.8078.79",
     "version": PASSING["version"],
     "headless": copy.deepcopy(PASSING["headless"]),
@@ -131,21 +138,21 @@ HOST_PASSING = {
 
 class HostHeadlessChecksTest(unittest.TestCase):
     def test_complete_host_headless_report_qualifies(self):
-        self.assertTrue(all(HOST_HEADLESS_CHECKS(HOST_PASSING, "0.20.3.1").values()))
+        self.assertTrue(all(HOST_HEADLESS_CHECKS(HOST_PASSING, "156.0.8078.79", APPLIANCE).values()))
 
     def test_host_headless_failures_block_qualification(self):
         cases = {
             "host-headless-sandbox-renderer": lambda report: report["headless"]["sandbox"]["renderers"][0].update(seccomp="0"),
             "host-headless-clean-exit": lambda report: report["headless"]["exit"].update(returncode=1),
-            "host-devtools-browser": lambda report: report["headless"]["version_info"].update(Browser="Helium/0.20.3.0"),
-            "host-executable-identity": lambda report: report.update(version="Chromium 156.0.8078.79"),
+            "host-devtools-browser": lambda report: report["headless"]["version_info"].update(Browser="Chrome/156.0.8078.78"),
+            "host-executable-identity": lambda report: report.update(version="Google Chrome 156.0.8078.79"),
             "host-headless-load": lambda report: report["headless_load"].update(sigsys_exits=1, crashes=1),
         }
         for check, damage in cases.items():
             report = copy.deepcopy(HOST_PASSING)
             damage(report)
             with self.subTest(check), self.assertRaisesRegex(runtime_install.InstallError, check):
-                HOST_HEADLESS_CHECKS(report, "0.20.3.1")
+                HOST_HEADLESS_CHECKS(report, "156.0.8078.79", APPLIANCE)
 
     def test_host_report_without_concurrent_load_does_not_qualify(self):
         for damage in (
@@ -156,17 +163,17 @@ class HostHeadlessChecksTest(unittest.TestCase):
             report = copy.deepcopy(HOST_PASSING)
             damage(report)
             with self.assertRaisesRegex(runtime_install.InstallError, "host-headless-load"):
-                HOST_HEADLESS_CHECKS(report, "0.20.3.1")
+                HOST_HEADLESS_CHECKS(report, "156.0.8078.79", APPLIANCE)
 
     def test_headed_report_is_not_a_host_headless_report(self):
         report = copy.deepcopy(HOST_PASSING)
         del report["scope"]
-        with self.assertRaisesRegex(runtime_install.InstallError, "not a complete Helium headless result"):
-            HOST_HEADLESS_CHECKS(report, "0.20.3.1")
+        with self.assertRaisesRegex(runtime_install.InstallError, "not a complete Chromium headless result"):
+            HOST_HEADLESS_CHECKS(report, "156.0.8078.79", APPLIANCE)
 
     def test_other_version_does_not_qualify(self):
         with self.assertRaisesRegex(runtime_install.InstallError, "does not match the archive"):
-            HOST_HEADLESS_CHECKS(HOST_PASSING, "0.20.3.2")
+            HOST_HEADLESS_CHECKS(HOST_PASSING, "156.0.8078.80", APPLIANCE)
 
 
 class ChromiumQualificationTest(unittest.TestCase):
@@ -177,7 +184,7 @@ class ChromiumQualificationTest(unittest.TestCase):
         version = json.loads((root_path / "config/inputs.lock").read_text())["chromium"]["version"]
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            archive = make_archive(root, version, product="chromium", acceptance_product="chromium")
+            archive = make_archive(root, version)
             report: dict[str, Any] = copy.deepcopy(PASSING)
             report.update(status="complete", product="chromium", product_version=version, version=f"Chromium {version}")
             report["version_info"]["Browser"] = f"Chrome/{version}"
@@ -283,8 +290,8 @@ class ChromiumInstallTest(unittest.TestCase):
     def test_chromium_extract_install_and_rollback(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            first = make_archive(root / "first", "156.0.8078.79", product="chromium", acceptance_product="chromium")
-            second = make_archive(root / "second", "156.0.8078.80", product="chromium", acceptance_product="chromium")
+            first = make_archive(root / "first", "156.0.8078.79")
+            second = make_archive(root / "second", "156.0.8078.80")
             destination = root / "extracted"
             installer = Path(__file__).resolve().parents[1] / "scripts/install-runtime.py"
             extract = subprocess.run([sys.executable, str(installer), "--archive", str(first), "--verify-extract", str(destination)], capture_output=True, text=True, check=False)
@@ -304,21 +311,17 @@ class ChromiumInstallTest(unittest.TestCase):
     def test_product_mismatches_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            archive = make_archive(root, product="chromium", acceptance_product="helium")
-            with self.assertRaisesRegex(INSTALL["InstallError"], "not helium"), INSTALL["verified_archive"](archive):
+            misnamed = make_archive(root)
+            renamed = misnamed.with_name(misnamed.name.replace("chromium-", "other-", 1))
+            misnamed.rename(renamed)
+            renamed.with_name(renamed.name + ".sha256").write_text(f"{file_digest(renamed)}  {renamed.name}\n")
+            misnamed.with_name(misnamed.name + ".acceptance.json").rename(renamed.with_name(renamed.name + ".acceptance.json"))
+            with self.assertRaisesRegex(INSTALL["InstallError"], "archive is not chromium"), INSTALL["verified_archive"](renamed):
                 pass
-            archive = make_archive(root / "manifest", product="helium", acceptance_product="helium")
-            sidecar = archive.with_name(archive.name + ".acceptance.json")
-            report = json.loads(sidecar.read_text())
-            report["product"] = "chromium"
-            sidecar.write_text(json.dumps(report))
-            renamed = archive.with_name(archive.name.replace("helium-", "chromium-", 1))
-            archive.rename(renamed)
-            archive.with_name(archive.name + ".sha256").rename(renamed.with_name(renamed.name + ".sha256"))
-            report["archive"] = renamed.name
-            renamed.with_name(renamed.name + ".acceptance.json").write_text(json.dumps(report))
-            with self.assertRaisesRegex(INSTALL["InstallError"], "manifest product"), INSTALL["verified_archive"](renamed):
+            foreign = make_archive(root / "manifest", product="other")
+            with self.assertRaisesRegex(INSTALL["InstallError"], "manifest product"), INSTALL["verified_archive"](foreign):
                 pass
+
 
 if __name__ == "__main__":
     unittest.main()

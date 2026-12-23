@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Vendor Helium's native adblock crates and filter lists from locked inputs, or regenerate their GN files.
+"""Vendor the native adblock crates and filter lists from locked inputs, or regenerate their GN files.
 
 `vendor` runs in prepare without network: it checks every crate against the workspace Cargo.lock, extracts
 it where gnrt's generated BUILD.gn files expect it, applies our `<name>-<version>.patch` for that crate if
 there is one, and unpacks the bundled filter lists. `generate` is a
 developer step for a changed crate set: it needs a working cargo and a gnrt binary, and its output is
-committed as config/patches/helium/adblock-rust-gn.patch.
+committed as config/patches/adblock-rust-gn.patch.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from script_support import JsonObject
 WORKSPACE_SOURCE = "components/helium_adblock/rs/crates"
 WORKSPACE = "third_party/rust/helium/chromium_crates_io"
 CHROMIUM_WORKSPACE = "third_party/rust/chromium_crates_io"
-FILTERS = "third_party/helium_filters"
+FILTERS = "third_party/adblock_filters"
 
 
 def epoch(version: str) -> str:

@@ -134,11 +134,11 @@ class FetchInputsTest(unittest.TestCase):
         notice_inputs = FETCH["notice_inputs"]
         names = {item["name"] for item in notice_inputs(ROOT, "chromium", "chromium-desktop-release")}
         self.assertLessEqual({"alsa-lib-1.2.15.3.tar.bz2", "nss-3.133.tar.gz"}, names)
-        for product, profile in (("chromium", "chromium-wayland-release"), ("chromium", "headless-release"), ("helium", "helium-wayland-release")):
+        for product, profile in (("chromium", "chromium-wayland-release"), ("chromium", "headless-release")):
             self.assertEqual(notice_inputs(ROOT, product, profile), [])
 
-    def test_only_arm64_helium_fetches_native_host_tools(self):
-        lock = json.loads((ROOT / "config/helium.inputs.lock").read_text(encoding="utf-8"))
+    def test_only_arm64_fetches_native_host_tools(self):
+        lock = json.loads((ROOT / "config/inputs.lock").read_text(encoding="utf-8"))
         arm64 = {item["name"]: item for item in LOCKED_INPUTS(lock, "arm64")}
         amd64 = {item["name"] for item in LOCKED_INPUTS(lock, "amd64")}
 
@@ -147,6 +147,6 @@ class FetchInputsTest(unittest.TestCase):
         self.assertEqual(set(arm64) - amd64, {"rust_toolchain", "typescript_native", "esbuild_native"})
 
     def test_architecture_inputs_reject_an_unlisted_architecture(self):
-        lock = json.loads((ROOT / "config/helium.inputs.lock").read_text(encoding="utf-8"))
+        lock = json.loads((ROOT / "config/inputs.lock").read_text(encoding="utf-8"))
         with self.assertRaisesRegex(RuntimeError, "no architecture inputs"):
             LOCKED_INPUTS(lock, "")

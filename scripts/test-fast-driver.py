@@ -46,7 +46,7 @@ def main() -> None:
                 "-s",
                 str(root / "tests"),
                 "-p",
-                "test_helium_*.py",
+                "test_desktop_*.py",
             ]
         )
     else:
@@ -56,19 +56,19 @@ def main() -> None:
         raise ScriptFailure("cannot resolve Chrome")
     output.mkdir(parents=True, exist_ok=True)
     output.chmod(0o777)
-    for name in ("test-fast.json", "fast-screenshot.png", "fast-compositor.png", "test-fast-helium.log"):
+    for name in ("test-fast.json", "fast-screenshot.png", "fast-compositor.png", "test-fast-browser.log"):
         (output / name).unlink(missing_ok=True)
     command = [
         "python3",
-        str(root / ("scripts/helium_test_fast.py" if desktop else "scripts/test-fast.py")),
-        "--helium" if product == "helium" else "--chrome",
+        str(root / ("scripts/desktop_test_fast.py" if desktop else "scripts/test-fast.py")),
+        "--chrome",
         chrome,
         "--fixtures",
         str(root / "tests/fixtures"),
         "--output",
         str(output),
     ]
-    if desktop and product == "chromium":
+    if desktop:
         command.extend(["--product", product, "--profile", profile, "--inputs-lock", str(root / desktop.inputs)])
     if os.geteuid() == 0 and shutil.which("su"):
         command = ["su", "chromium", "-s", "/bin/sh", "-c", "exec " + " ".join(subprocess.list2cmdline([item]) for item in command)]

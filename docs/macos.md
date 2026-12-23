@@ -163,61 +163,6 @@ and commit the result. The Rust nightly that `rustup` installs and the
 `depot_tools` commit are pinned in `config/macos.inputs.lock` only, because they
 are not digest-addressed downloads.
 
-## Build Helium
-
-The `macos-helium-release` profile uses the Chromium version and Helium core
-revision pinned by the Linux Helium package. Its separate input lock pins the
-official Chromium source archive and matching macOS platform series. The patch disposition
-is in `config/macos-helium.patch-disposition.json`. Native adblock
-(`enable_native_adblock`) is compiled in and its `helium.adblock.enabled`
-preference defaults to on; its filter lists and crates are the pinned
-`adblock_inputs` shared with the Linux lock.
-
-From Helium's own infrastructure the profile fetches only the two pinned
-source revisions (`imputnet/helium` and `imputnet/helium-macos`) and the
-pinned `imputnet/helium-filters` lists, plus the pinned uBlock Origin package
-that Helium's later patches build on. A local patch keeps that bundled uBlock
-from loading, so native adblock is the only blocker that runs. The profile
-leaves out Sparkle and the nonfree search-engine assets, and drops the upstream
-patches that exist only to integrate them; the disposition file lists each one
-with its reason. Branding icons are scaled
-with `/usr/bin/sips` instead of upstream's Pillow-based generator, so
-preparation needs no third-party Python packages.
-
-To stay comparable with the Linux package, the Helium profile is an official,
-PGO-optimized build with DCHECKs off (`is_official_build=true`,
-`dcheck_always_on=false`, `chrome_pgo_phase=2`). Its PGO profile is the pinned
-`mac-arm` profile that `chrome/build/mac-arm.pgo.txt` names; fetch places it
-under `chrome/build/pgo_profiles`. Like Linux it links with lld and ThinLTO
-(`use_lld=true`, `use_thin_lto=true`, `thin_lto_enable_optimizations=true`).
-The TAPI limitation noted for `macos-release` below does not apply to the
-Chromium 156.0.8078.79 toolchain (clang 24.0.0git, `86922d51`): its
-`ld64.lld` links ThinLTO objects against the Xcode 27.2 SDK, AppKit, Metal,
-ScreenCaptureKit and the other system frameworks Chromium uses.
-
-Set `CHROMIUM_WORK_ROOT` to a separate absolute directory under this checkout's
-`.work/`, and select `--profile macos-helium-release` for each phase. Fetch
-before running doctor: doctor checks the compiler in the fetched source. Run
-`prepare`, `configure`, `build`, `stage-runtime`, and `package` in order.
-Compiler cache selection uses `MACOS_COMPILER_CACHE=auto` by default.
-
-Shadowdriver's staged acceptance currently targets Chromium. For a Helium
-candidate, set `MACOS_SKIP_ACCEPTANCE=1` when packaging and independently
-verify the staged app. The resulting package is experimental and does not
-claim Shadowdriver acceptance.
-
-Launch the staged app with `--use-mock-keychain` when verifying it from a
-non-interactive shell. Without it, the first request that sends cookies waits
-for a Keychain prompt for "Helium Safe Storage" that nobody can answer, and
-every page load stalls. With a fresh profile, `--headless`, and
-`--use-mock-keychain`, the candidate built from this lock reports
-`Helium 0.20.3.1 (Chromium 156.0.8078.79)`. Its GPU, network, storage and
-renderer processes are all under Seatbelt (`sandbox_check`). No extension
-target is loaded, and `chrome://version` shows the Support row. An
-`ad.doubleclick.net` image on a loopback page fails with
-`ERR_BLOCKED_BY_CLIENT`, and loads when the profile's Preferences set
-`helium.adblock.enabled` to false.
-
 ## Native automation compatibility
 
 The macOS-only overlay is documented in

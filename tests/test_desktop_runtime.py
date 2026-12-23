@@ -1,4 +1,4 @@
-"""Runtime collection and ELF audit contracts for the Helium package."""
+"""Runtime collection and ELF audit contracts for the desktop packages."""
 
 import hashlib
 import json
@@ -18,11 +18,13 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
+import linux_product
 import linux_runtime
 
 STAGE = runpy.run_path(str(SCRIPTS / "stage-runtime.py"))
 PACKAGE = runpy.run_path(str(SCRIPTS / "package-runtime.py"))
 INSTALL = runpy.run_path(str(SCRIPTS / "runtime_install.py"))
+APPLIANCE = linux_product.desktop("chromium", linux_product.APPLIANCE_PROFILE)
 CC = os.environ.get("CC", "cc")
 GLIBC_ROOT = Path("/opt/chromium-glibc/lib")
 HOST_LINUX_ARCH = platform.machine()
@@ -110,16 +112,16 @@ def write_stage_inputs(root: Path) -> tuple[Path, Path, Path]:
     out.mkdir()
     (source / "chrome/app/theme/chromium/linux").mkdir(parents=True)
     (source / "chrome/app/theme/chromium/linux/product_logo_256.png").write_bytes(b"icon")
-    (out / "helium").write_bytes(b"browser")
-    for name in ("helium_crashpad_handler", "chrome_sandbox", "libEGL.so", "libGLESv2.so"):
+    (out / "chrome").write_bytes(b"browser")
+    for name in ("chrome_crashpad_handler", "chrome_sandbox", "libEGL.so", "libGLESv2.so"):
         (out / name).write_bytes(name.encode())
     for name in ("chrome_100_percent.pak", "chrome_200_percent.pak", "resources.pak", "icudtl.dat", "v8_context_snapshot.bin"):
         (out / name).write_bytes(name.encode())
     (out / "locales").mkdir()
     for name in ("en-US.pak", "de.pak"):
         (out / "locales" / name).write_bytes(name.encode())
-    runtime_deps = out / "helium.runtime_deps"
-    runtime_deps.write_text("helium\nlocales/en-US.pak\nlocales/de.pak\n", encoding="utf-8")
+    runtime_deps = out / "chrome.runtime_deps"
+    runtime_deps.write_text("chrome\nlocales/en-US.pak\nlocales/de.pak\n", encoding="utf-8")
     return out, source, runtime_deps
 
 
@@ -129,29 +131,27 @@ def file_digest(path: Path) -> str:
 
 def make_archive(
     root: Path,
-    version: str = "0.20.3.1",
+    version: str = "156.0.8078.79",
     *,
-    product: str = "helium",
+    product: str = "chromium",
     manifest_schema: int = 1,
     include_manifest: bool = True,
-    acceptance_product: str = "helium",
+    acceptance_product: str = "chromium",
     corrupt_file: bool = False,
     extra: dict[str, bytes] | None = None,
     symlink: str | None = None,
 ) -> Path:
-    desktop_name = "chromium" if product == "chromium" else "helium"
-    executable = "chrome" if desktop_name == "chromium" else "helium"
-    launcher = "chromium" if desktop_name == "chromium" else "helium-wrapper"
+    executable = "chrome"
+    launcher = "chromium"
     arch_name = {"amd64": "x86_64", "arm64": "aarch64"}.get(HOST_ARCH, HOST_LINUX_ARCH)
-    revision = "-r1" if desktop_name == "chromium" else ""
-    root_name = f"{desktop_name}-{version}{revision}-linux-{arch_name}-musl"
+    root_name = f"chromium-{version}-r1-linux-{arch_name}-musl"
     payload = root / root_name
     payload.mkdir(parents=True)
     (payload / executable).write_bytes(b"#!/bin/sh\nexit 0\n")
     (payload / executable).chmod(0o755)
-    (payload / launcher).write_text("#!/bin/sh\nprintf 'Helium 0.20.3.1\\n'\n", encoding="utf-8")
+    (payload / launcher).write_text("#!/bin/sh\nprintf 'Chromium 156.0.8078.79\\n'\n", encoding="utf-8")
     (payload / launcher).chmod(0o755)
-    (payload / "helium.desktop").write_text("[Desktop Entry]\nName=Helium\n", encoding="utf-8")
+    (payload / "chromium.desktop").write_text("[Desktop Entry]\nName=Chromium\n", encoding="utf-8")
     for name, content in (extra or {}).items():
         target = payload / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -214,9 +214,9 @@ def require_musl(program: Path, root: Path) -> None:
 
 
 def make_elf_archive(root: Path, revision: int = 6) -> Path:
-    version = "0.20.3.1"
+    version = "156.0.8078.79"
     arch_name = {"amd64": "x86_64", "arm64": "aarch64"}.get(HOST_ARCH, HOST_LINUX_ARCH)
-    root_name = f"helium-{version}-r{revision}-linux-{arch_name}-musl"
+    root_name = f"chromium-{version}-r{revision}-linux-{arch_name}-musl"
     payload = root / root_name
     lib = payload / "lib"
     lib.mkdir(parents=True)
@@ -229,7 +229,7 @@ def make_elf_archive(root: Path, revision: int = 6) -> Path:
     )
     program = compile_program(
         payload,
-        "helium",
+        "chrome",
         "int a_call(void); int main(void){return a_call()==42 ? 0 : 1;}\n",
         [f"-L{lib}", "-Wl,--no-as-needed", "-l:liba.so"],
     )
@@ -237,10 +237,10 @@ def make_elf_archive(root: Path, revision: int = 6) -> Path:
     sandbox = compile_program(payload, "chrome_sandbox", "int main(void){return 0;}\n")
     sandbox.chmod(0o4755)
     (payload / "resources.pak").write_bytes(b"pak data\n")
-    (payload / "helium.desktop").write_text("[Desktop Entry]\nName=Helium\n", encoding="utf-8")
-    launcher = payload / "helium-wrapper"
+    (payload / "chromium.desktop").write_text("[Desktop Entry]\nName=Chromium\n", encoding="utf-8")
+    launcher = payload / "chromium"
     launcher.write_text(
-        '#!/bin/sh\nLD_LIBRARY_PATH="$root/lib"\nexec "$root/helium" "$@"\n',
+        '#!/bin/sh\nLD_LIBRARY_PATH="$root/lib"\nexec "$root/chrome" "$@"\n',
         encoding="utf-8",
     )
     launcher.chmod(0o755)
@@ -257,12 +257,12 @@ def make_elf_archive(root: Path, revision: int = 6) -> Path:
     manifest = {
         "schema": 1,
         "status": "complete",
-        "product": "helium",
+        "product": "chromium",
         "product_version": version,
         "architecture": HOST_ARCH,
-        "launcher": "helium-wrapper",
-        "executable": "helium",
-        "stage": "/work/stage/helium-wayland-release",
+        "launcher": "chromium",
+        "executable": "chrome",
+        "stage": "/work/stage/chromium-wayland-release",
         "host_requirements": ["libc.musl-x86_64.so.1"],
         "bundled_libraries": ["liba.so", "libb.so"],
         "files": files,
@@ -282,19 +282,19 @@ def fake_home(root: Path) -> tuple[Path, Path, Path]:
     home = root / "home"
     (home / ".local/opt").mkdir(parents=True)
     (home / ".local/bin").mkdir(parents=True)
-    return home, home / ".local/opt/helium-wayland-release", home / ".local/bin"
+    return home, home / ".local/opt/chromium-wayland-release", home / ".local/bin"
 
 
 class RuntimeCollectionTests(unittest.TestCase):
-    def test_all_locales_required_entries_and_metadata_are_collected(self):
+    def test_required_entries_and_metadata_are_collected_with_one_locale(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             out, source, runtime_deps = write_stage_inputs(root)
-            files, generated, omitted = STAGE["collect_helium_files"](out / "helium", runtime_deps, source)
+            files, generated, omitted = STAGE["collect_desktop_files"](out / "chrome", runtime_deps, source, APPLIANCE)
         self.assertEqual(files[Path("locales/en-US.pak")], out / "locales/en-US.pak")
-        self.assertIn(Path("locales/de.pak"), files)
-        self.assertIn(Path("helium.png"), files)
-        self.assertIn(Path("helium.desktop"), generated)
+        self.assertNotIn(Path("locales/de.pak"), files)
+        self.assertIn(Path("chromium.png"), files)
+        self.assertIn(Path("chromium.desktop"), generated)
         reasons = {entry["path"]: entry["reason"] for entry in omitted}
         self.assertIn("chromedriver", reasons)
         self.assertIn("libqt6_shim.so", reasons)
@@ -313,7 +313,7 @@ class RuntimeCollectionTests(unittest.TestCase):
             out, source, runtime_deps = write_stage_inputs(root)
             runtime_deps.unlink()
             with self.assertRaisesRegex(linux_runtime.RuntimeAuditError, "runtime dependency list"):
-                STAGE["collect_helium_files"](out / "helium", runtime_deps, source)
+                STAGE["collect_desktop_files"](out / "chrome", runtime_deps, source, APPLIANCE)
 
     def test_absolute_and_traversal_runtime_paths_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -332,7 +332,7 @@ class RuntimeCollectionTests(unittest.TestCase):
             (out / "linked").symlink_to(outside)
             runtime_deps.write_text("linked\n", encoding="utf-8")
             with self.assertRaisesRegex(linux_runtime.RuntimeAuditError, "escapes"):
-                STAGE["collect_helium_files"](out / "helium", runtime_deps, source)
+                STAGE["collect_desktop_files"](out / "chrome", runtime_deps, source, APPLIANCE)
 
     def test_conflicting_destination_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -646,13 +646,12 @@ class ElfAuditTests(unittest.TestCase):
 
 class PackageTests(unittest.TestCase):
     def test_archive_name_and_launcher_contract(self):
-        self.assertEqual(PACKAGE["archive_name"]("0.20.3.1", 2), "helium-0.20.3.1-r2-linux-x86_64-musl")
-        self.assertEqual(PACKAGE["archive_name"]("0.20.3.1", 2, "arm64"), "helium-0.20.3.1-r2-linux-aarch64-musl")
-        self.assertEqual(PACKAGE["archive_name"]("156.0.8078.79", 1, "arm64", "chromium"), "chromium-156.0.8078.79-r1-linux-aarch64-musl")
-        launcher = PACKAGE["HELIUM_LAUNCHER"]
-        self.assertIn('exec "$root/helium" "$@"', launcher)
+        self.assertEqual(PACKAGE["archive_name"]("156.0.8078.79", 2), "chromium-156.0.8078.79-r2-linux-x86_64-musl")
+        self.assertEqual(PACKAGE["archive_name"]("156.0.8078.79", 2, "arm64"), "chromium-156.0.8078.79-r2-linux-aarch64-musl")
+        self.assertEqual(PACKAGE["archive_name"]("156.0.8078.79", 3, "amd64", "chromium-desktop"), "chromium-desktop-156.0.8078.79-r3-linux-x86_64-musl")
+        launcher = PACKAGE["LAUNCHER"]
+        self.assertIn('exec "$root/chrome" "$@"', launcher)
         self.assertNotIn("LD_LIBRARY_PATH", launcher)
-        self.assertNotIn("LD_LIBRARY_PATH", PACKAGE["LAUNCHER"])
         self.assertIn('FONTCONFIG_FILE="$root/fontconfig/fonts.conf"', launcher)
         self.assertIn('GBM_BACKENDS_PATH="$root/lib/gbm"', launcher)
         self.assertIn("export FONTCONFIG_FILE FONTCONFIG_PATH GBM_BACKENDS_PATH", launcher)
@@ -681,11 +680,11 @@ class PackageTests(unittest.TestCase):
             second = PACKAGE["repack_archive"](source, root / "second", root / "artifacts2", 7)
             self.assertEqual(first.read_bytes(), second.read_bytes())
             package = root / "first"
-            self.assertEqual(linux_runtime.inspect_elf(package / "helium", package).runpath, ("$ORIGIN/lib",))
+            self.assertEqual(linux_runtime.inspect_elf(package / "chrome", package).runpath, ("$ORIGIN/lib",))
             self.assertEqual(linux_runtime.inspect_elf(package / "lib/liba.so", package).runpath, ("$ORIGIN",))
             self.assertEqual(linux_runtime.inspect_elf(package / "lib/libb.so", package).runpath, ("$ORIGIN",))
             self.assertEqual((package / "chrome_sandbox").stat().st_mode & 0o7777, 0o4755)
-            self.assertNotIn("LD_LIBRARY_PATH", (package / "helium-wrapper").read_text(encoding="utf-8"))
+            self.assertNotIn("LD_LIBRARY_PATH", (package / "chromium").read_text(encoding="utf-8"))
             manifest = json.loads((package / "package-manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["audit"]["status"], "complete")
             entries = {entry["path"]: entry for entry in manifest["files"]}
@@ -694,10 +693,10 @@ class PackageTests(unittest.TestCase):
                 self.assertEqual(oct((package / relative).stat().st_mode & 0o7777), entry["mode"])
             self.assertNotIn("package-manifest.json", entries)
             self.assertIn("lib/liba.so", entries)
-            self.assertIn("helium-wrapper", entries)
+            self.assertIn("chromium", entries)
             self.assertIn("resources.pak", entries)
             result = subprocess.run(
-                [str(package / "helium")],
+                [str(package / "chrome")],
                 env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")},
                 capture_output=True,
                 text=True,
@@ -709,7 +708,7 @@ class PackageTests(unittest.TestCase):
                 archive.with_name(archive.name + ".sha256").read_text(encoding="utf-8"),
                 f"{file_digest(archive)}  {archive.name}\n",
             )
-            self.assertEqual(archive.name, f"helium-0.20.3.1-r7-linux-{'x86_64' if HOST_ARCH == 'amd64' else 'aarch64'}-musl.tar.xz")
+            self.assertEqual(archive.name, f"chromium-156.0.8078.79-r7-linux-{'x86_64' if HOST_ARCH == 'amd64' else 'aarch64'}-musl.tar.xz")
 
     def test_repack_adds_a_gbm_backend_that_needs_only_the_bundle(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -750,8 +749,8 @@ class InstallTests(unittest.TestCase):
             archive = make_archive(root)
             destination = root / "extracted"
             INSTALL["verify_extract"](archive, destination)
-            self.assertTrue((destination / "helium").is_file())
-            self.assertTrue((destination / "helium-wrapper").is_file())
+            self.assertTrue((destination / "chrome").is_file())
+            self.assertTrue((destination / "chromium").is_file())
             self.assertFalse((destination / "package-manifest.json").is_dir())
 
     def test_first_install_and_identical_rerun_keep_one_slot(self):
@@ -760,8 +759,8 @@ class InstallTests(unittest.TestCase):
             archive = make_archive(root)
             home, prefix, bin_dir = fake_home(root)
             INSTALL["install"](archive, prefix, bin_dir, home, None)
-            self.assertTrue((prefix / "helium-wrapper").is_file())
-            self.assertEqual((bin_dir / "helium").resolve(), (prefix / "helium-wrapper").resolve())
+            self.assertTrue((prefix / "chromium").is_file())
+            self.assertEqual((bin_dir / "chromium").resolve(), (prefix / "chromium").resolve())
             first_slot = prefix.resolve()
             INSTALL["install"](archive, prefix, bin_dir, home, None)
             self.assertEqual(prefix.resolve(), first_slot)
@@ -770,8 +769,8 @@ class InstallTests(unittest.TestCase):
     def test_upgrade_and_rollback_switch_owned_slots(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            first = make_archive(root / "first", "0.20.3.1")
-            second = make_archive(root / "second", "0.20.3.2")
+            first = make_archive(root / "first", "156.0.8078.79")
+            second = make_archive(root / "second", "156.0.8078.80")
             home, prefix, bin_dir = fake_home(root)
             INSTALL["install"](first, prefix, bin_dir, home, None)
             old_slot = prefix.resolve()
@@ -791,14 +790,14 @@ class InstallTests(unittest.TestCase):
             with self.assertRaisesRegex(INSTALL["InstallError"], "checksum"):
                 INSTALL["install"](archive, prefix, bin_dir, home, None)
             self.assertFalse(prefix.exists())
-            self.assertFalse((bin_dir / "helium").exists())
+            self.assertFalse((bin_dir / "chromium").exists())
 
     def test_missing_manifest_and_wrong_product_are_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             with self.assertRaisesRegex(INSTALL["InstallError"], "manifest"), INSTALL["verified_archive"](make_archive(root / "missing", include_manifest=False)):
                 pass
-            with self.assertRaisesRegex(INSTALL["InstallError"], "not helium"), INSTALL["verified_archive"](make_archive(root / "wrong", acceptance_product="chromium")):
+            with self.assertRaisesRegex(INSTALL["InstallError"], "unsupported desktop product"), INSTALL["verified_archive"](make_archive(root / "wrong", acceptance_product="helium")):
                 pass
 
     def test_unsupported_schema_and_digest_mismatch_are_rejected(self):
@@ -824,7 +823,7 @@ class InstallTests(unittest.TestCase):
             with self.assertRaisesRegex(INSTALL["InstallError"], "not a managed symlink"):
                 INSTALL["install"](archive, prefix, bin_dir, home, None)
             prefix.rmdir()
-            (bin_dir / "helium").write_text("foreign", encoding="utf-8")
+            (bin_dir / "chromium").write_text("foreign", encoding="utf-8")
             with self.assertRaisesRegex(INSTALL["InstallError"], "launcher exists"):
                 INSTALL["install"](archive, prefix, bin_dir, home, None)
 
@@ -848,18 +847,18 @@ class InstallTests(unittest.TestCase):
     def test_failed_final_probe_restores_the_previous_launcher(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            first = make_archive(root / "first", "0.20.3.1")
-            second = make_archive(root / "second", "0.20.3.2")
+            first = make_archive(root / "first", "156.0.8078.79")
+            second = make_archive(root / "second", "156.0.8078.80")
             home, prefix, bin_dir = fake_home(root)
             INSTALL["install"](first, prefix, bin_dir, home, None)
             old = prefix.resolve()
             probe = root / "probe"
-            probe.write_text("#!/bin/sh\ncase \"$1\" in */bin/helium) exit 1;; esac\nexit 0\n", encoding="utf-8")
+            probe.write_text("#!/bin/sh\ncase \"$1\" in */bin/chromium) exit 1;; esac\nexit 0\n", encoding="utf-8")
             probe.chmod(0o755)
             with self.assertRaisesRegex(INSTALL["InstallError"], "probe failed"):
                 INSTALL["install"](second, prefix, bin_dir, home, probe)
             self.assertEqual(prefix.resolve(), old)
-            self.assertEqual((bin_dir / "helium").resolve(), (old / "helium-wrapper").resolve())
+            self.assertEqual((bin_dir / "chromium").resolve(), (old / "chromium").resolve())
             self.assertFalse((Path(str(prefix) + ".previous")).exists())
 
     def test_rollback_without_previous_slot_fails_without_changes(self):

@@ -1,13 +1,13 @@
 # Linux musl builds
 
-The Linux backend builds headless Chromium and the Helium desktop browser in
-an Alpine container on the native host architecture (amd64, or arm64 for
-Helium). Headless Chromium remains amd64-only; Helium also builds for
-linux/arm64. Chromium source and Ninja output use Docker named volumes.
-The `image` and `fetch` phases acquire inputs. Later browser build phases run
-offline.
+The Linux backend builds headless Chromium and two Chromium desktops in an
+Alpine container on the native host architecture. Headless Chromium and
+`chromium-desktop-release` are amd64-only; `chromium-wayland-release` builds
+for linux/amd64 and linux/arm64. Chromium source and Ninja output use Docker
+named volumes. The `image` and `fetch` phases acquire inputs. Later browser
+build phases run offline.
 
-`image --jobs N` limits parallel compilation of Helium's pure arm64 runtime
+`image --jobs N` limits parallel compilation of the pure arm64 runtime
 libraries. Without `--jobs`, that image stage uses the container's CPU count.
 
 ## Inputs and profiles
@@ -24,7 +24,8 @@ runtime exception.
 
 ### Builder packages
 
-The AMD64 Chromium lock and the ARM64 and AMD64 Helium locks record
+`config/packages.amd64.lock` (headless) and
+`config/packages.wayland.{amd64,arm64}.lock` (both desktops) record
 the dependency closures for their digest-pinned Alpine 3.24.2 images.
 Each lock includes the URL, byte count, and hashes for the exact APKs
 needed beyond its base image.
@@ -73,12 +74,12 @@ target-scoped compiler and link commands; its separate oracle is described in
 [Gate F oracle](gate-f-oracle.md). Linux GN uses `/usr/bin/ccache` for compile
 commands and does not wrap link commands.
 
-### Helium Rust toolchain
+### Desktop Rust toolchain
 
-Helium uses Chromium's pinned Rust 1.100 toolchain and Crubit instead of the
+The desktops use Chromium's pinned Rust 1.100 toolchain and Crubit instead of the
 Alpine Rust packages. The target standard library and Crubit bindings are
 compiled in-tree for the musl target. Alpine Rust, Cargo, rust-src, and
-rustfmt are not part of the Helium package world. The toolchain must sit at
+rustfmt are not part of the desktop package world. The toolchain must sit at
 `third_party/rust-toolchain`: Chromium disables Crubit, which Blink's fonts
 need, when `rust_sysroot_absolute` points elsewhere.
 
@@ -92,7 +93,7 @@ Chromium's host standard library copy expects that crate. The archive also
 carries a native `clang-format` from the same LLVM release, which Crubit runs on
 the headers it generates. rustc, clang, and
 lld then share LLVM 23.1.5. The resulting archive is the `rust_toolchain` entry
-under `architecture_inputs.arm64` in `config/helium.inputs.lock`. `fetch`
+under `architecture_inputs.arm64` in `config/inputs.lock`. `fetch`
 verifies its size and SHA-512 like any other input. `prepare` checks that
 `tools/rust/update_rust.py` pins the same Rust revision and that the archive's
 `VERSION` matches the toolchain Chromium pins. It then replaces
@@ -126,10 +127,10 @@ They link against the Debian runtime copied into the amd64 image through
 `/opt/chromium-glibc` and `scripts/rust-host-linker`. The browser and every
 shipped shared object target musl on both architectures.
 
-The Helium Wayland fixture owns a headless Sway session with the pixman
+The desktop Wayland fixture owns a headless Sway session with the pixman
 renderer. On amd64 the browser renders with Mesa llvmpipe; on arm64 it uses
 Chromium's in-tree ANGLE/SwiftShader, so the reported WebGL vendor and renderer
-are SwiftShader's. `scripts/helium_wayland.py --check-fixture` proves output,
+are SwiftShader's. `scripts/desktop_wayland.py --check-fixture` proves output,
 clipboard, and screenshot ownership without a GPU device, XWayland, or the host
 session.
 
@@ -148,11 +149,29 @@ The `chromium-wayland-release` desktop profile produces a
 `chromium-<version>-r<revision>-linux-<arch>-musl.tar.xz` archive. Qualify it
 with `scripts/qualify-package.py` using its Chromium browser report; a host
 headless report can be supplied with `--host-headless-report` after running
-`helium_test_fast.py --product chromium --headless-only`. Archive installation
+`desktop_test_fast.py --headless-only`. Archive installation
 verifies the acceptance and manifest identities, installs under
 `~/.local/opt/chromium-wayland-release`, and links `~/.local/bin/chromium`.
 Use `./chromium-build --product chromium --profile chromium-wayland-release install`
 to install the qualified builder archive or pass `--archive` for a local one.
+
+The product is called Hydrogen in prose. Its id stays `chromium`, its
+executable stays `chrome`, and it keeps Chromium's branding. It is upstream
+Chromium with the ungoogled-chromium series, which removes background Google
+services, field trials, and component and variations fetches, and the local
+patches in `config/patches/`.
+
+### Appliance profile
+
+`chromium-wayland-release` is the browser of bctl's guests. It builds without
+printing (which also removes `Page.printToPDF`), the PDF viewer, ALSA, VA-API,
+the Screen AI service, background mode, native notifications and the DevTools
+frontend; raw CDP is unaffected. Packaging keeps only the en-US UI locale.
+Spellcheck is derived from `use_blink` and cannot be removed through GN, and
+`optimize_webui` stays off until its minifier toolchain is qualified on arm64
+musl. VA-API returns with one GN flag if a guest ever exposes a hardware video
+decoder. GPU acceleration in the guest would come through virtio-gpu, not
+VA-API.
 
 ### Workstation profile
 
@@ -178,7 +197,7 @@ The prebuilt ad-block engine is `resources/helium_adblock/engine`, 16 MB, in
 the format of a profile's own cached engine. The browser uses it only if its
 engine version, its format version, the fingerprint of the enabled lists and
 the SHA-256 of its bytes all match; otherwise it parses the lists and caches
-the result in the profile. `helium_test_fast.py` runs a packaged browser with
+the result in the profile. `desktop_test_fast.py` runs a packaged browser with
 a damaged and a stale engine to check that. Turning a list on or off changes
 the fingerprint, so that profile compiles its own engine.
 
@@ -191,6 +210,14 @@ that no longer states its recorded licence. One excluded list, Peter Lowe's,
 is on by default upstream. It is in hosts-file format, which the engine
 ignores, so leaving it out does not change what is blocked. The appliance profile does not
 apply this policy and still carries every list in the bundle.
+
+Three things stay off until someone needs them:
+
+| Feature | Library cost |
+| --- | --- |
+| VA-API decode | `libva` and `libva-drm` (208 KB) and `libdrm` (88 KB), plus a driver on the host |
+| Printing | None for print to PDF. Printing to CUPS adds `libcups` and 12 libraries it needs, mainly GnuTLS and libunistring (7.8 MB) |
+| Native notifications | `libdbus` (297 KB), a session bus and a notification daemon |
 
 #### Licences and source
 
@@ -314,141 +341,98 @@ then explicitly selects the setuid path for the second launch. It checks the
 reported sandbox layers and live renderer isolation in both runs. The usual
 browser qualification and acceptance receipt still apply.
 
-## Helium desktop package
+## Desktop package mechanics
 
-The Helium product is a Linux musl desktop build (amd64 and arm64). The image, source
-inputs, package world, patch inventory, and executable name come from
-`config/helium.inputs.lock`; the only supported profile is
-`helium-wayland-release`. Browser acceptance uses the Linux CDP and Sway
-harness; Shadowdriver remains macOS-only. The package ships no glibc, gcompat,
-static browser, or sandbox bypass, and needs no X server, session bus, or
-hardware GPU; VA-API is optional at runtime.
+Both desktops share the staging, packaging, qualification and installation
+described here. The packages ship no glibc, gcompat, static browser or sandbox
+bypass, and need no X server, session bus or hardware GPU.
 
 On arm64 the staged `lib/` directory contains only Chromium's own libraries
-plus pure-musl builds of SQLite 3.53.4, expat 2.10.0, xkbcommon 1.13.1, zlib
-1.4, libffi 3.5.2 (static PIC), NSS 3.133, and NSPR 4.38.2. The pinned sources and their sizes and SHA-512 digests
-are `runtime_sources.arm64` in the lock; the image builds them in a separate
-builder stage with the image's llvm-prebuilt-musl clang and installs the shared
-objects in `/usr/lib`, where `stage-runtime` reads them. FFmpeg, ANGLE, and
-SwiftShader are Chromium's in-tree builds. Mesa, the GCC-built Alpine
-libraries, libstdc++, and libgcc_s are not staged. The arm64 profile disables
-glib, gio, atk, udev, system libffi, system minigbm, and VA-API, and enables
-ANGLE/SwiftShader. udev-based device hotplug and media capture are therefore
-not compiled in on arm64.
+plus pure-musl builds of SQLite, expat, xkbcommon, zlib, libffi (static PIC),
+NSS and NSPR. Their pinned sources are `runtime_sources.arm64` in
+`config/inputs.lock`; the image builds them in a separate builder stage with
+the image's llvm-prebuilt-musl clang and installs the shared objects in
+`/usr/lib`, where `stage-runtime` reads them. FFmpeg, ANGLE and SwiftShader
+are Chromium's in-tree builds. Mesa, the GCC-built Alpine libraries, libstdc++
+and libgcc_s are not staged. The arm64 build disables glib, gio, udev,
+system libffi and system minigbm, and enables ANGLE/SwiftShader, so udev-based
+device hotplug is not compiled in.
 
-The profile compiles in the Wayland and headless Ozone backends. Wayland stays
+The desktops compile in the Wayland and headless Ozone backends. Wayland is
 the default; `--headless=new` or `--ozone-platform=headless` runs the browser
 with no display server and the normal Linux sandbox. `test-fast` and
 `test-staged` run that headless path first, with no `WAYLAND_DISPLAY` or
 `DISPLAY`, and then the Wayland path. The headless run needs unprivileged user
-namespaces and proves the `DevTools listening on ws://` line, the same
-`/json/version` product as the headed browser (`Helium/<Helium version>`;
-`helium-devtools-product.patch` sets it for `/json/version` and
-`Browser.getVersion`, while the web User-Agent stays Chrome's), a CDP evaluation on a page served over loopback
-HTTP, renderers with `NoNewPrivs: 1`, `Seccomp: 2`, and their own PID namespace,
-and a `Browser.close` that exits 0 with no processes left.
-`qualify-package.py` requires all of those checks.
+namespaces. [Desktop acceptance](desktop-acceptance.md) lists the checks.
 
-The build ships no Helium onboarding component and no first-run setup. The
-input lock carries no onboarding payload, `prepare` unpacks only the search
-engine data and uBlock components, and `helium-remove-onboarding.patch` drops
-the `chrome://setup` page and its startup redirect.
-
-Autoupdates are fully off: `helium-disable-autoupdates.patch` forces the
-Helium services browser/component update gates off, defaults the browser-updates
-preference off, removes its settings toggle, and stops the component updater
-(`CheckForUpdates` returns early; component and background-downloader switches
-are off, with `UpdateUrl` already empty). Extension updates (uBlock and
-extensions) still run. On Linux, browser updates stay with the distro package
-manager.
-
-The profile uses an official-style optimized build:
-`is_official_build=true`, `dcheck_always_on=false`, `chrome_pgo_phase=2`,
-`use_thin_lto=true`, and `thin_lto_enable_optimizations=true`. Chromium's
-bundled Linux PGO profile is selected from `chrome/build/pgo_profiles` through
-`chrome/build/linux.pgo.txt`, so PGO needs no network fetch. The profile
-enables VA-API video decode, disables D-Bus and GTK, and omits the DevTools
-frontend resources while retaining raw CDP. `helium-no-devtools-frontend.patch`
-and `helium-no-dbus.patch` carry those exclusions. The frontend is omitted
-permanently, in the Hydrogen appliance too (`desktop-no-devtools-frontend.patch`); `TODO.md`
-tracks completing the non-D-Bus fallbacks. With `use_dbus=false` and
-`use_gtk=false`, the packaged browser does not require a session bus or GTK:
-native file choosers, GTK theming, and native dialogs are gone, and uploads
-go through the web content or CDP. Native notifications are
-disabled and external URI or file-manager launch falls back to `xdg-open` and
-`xdg-email`. Accessibility is disabled by default; `TODO.md`
-tracks restoring it without requiring a session bus.
-
-The amd64 profile compiles VA-API decode in, but the GPU driver stays
-host-provided: the browser loads the host's musl `libva` and Intel driver at
-runtime. On Intel Broadwell, `libva-intel-driver` provides H.264 and VP8 decode
-through Mesa's iris OpenGL driver. VP9 and HEVC fall back to software, as does
-the whole path when no VA-API device is present. The arm64 profile sets
-`use_vaapi=false`; decode there is software or bundled FFmpeg.
+The build is optimized like an official one: `is_official_build=true`,
+`dcheck_always_on=false`, `chrome_pgo_phase=2`, `use_thin_lto=true` and
+`thin_lto_enable_optimizations=true`. Chromium's bundled Linux PGO profile is
+selected from `chrome/build/pgo_profiles` through `chrome/build/linux.pgo.txt`,
+so PGO needs no network fetch. With `use_dbus=false` and `use_gtk=false`,
+native file choosers, GTK theming, native dialogs and native notifications are
+gone, and external URI or file-manager launch falls back to `xdg-open` and
+`xdg-email`.
 
 ```sh
-./chromium-build --product helium --profile helium-wayland-release image
-./chromium-build --product helium --profile helium-wayland-release fetch
-./chromium-build --product helium --profile helium-wayland-release prepare
-./chromium-build --product helium --profile helium-wayland-release poc
-./chromium-build --product helium --profile helium-wayland-release build
-./chromium-build --product helium --profile helium-wayland-release test-fast
-./chromium-build --product helium --profile helium-wayland-release build-target chrome_sandbox --jobs 32
-./chromium-build --product helium --profile helium-wayland-release stage-runtime
-./chromium-build --product helium --profile helium-wayland-release test-staged
-./chromium-build --product helium --profile helium-wayland-release package
+./chromium-build --profile chromium-wayland-release image
+./chromium-build --profile chromium-wayland-release fetch
+./chromium-build --profile chromium-wayland-release prepare
+./chromium-build --profile chromium-wayland-release poc
+./chromium-build --profile chromium-wayland-release build
+./chromium-build --profile chromium-wayland-release test-fast
+./chromium-build --profile chromium-wayland-release static-helpers
+./chromium-build --profile chromium-wayland-release stage-runtime
+./chromium-build --profile chromium-wayland-release test-staged
+./chromium-build --profile chromium-wayland-release package
 ```
 
-`//chrome:chrome` does not build the `chrome_sandbox` data dependency, so
-`build-target chrome_sandbox` must run before staging. On amd64 `stage-runtime`
-also closes the system FFmpeg libraries; their `libstdc++.so.6` and
-`libgcc_s.so.1` dependencies are allowed only below the FFmpeg roots, matching
-the builder policy's scoped exception. The arm64 stage has no such closure.
+`//chrome:chrome` does not build the `chrome_sandbox` data dependency. On
+amd64, `static-helpers` must run before staging; on arm64, run
+`build-target chrome_sandbox` instead.
 
 `stage-runtime` takes the `//chrome:chrome` runtime dependency list from GN,
-adds the upstream desktop packaging inputs, all generated locale packs and V8
-startup data, and closes the system libraries the browser still needs. On amd64
-it seeds the Mesa, Wayland, and NSS libraries and closes the system FFmpeg
-libraries; their `libstdc++.so.6` and `libgcc_s.so.1` dependencies are allowed
-only below the FFmpeg roots. On arm64 it seeds only the pure NSS modules;
-bundled FFmpeg, ANGLE, and SwiftShader come from the Chromium output. VA-API is
-loaded from the host on amd64 and is not part of the staged closure. Staging
-and packaging use the Alpine `patchelf` package pinned in the builder's package
-lock to set
-`DT_RUNPATH` before either manifest is written: `$ORIGIN/lib` on each
-executable at the bundle root and on root-level shared objects that need bundled
-libraries, and `$ORIGIN` on every ELF under `lib/`. The audit recursively rejects
-glibc and absolute build RPATHs, requires each ELF to carry exactly its expected
-`$ORIGIN` value, and resolves every non-musl `DT_NEEDED` through those paths as
-if `LD_LIBRARY_PATH` were unset; it keeps the graphics/NSS closure separate from
-the browser's direct dependencies. The Helium profile uses Torque's instance-type generation
-because Chromium's prebuilt `llvm-libclang` is a glibc binary in this musl
-builder; `v8_use_metagen_instance_types=false` selects the supported path.
+adds the upstream desktop packaging inputs, the en-US locale pack and V8
+startup data, and closes the system libraries the browser still needs. On
+arm64 it seeds only the pure NSS modules. Staging and packaging use the Alpine
+`patchelf` package pinned in the builder's package lock to set `DT_RUNPATH`
+before either manifest is written: `$ORIGIN/lib` on each executable at the
+bundle root and on root-level shared objects that need bundled libraries, and
+`$ORIGIN` on every ELF under `lib/`. The audit rejects glibc and absolute build
+RPATHs, requires each ELF to carry exactly its expected `$ORIGIN` value, and
+resolves every non-musl `DT_NEEDED` through those paths as if
+`LD_LIBRARY_PATH` were unset. Chromium's prebuilt `llvm-libclang` is a glibc
+binary, so `v8_use_metagen_instance_types=false` selects Torque's
+instance-type generation.
 
 `package` writes the relocatable bundle at `/work/package/<profile>` and the
-candidate archive at `/work/artifacts/helium-0.20.3.1-r<revision>-linux-<arch>-musl.tar.xz`
-with its `.sha256` sidecar. It does not publish or install it. The revision is the
-lock's `product.package_revision`; it changes whenever the package changes for the
-same Helium version, so a new archive cannot be mistaken for an accepted one.
-The launcher sets only `FONTCONFIG_FILE`, `FONTCONFIG_PATH` and
-`GBM_BACKENDS_PATH`; it does not set `LD_LIBRARY_PATH`. On amd64 the bundle holds
-Mesa's GBM backend, `lib/gbm/dri_gbm.so`. `libgbm` loads it by path, and without
-`GBM_BACKENDS_PATH` it would take the host's `/usr/lib/gbm/dri_gbm.so`: one from
-another Mesa release has a different private layout and crashes the GPU process.
+candidate archive with its `.sha256` sidecar in `/work/artifacts`. It does not
+publish or install it. The revision is `chromium.package_revision` in
+`config/inputs.lock` for the appliance and the workstation's entry in
+`scripts/linux_product.py`; it changes whenever the package changes for the
+same Chromium version, so a new archive cannot be mistaken for an accepted one.
+The launcher sets only `FONTCONFIG_FILE`, `FONTCONFIG_PATH` and, in the
+appliance archive, `GBM_BACKENDS_PATH`; it does not set `LD_LIBRARY_PATH`.
+The amd64 appliance bundle holds Mesa's GBM backend, `lib/gbm/dri_gbm.so`.
+`libgbm` loads it by path, and without `GBM_BACKENDS_PATH` it would take the
+host's `/usr/lib/gbm/dri_gbm.so`: one from another Mesa release has a different
+private layout and crashes the GPU process.
 
-To apply the RUNPATH change and drop `LD_LIBRARY_PATH` from an already built
-archive without recompiling Chromium, repack it into the next package revision:
+### Repack without a rebuild
+
+`package-runtime.py --repack` turns an existing appliance archive into the
+next package revision without recompiling Chromium:
 
 ```sh
 python3 scripts/package-runtime.py \
-    --repack "$ARCHIVE" --revision 10 \
+    --repack "$ARCHIVE" --revision "$REVISION" \
     --output "$PWD/.work/tmp/repacked" --artifacts "$PWD/.work/tmp"
 ```
 
-An archive without `lib/gbm/dri_gbm.so` (every revision up to 10) also takes
-`--gbm-backend dri_gbm.so`, the file from the `mesa` package that
-`config/helium.packages.amd64.lock` pins. The audit rejects a backend that needs
-another Mesa's `libgallium`.
+An archive that lacks `lib/gbm/dri_gbm.so` also takes `--gbm-backend
+dri_gbm.so`, the file from the `mesa` package that
+`config/packages.wayland.amd64.lock` pins. The audit rejects a backend that
+needs another Mesa's `libgallium`.
 
 The repack verifies the source manifest and checksum sidecar, sets RUNPATHs and
 preserves file modes including `chrome_sandbox` 4755, rewrites the launcher and
@@ -456,18 +440,20 @@ package manifest, and writes the new archive and its `.sha256` sidecar. It does
 not write an acceptance sidecar; qualify the repacked archive with a browser
 report before publishing or installing it.
 
-After a passing browser report for that archive, bind the report to the
-archive digest before installation:
+### Qualify and install
+
+After a passing browser report for an archive, bind the report to the archive
+digest before installation:
 
 ```sh
 python3 scripts/qualify-package.py --archive "$ARCHIVE" --report "$REPORT"
 ```
 
 The resulting `.acceptance.json` sidecar is required by archive installation.
-It names the archive digest, product, version, architecture, and the actual
-browser checks that passed. Its `identities` record both names the build
-answers to: the executable's `--version` (`Helium <version> (Chromium
-<version>)`) and the `/json/version` `Browser` (`Helium/<version>`).
+It names the archive digest, product, version, architecture, and the browser
+checks that passed. Its `identities` record holds both names the build
+answers to: the executable's `--version` and the `/json/version` `Browser`
+(`Chrome/<version>`).
 
 The container harness runs privileged. To record the headless path as an
 ordinary user on a host with no display server, extract the archive and run
@@ -475,9 +461,9 @@ the headless checks there, then pass that report too:
 
 ```sh
 python3 scripts/install-runtime.py --archive "$ARCHIVE" --verify-extract "$DIR"
-python3 scripts/helium_test_fast.py --headless-only --load-instances 3 --load-seconds 180 \
-    --helium "$DIR/helium-wrapper" --fixtures tests/fixtures \
-    --inputs-lock config/helium.inputs.lock --output "$HOST_OUT"
+python3 scripts/desktop_test_fast.py --headless-only --load-instances 3 --load-seconds 180 \
+    --chrome "$DIR/chromium" --fixtures tests/fixtures \
+    --inputs-lock config/inputs.lock --output "$HOST_OUT"
 python3 scripts/qualify-package.py --archive "$ARCHIVE" --report "$REPORT" \
     --host-headless-report "$HOST_OUT/test-fast.json"
 ```
@@ -493,64 +479,18 @@ The offline installer needs only Python's standard library and the package,
 checksum, and acceptance sidecar; it makes no Docker calls:
 
 ```sh
-python3 scripts/install-runtime.py --archive "$ARCHIVE" --verify-extract "$DIR"
-./chromium-build --product helium --profile helium-wayland-release install \
-    --archive "$PWD/.../helium-0.20.3.1-linux-x86_64-musl.tar.xz"
-./chromium-build --product helium --profile helium-wayland-release install --rollback
+./chromium-build --profile chromium-wayland-release install --archive "$ARCHIVE"
+./chromium-build --profile chromium-wayland-release install --rollback
 ```
 
-The default installation prefix is `${HOME}/.local/opt/helium-wayland-release`;
-the launcher is `${HOME}/.local/bin/helium`. The installer keeps versioned
+The default installation prefix is `${HOME}/.local/opt/chromium-wayland-release`;
+the launcher is `${HOME}/.local/bin/chromium`. The installer keeps versioned
 slots and a `<prefix>.previous` symlink for rollback. It refuses unmanaged
 prefixes, launchers, and archive links, and does not write through symlinks.
 
-### Release evidence
+## Retired Helium packages
 
-The current archive is published as the prerelease
-`https://github.com/laputa-systems/chromium-build/releases/tag/helium-0.20.3.1`
-with its `.sha256` and `.acceptance.json`. The archive is
-`helium-0.20.3.1-linux-x86_64-musl.tar.xz` (223.3 MB, 521 files, 147 bundled
-libraries, SHA-256
-`6853af22b60345c92e0cbe69181aebd8af3fa79842c7f0135d20c9656c5918c6`). It was
-built from builder image
-`sha256:160899ccbfcd29483806ae6a5787b2e29b7ef2aaa8c6f2c10bdc41ba6972a91b`,
-and the acceptance sidecar binds that digest to the product-identity,
-Wayland-window, page-rendering, sandbox-renderer, and clean-shutdown checks
-under the isolated Sway fixture. The `~/usr` desktop provisioner later installed
-the published archive in a disposable `alpine:edge` container: checksum and
-sidecar validation, manifest digests, the setuid `chrome_sandbox`, the
-`--version` probe, and a second idempotent run all passed.
-
-That is automated fixture and container evidence. The owner dropped the Alpine
-dwl desktop target on 2026-11-19, so no live desktop installation or Broadwell
-VA-API qualification follows. [Helium acceptance](helium-acceptance.md) defines
-the remaining observations.
-
-The `release-linux` qualification container disables Docker’s outer seccomp
-filter so the unprivileged browser can create its user namespace. Network
-isolation remains enabled. Chromium still installs its own renderer seccomp
-filter and namespace sandbox, and the qualification report must prove both.
-The native host qualification command above needs no Docker exception.
-
-
-Archive verification and extraction use disk-backed scratch under the mounted
-qualification directory. The 256 MiB `/tmp` tmpfs is too small for the unpacked
-browser. The container temporarily owns that directory for the installer's
-ownership checks and returns all outputs to the runner on exit, including
-failure. The unprivileged headless test uses the same writable scratch.
-
-To regression-test the actual workflow qualification step against a completed
-CI work volume on the runner, set `CHROMIUM_RELEASE_TEST_WORK_VOLUME` to that
-volume and run `PYTHONPATH=scripts:tests python3 -m unittest
-test_workflow.WorkflowTests.test_linux_release_qualifies_a_real_archive_and_returns_runner_ownership`.
-`RUNNER_TEMP` and the checkout must be visible at identical paths to Docker.
-This runs the full three-instance, 180-second headless check and verifies the
-acceptance report and restored ownership. It never rebuilds or publishes.
-
-For the Chromium Wayland desktop, packaging must trim locale packs to en-US.
-
-The `chromium-wayland-release` profile stages the Chromium desktop runtime with
-`chrome`, `chrome_crashpad_handler`, `chrome_sandbox`, and only the en-US locale.
-Its package launcher is `chromium`. Both `test-fast` and `test-staged` run the
-headless checks followed by the owned Sway session, checking `Chrome/<version>`
-against `config/inputs.lock`. FFmpeg is statically linked in the browser.
+This repository built the Helium browser until 2026-12-23 (CHB-21), when its
+last consumer had moved to Chromium. Its published archives stay
+under the `helium-*` release tags, each with its checksum and acceptance
+receipt. To rebuild one, check out the commit its tag names.

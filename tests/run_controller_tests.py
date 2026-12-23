@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 MACOS = {"test_macos_backend", "test_release_assets", "test_verify_macos_ci"}
-LINUX_BUILDER = {"test_helium_crt", "test_helium_runtime", "test_helium_wayland"}
+LINUX_BUILDER = {"test_clang_crt", "test_desktop_runtime", "test_desktop_wayland"}
 
 
 def main() -> int:
@@ -17,7 +17,7 @@ def main() -> int:
     selected = {
         "macos": modules - LINUX_BUILDER,
         "linux": modules - MACOS - LINUX_BUILDER,
-        "linux-builder": LINUX_BUILDER if platform.machine() == "aarch64" else LINUX_BUILDER - {"test_helium_crt"},
+        "linux-builder": LINUX_BUILDER if platform.machine() == "aarch64" else LINUX_BUILDER - {"test_clang_crt"},
     }[group]
     if not MACOS | LINUX_BUILDER <= modules:
         raise SystemExit("controller test group references missing modules")

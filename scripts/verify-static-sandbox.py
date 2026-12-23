@@ -23,7 +23,7 @@ from browser_test_support import (
     record_process_group,
     terminate_process,
 )
-from helium_test_fast import (
+from desktop_test_fast import (
     close_browser,
     headless_environment_for,
     sandbox_observations,

@@ -2,7 +2,7 @@
 
 import unittest
 
-import helium_test_fast
+import desktop_test_fast
 from browser_test_support import CdpConnection
 
 
@@ -47,27 +47,27 @@ class NavigationTransport:
 class NavigationTest(unittest.TestCase):
     def test_ignores_previous_document_events_for_the_same_frame(self):
         transport = NavigationTransport()
-        helium_test_fast.navigate(CdpConnection(transport), "https://fixture.invalid/")
+        desktop_test_fast.navigate(CdpConnection(transport), "https://fixture.invalid/")
         self.assertTrue(transport.fixture_ready)
 
 
 class CrashedTargetsTest(unittest.TestCase):
     def test_sigsys_wait_status_is_recognised_with_or_without_core_dump(self):
         connection = connection_with([crashed(31), crashed(31 | 0x80)])
-        self.assertEqual([crash["sigsys"] for crash in helium_test_fast.crashed_targets(connection)], [True, True])
+        self.assertEqual([crash["sigsys"] for crash in desktop_test_fast.crashed_targets(connection)], [True, True])
 
     def test_other_deaths_are_crashes_but_not_sigsys(self):
         connection = connection_with([crashed(9), crashed(11 | 0x80), crashed(0)])
-        crashes = helium_test_fast.crashed_targets(connection)
+        crashes = desktop_test_fast.crashed_targets(connection)
         self.assertEqual(len(crashes), 3)
         self.assertFalse(any(crash["sigsys"] for crash in crashes))
 
     def test_crash_events_are_consumed_and_others_kept(self):
         other = {"method": "Target.targetCreated", "params": {}}
         connection = connection_with([other, crashed(31)])
-        self.assertEqual(len(helium_test_fast.crashed_targets(connection)), 1)
+        self.assertEqual(len(desktop_test_fast.crashed_targets(connection)), 1)
         self.assertEqual(connection.events, [other])
-        self.assertEqual(helium_test_fast.crashed_targets(connection), [])
+        self.assertEqual(desktop_test_fast.crashed_targets(connection), [])
 
 
 if __name__ == "__main__":

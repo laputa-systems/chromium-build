@@ -56,19 +56,8 @@ export FONTCONFIG_FILE FONTCONFIG_PATH
 exec "$root/chrome" "$@"
 """
 
-HELIUM_LAUNCHER = """#!/bin/sh
-set -eu
-self=$(readlink -f -- "$0")
-root=${self%/*}
-FONTCONFIG_FILE="$root/fontconfig/fonts.conf"
-FONTCONFIG_PATH="$root/fontconfig"
-GBM_BACKENDS_PATH="$root/lib/gbm"
-export FONTCONFIG_FILE FONTCONFIG_PATH GBM_BACKENDS_PATH
-exec "$root/helium" "$@"
-"""
-
 ARCHIVE_NAME = re.compile(
-    r"^(?P<product>helium|chromium)-(?P<version>[0-9]+(?:\.[0-9]+)*)-"
+    r"^(?P<product>chromium)-(?P<version>[0-9]+(?:\.[0-9]+)*)-"
     r"r(?P<revision>[0-9]+)-linux-(?P<linux_arch>x86_64|aarch64)-musl\.tar\.xz$"
 )
 ARCHITECTURES = {"x86_64": "amd64", "aarch64": "arm64"}
@@ -143,8 +132,6 @@ def stage_manifest(stage: Path, product: str) -> JsonObject:
     manifest = json.loads((stage / "runtime-manifest.json").read_text(encoding="utf-8"))
     if manifest.get("status") != "complete":
         raise RuntimeError("staged runtime is incomplete; run stage-runtime first")
-    if product == "helium" and manifest.get("product") != "helium":
-        raise RuntimeError("staged runtime is not a Helium runtime")
     if product == "chromium-desktop" and manifest.get("product") != "chromium":
         raise RuntimeError("staged runtime is not a Chromium desktop runtime")
     return manifest
@@ -203,21 +190,7 @@ def package_chromium(stage: Path, output: Path) -> None:
     print(f"package: {len(libraries)} libraries and {len(files)} files bundled at {output}")
 
 
-def product_identity() -> tuple[str, int, str]:
-    import linux_product
-
-    product = linux_product.resolve(
-        "helium",
-        os.environ.get("CHROMIUM_ARCH", "amd64"),
-        os.environ.get("CHROMIUM_PROFILE", "helium-wayland-release"),
-    )
-    if not product.product_version:
-        raise RuntimeError("Helium product version is missing from the inputs lock")
-    revision = json.loads(product.inputs_lock.read_text(encoding="utf-8"))["product"]["package_revision"]
-    return product.product_version, revision, product.arch
-
-
-def archive_name(version: str, revision: int, architecture: str = "amd64", product: str = "helium") -> str:
+def archive_name(version: str, revision: int, architecture: str = "amd64", product: str = "chromium") -> str:
     linux_arch = {"amd64": "x86_64", "arm64": "aarch64"}.get(architecture, architecture)
     return f"{product}-{version}-r{revision}-linux-{linux_arch}-musl"
 
@@ -273,7 +246,7 @@ def archive_package(
 
 
 def verify_archive(archive: Path, archive_root: str, expected: JsonObject) -> None:
-    with tempfile.TemporaryDirectory(prefix="helium package verification ") as directory:
+    with tempfile.TemporaryDirectory(prefix="chromium package verification ") as directory:
         root = Path(directory)
         with tarfile.open(archive, "r:xz") as bundle:
             for member in bundle.getmembers():
@@ -425,14 +398,10 @@ def repack_archive(
         launcher_name = manifest.get("launcher")
         if not isinstance(launcher_name, str):
             raise TypeError("archive package manifest has no launcher")
-        if product == "helium" and launcher_name == "helium-wrapper":
-            launcher_text = HELIUM_LAUNCHER
-        elif product == "chromium" and launcher_name == "chromium":
-            launcher_text = LAUNCHER
-        else:
+        if launcher_name != "chromium":
             raise RuntimeError(f"unsupported launcher {launcher_name!r} for product {product!r}")
         launcher = temporary / launcher_name
-        launcher.write_text(launcher_text, encoding="utf-8")
+        launcher.write_text(LAUNCHER, encoding="utf-8")
         launcher.chmod(0o755)
         for entry in manifest["files"]:
             mode = entry.get("mode")
@@ -520,29 +489,19 @@ def add_notices(package: Path, archive_root: str, artifacts: Path, desktop: linu
     )
 
 
-def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_product.Desktop | None = None) -> None:
-    desktop = desktop or linux_product.desktop("helium", "helium-wayland-release")
-    assert desktop is not None
-    if desktop.name == "helium":
-        version, revision, architecture = product_identity()
-    else:
-        product = linux_product.resolve(desktop.name, os.environ.get("CHROMIUM_ARCH", "amd64"), "chromium-wayland-release")
-        revision = desktop.package_revision or json.loads(product.inputs_lock.read_text(encoding="utf-8"))["chromium"]["package_revision"]
-        version, architecture = product.chromium_version, product.arch
-    manifest = stage_manifest(stage, "helium" if desktop.name == "helium" else "chromium-desktop")
-    launcher_name = "helium-wrapper" if desktop.name == "helium" else "chromium"
+def package_desktop(stage: Path, output: Path, artifacts: Path, desktop: linux_product.Desktop) -> None:
+    product = linux_product.resolve(desktop.name, os.environ.get("CHROMIUM_ARCH", "amd64"), linux_product.APPLIANCE_PROFILE)
+    revision = desktop.package_revision or json.loads(product.inputs_lock.read_text(encoding="utf-8"))["chromium"]["package_revision"]
+    version, architecture = product.chromium_version, product.arch
+    manifest = stage_manifest(stage, "chromium-desktop")
     output.parent.mkdir(parents=True, exist_ok=True)
     temporary = Path(tempfile.mkdtemp(prefix=f".{output.name}.", dir=output.parent))
     try:
         temporary.chmod(0o755)
         copy_staged(stage, temporary, manifest)
         bundle_fonts(temporary)
-        launcher = temporary / launcher_name
-        if desktop.name == "helium":
-            launcher_text = HELIUM_LAUNCHER
-        else:
-            launcher_text = SYSTEM_MESA_LAUNCHER if desktop.system_mesa else LAUNCHER
-        launcher.write_text(launcher_text, encoding="utf-8")
+        launcher = temporary / desktop.launcher
+        launcher.write_text(SYSTEM_MESA_LAUNCHER if desktop.system_mesa else LAUNCHER, encoding="utf-8")
         linux_runtime.apply_runpaths(temporary)
         archive_root = archive_name(version, revision, architecture, desktop.archive)
         source = add_notices(temporary, archive_root, artifacts, desktop) if desktop.notices else None
@@ -551,7 +510,7 @@ def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_pr
                 path.chmod(0o755)
             elif path.name == "chrome_sandbox":
                 path.chmod(0o4755)
-            elif path.name == launcher_name or path.name == desktop.executable or is_elf(path):
+            elif path.name == desktop.launcher or path.name == desktop.executable or is_elf(path):
                 path.chmod(0o755)
             else:
                 path.chmod(0o644)
@@ -571,7 +530,7 @@ def package_helium(stage: Path, output: Path, artifacts: Path, desktop: linux_pr
             "product": desktop.name,
             "product_version": version,
             "architecture": architecture,
-            "launcher": launcher_name,
+            "launcher": desktop.launcher,
             "executable": desktop.executable,
             "stage": str(stage),
             "host_requirements": sorted(host_libraries & set(browser.needed)),
@@ -615,7 +574,7 @@ def main() -> None:
     source.add_argument("--stage", type=Path)
     source.add_argument("--repack", type=Path, metavar="ARCHIVE")
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--product", choices=("chromium", "helium"), default=os.environ.get("CHROMIUM_PRODUCT", "chromium"))
+    parser.add_argument("--product", choices=linux_product.PRODUCTS, default=os.environ.get("CHROMIUM_PRODUCT", "chromium"))
     parser.add_argument("--artifacts", type=Path, default=Path(os.environ.get("CHROMIUM_ARTIFACTS_ROOT", "/work/artifacts")))
     parser.add_argument("--revision", type=int)
     parser.add_argument(
@@ -630,10 +589,10 @@ def main() -> None:
     if args.repack is not None:
         repack_archive(args.repack, args.output, args.artifacts, args.revision, args.gbm_backend)
         return
-    profile = os.environ.get("CHROMIUM_PROFILE", linux_product.DEFAULT_PROFILES[args.product])
+    profile = os.environ.get("CHROMIUM_PROFILE", linux_product.DEFAULT_PROFILE)
     desktop = linux_product.desktop(args.product, profile)
     if desktop:
-        package_helium(args.stage, args.output, args.artifacts, desktop)
+        package_desktop(args.stage, args.output, args.artifacts, desktop)
     else:
         package_chromium(args.stage, args.output)
 

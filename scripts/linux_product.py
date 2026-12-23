@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Resolve Linux product defaults, lock paths, and phase identity."""
+"""Resolve Linux product defaults and lock paths."""
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import re
@@ -14,7 +13,7 @@ from pathlib import Path
 
 from script_support import ScriptFailure
 
-PRODUCTS = ("chromium", "helium")
+PRODUCTS = ("chromium",)
 APPLIANCE_PROFILE = "chromium-wayland-release"
 WORKSTATION_PROFILE = "chromium-desktop-release"
 WORKSTATION_ARCHIVE = "chromium-desktop"
@@ -23,33 +22,14 @@ PREBUILT_ADBLOCK_ENGINE = (
     "resources/helium_adblock/engine/generation.json",
 )
 CHROMIUM_DESKTOP_PROFILES = (APPLIANCE_PROFILE, WORKSTATION_PROFILE)
-PROFILES = {
-    "chromium": ("headless-debug", "headless-release", *CHROMIUM_DESKTOP_PROFILES),
-    "helium": ("helium-wayland-release",),
-}
-DEFAULT_PROFILES = {"chromium": "headless-debug", "helium": "helium-wayland-release"}
-OUTPUT_NAMES = {"chromium": "chrome", "helium": "helium"}
-GN_TARGETS = {"chromium": "//chrome:chrome", "helium": "//chrome:chrome"}
-CONFIG_FILES = {
-    "chromium": {
-        "inputs": "config/inputs.lock",
-        "packages": "config/packages.{arch}.lock",
-        "inventory": "config/patch-inventory.json",
-        "disposition": "config/patch-disposition.json",
-        "policy": "config/system-library-preflight.schema.json",
-    },
-    "helium": {
-        "inputs": "config/helium.inputs.lock",
-        "packages": "config/helium.packages.{arch}.lock",
-        "inventory": "config/helium.patch-inventory.json",
-        "disposition": "config/helium.patch-disposition.json",
-        "policy": "config/helium.system-library-preflight.schema.json",
-    },
-}
-CACHE_VOLUMES = {
-    "chromium": "ungoogled-chromium-153-ccache-{arch}",
-    "helium": "ungoogled-chromium-153-ccache-{arch}",
-}
+PROFILES = ("headless-debug", "headless-release", *CHROMIUM_DESKTOP_PROFILES)
+DEFAULT_PROFILE = "headless-debug"
+INPUTS_LOCK = "config/inputs.lock"
+PATCH_INVENTORY = "config/patch-inventory.json"
+PATCH_DISPOSITION = "config/patch-disposition.json"
+SYSTEM_LIBRARY_POLICY = "config/system-library-preflight.schema.json"
+EXECUTABLE = "chrome"
+TARGET = "//chrome:chrome"
 
 
 @dataclass(frozen=True)
@@ -72,9 +52,7 @@ class Desktop:
 
 
 def desktop(product: str, profile: str) -> Desktop | None:
-    if product == "helium" and profile == "helium-wayland-release":
-        return Desktop("helium", "helium", "helium-wrapper", "helium_crashpad_handler", "helium.desktop", "helium.png", "Helium", "helium-fast.html", "config/helium.inputs.lock", "helium")
-    if product == "chromium" and profile == "chromium-wayland-release":
+    if product == "chromium" and profile == APPLIANCE_PROFILE:
         return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock", "chromium")
     if product == "chromium" and profile == WORKSTATION_PROFILE:
         return Desktop("chromium", "chrome", "chromium", "chrome_crashpad_handler", "chromium.desktop", "chromium.png", "Chrome", "desktop-fast.html", "config/inputs.lock", WORKSTATION_ARCHIVE, 3, system_mesa=True, separate_symbols=True, extra_required=PREBUILT_ADBLOCK_ENGINE, notices="config/workstation-notices.json")
@@ -85,12 +63,7 @@ def archive_desktop(name: str) -> Desktop | None:
     """Return the desktop whose package archive has this file name."""
     if name.startswith(f"{WORKSTATION_ARCHIVE}-"):
         return desktop("chromium", WORKSTATION_PROFILE)
-    product = name.partition("-")[0]
-    return desktop(product, default_desktop_profile(product))
-
-
-def default_desktop_profile(product: str) -> str:
-    return "helium-wayland-release" if product == "helium" else APPLIANCE_PROFILE
+    return desktop(name.partition("-")[0], APPLIANCE_PROFILE)
 
 
 @dataclass(frozen=True)
@@ -99,7 +72,6 @@ class Product:
     arch: str
     profile: str
     chromium_version: str
-    product_version: str | None
     image: str
     work_volume: str
     cache_volume: str
@@ -110,15 +82,6 @@ class Product:
     policy: Path
     executable: str
     target: str
-    lock_sha256: str
-
-
-def digest(path: Path) -> str:
-    value = hashlib.sha256()
-    with path.open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            value.update(chunk)
-    return value.hexdigest()
 
 
 def config_root() -> Path:
@@ -134,13 +97,11 @@ def validate(product: str, platform: str, arch: str, profile: str | None) -> tup
         arch = "arm64"
     if arch not in {"arm64", "amd64"}:
         raise ScriptFailure(f"unsupported architecture {arch}")
-    if product == "helium" and platform == "macos":
-        raise ScriptFailure("Helium is not supported on macOS")
-    profile = profile or DEFAULT_PROFILES[product]
-    if profile not in PROFILES[product]:
+    profile = profile or DEFAULT_PROFILE
+    if profile not in PROFILES:
         raise ScriptFailure(
             f"profile {profile} is not valid for product {product}; "
-            f"expected one of {', '.join(PROFILES[product])}"
+            f"expected one of {', '.join(PROFILES)}"
         )
     if profile == WORKSTATION_PROFILE and arch != "amd64":
         raise ScriptFailure(f"profile {profile} supports amd64 only")
@@ -150,92 +111,36 @@ def validate(product: str, platform: str, arch: str, profile: str | None) -> tup
 def resolve(product: str, arch: str, profile: str | None = None, root: Path | None = None) -> Product:
     arch, profile = validate(product, "linux", arch, profile)
     root = root or config_root()
-    names = CONFIG_FILES[product]
-    inputs_lock = root / names["inputs"]
+    inputs_lock = root / INPUTS_LOCK
     if not inputs_lock.is_file():
         raise ScriptFailure(
             f"missing {inputs_lock}; product {product} locks are not installed"
         )
     lock = json.loads(inputs_lock.read_text(encoding="utf-8"))
-    if lock.get("product", {}).get("name") not in (None, product):
-        raise ScriptFailure(f"{inputs_lock} belongs to product {lock['product']['name']}")
     chromium_version = lock["chromium"]["version"]
-    product_version = None
-    if product == "helium":
-        product_version = lock.get("product", {}).get("version")
-        if not product_version:
-            raise ScriptFailure(f"{inputs_lock} has no Helium product version")
-        defaults = {
-            "image": f"helium-builder:{product_version}-{arch}",
-            "work": f"helium-{product_version}-work-{arch}",
-        }
-    else:
-        variant = "-desktop" if profile == WORKSTATION_PROFILE else ""
-        defaults = {
-            "image": f"ungoogled-chromium{variant}-builder:{chromium_version}-{arch}",
-            "work": f"ungoogled-chromium-{chromium_version.split('.')[0]}{variant}-work-{arch}",
-        }
-    image = os.environ.get("CHROMIUM_BUILDER_IMAGE") or (
-        os.environ.get("HELIUM_IMAGE") if product == "helium" else ""
-    ) or defaults["image"]
-    work_volume = os.environ.get("CHROMIUM_WORK_VOLUME") or (
-        os.environ.get("HELIUM_WORK") if product == "helium" else ""
-    ) or defaults["work"]
-    cache_volume = os.environ.get("CHROMIUM_CACHE_VOLUME") or (
-        os.environ.get("HELIUM_CACHE") if product == "helium" else ""
-    ) or (
-        f"ungoogled-chromium-{chromium_version.split('.')[0]}-ccache-{arch}"
-        if product == "chromium" and profile in CHROMIUM_DESKTOP_PROFILES
-        else CACHE_VOLUMES[product].format(arch=arch)
-    )
-    package_lock = root / (
-        f"config/packages.wayland.{arch}.lock"
-        if product == "chromium" and profile in CHROMIUM_DESKTOP_PROFILES
-        else names["packages"].format(arch=arch)
-    )
+    major = chromium_version.split(".")[0]
+    is_desktop = profile in CHROMIUM_DESKTOP_PROFILES
+    variant = "-desktop" if profile == WORKSTATION_PROFILE else ""
+    image = os.environ.get("CHROMIUM_BUILDER_IMAGE") or f"ungoogled-chromium{variant}-builder:{chromium_version}-{arch}"
+    work_volume = os.environ.get("CHROMIUM_WORK_VOLUME") or f"ungoogled-chromium-{major}{variant}-work-{arch}"
+    cache_volume = os.environ.get("CHROMIUM_CACHE_VOLUME") or f"ungoogled-chromium-{major if is_desktop else 153}-ccache-{arch}"
+    package_lock = root / (f"config/packages.wayland.{arch}.lock" if is_desktop else f"config/packages.{arch}.lock")
     return Product(
         name=product,
         arch=arch,
         profile=profile,
         chromium_version=chromium_version,
-        product_version=product_version,
         image=image,
         work_volume=work_volume,
         cache_volume=cache_volume,
         inputs_lock=inputs_lock,
         package_lock=package_lock,
-        patch_inventory=root / names["inventory"],
-        patch_disposition=root / names["disposition"],
-        policy=root / names["policy"],
-        executable=OUTPUT_NAMES[product],
-        target=GN_TARGETS[product],
-        lock_sha256=digest(inputs_lock),
+        patch_inventory=root / PATCH_INVENTORY,
+        patch_disposition=root / PATCH_DISPOSITION,
+        policy=root / SYSTEM_LIBRARY_POLICY,
+        executable=EXECUTABLE,
+        target=TARGET,
     )
-
-
-def current() -> Product | None:
-    product = os.environ.get("CHROMIUM_PRODUCT", "chromium")
-    if product == "chromium" and not (config_root() / "config/inputs.lock").is_file():
-        return None
-    try:
-        return resolve(
-            product,
-            os.environ.get("CHROMIUM_ARCH", "amd64"),
-            os.environ.get("CHROMIUM_PROFILE", DEFAULT_PROFILES.get(product, "headless-debug")),
-        )
-    except ScriptFailure:
-        return None
-
-
-def identity(product: Product) -> dict[str, object]:
-    return {
-        "product": product.name,
-        "chromium_version": product.chromium_version,
-        "product_version": product.product_version,
-        "architecture": product.arch,
-        "profile": product.profile,
-        "inputs_lock_sha256": product.lock_sha256,
-    }
 
 
 def package_world(path: Path) -> list[str]:
@@ -284,7 +189,6 @@ def resolve_main(argv: list[str]) -> int:
     fields = {
         "product": product.name,
         "chromium_version": product.chromium_version,
-        "product_version": product.product_version or "",
         "architecture": product.arch,
         "profile": product.profile,
         "image": product.image,

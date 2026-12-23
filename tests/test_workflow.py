@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
 """Policy checks for the workflow files."""
 
-import json
-import os
 import re
-import subprocess
-import tempfile
-import textwrap
 import unittest
 from pathlib import Path
 
@@ -32,74 +27,6 @@ def job_block(text: str, job: str) -> str:
 
 
 class WorkflowTests(unittest.TestCase):
-    @unittest.skipUnless(os.environ.get("CHROMIUM_RELEASE_TEST_WORK_VOLUME"), "requires a packaged Helium CI volume and Docker runner")
-    def test_linux_release_qualifies_a_real_archive_and_returns_runner_ownership(self):
-        text = job_block(read_workflow("release-linux.yml"), "build")
-        step = text.split("      - name: Qualify the archive\n", 1)[1].split("      - name:", 1)[0]
-        script = textwrap.dedent(step.split("        run: |\n", 1)[1])
-        workspace = WORKFLOWS.parents[1]
-        with tempfile.TemporaryDirectory(prefix="release-qualification-", dir=os.environ["RUNNER_TEMP"]) as directory:
-            environment = os.environ | {"GITHUB_WORKSPACE": str(workspace), "RUNNER_TEMP": directory,
-                                        "CHROMIUM_WORK_VOLUME": os.environ["CHROMIUM_RELEASE_TEST_WORK_VOLUME"]}
-            result = subprocess.run(["bash", "-euo", "pipefail", "-c", script], cwd=workspace,
-                                    env=environment, capture_output=True, text=True, check=False, timeout=600)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            qualify = Path(directory) / "qualify"
-            reports = list(qualify.glob("*.acceptance.json"))
-            self.assertEqual(len(reports), 1)
-            acceptance = json.loads(reports[0].read_text())
-            self.assertTrue(all(value is True for value in acceptance["checks"].values()))
-            self.assertTrue(all(value is True for value in acceptance["host_headless"]["checks"].values()))
-            self.assertIs(acceptance["host_headless"]["checks"]["host-headless-load"], True)
-            for path in [qualify, *qualify.rglob("*")]:
-                self.assertEqual(path.lstat().st_uid, os.getuid(), str(path))
-
-    def test_linux_release_replaces_its_current_workspace_and_checks_out_the_requested_commit(self):
-        text = job_block(read_workflow("release-linux.yml"), "build")
-        clone = text.split("      - name: Clone the exact dispatched commit\n", 1)[1].split("      - name:", 1)[0]
-        script = textwrap.dedent(clone.split("        run: |\n", 1)[1])
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            source = root / "source"
-            subprocess.run(["git", "init", str(source)], check=True, capture_output=True)
-            subprocess.run(["git", "-C", str(source), "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
-                            "commit", "--allow-empty", "-m", "fixture"], check=True, capture_output=True)
-            sha = subprocess.check_output(["git", "-C", str(source), "rev-parse", "HEAD"], text=True).strip()
-            subprocess.run(["git", "clone", "--bare", str(source), str(root / "origin.git")], check=True, capture_output=True)
-            workspace = root / "workspace"
-            workspace.mkdir()
-            (workspace / "stale").write_text("old checkout")
-            runner_temp = root / "runner-temp"
-            runner_temp.mkdir()
-            environment = os.environ | {"GITHUB_WORKSPACE": str(workspace), "RUNNER_TEMP": str(runner_temp),
-                                        "GITHUB_SERVER_URL": root.as_uri(), "GITHUB_REPOSITORY": "origin", "GITHUB_SHA": sha}
-            result = subprocess.run(["bash", "-euo", "pipefail", "-c", script], cwd=workspace,
-                                    env=environment, capture_output=True, text=True, check=False)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertFalse((workspace / "stale").exists())
-            self.assertEqual(subprocess.check_output(["git", "-C", str(workspace), "rev-parse", "HEAD"], text=True).strip(), sha)
-
-    def test_linux_release_notes_include_checksums_and_install_commands(self):
-        text = job_block(read_workflow("release-linux.yml"), "publish")
-        notes = text.split("      - name: Write release notes\n", 1)[1].split("      - name:", 1)[0]
-        script = textwrap.dedent(notes.split("        run: |\n", 1)[1])
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "dist").mkdir()
-            archive = "helium-0.20.3.1-r6-linux-x86_64-musl.tar.xz"
-            (root / "dist" / archive).write_bytes(b"fixture archive")
-            sha = "1" * 40
-            environment = os.environ | {"RUNNER_TEMP": str(root), "ARCHIVE": archive,
-                                        "RELEASE_TAG": "helium-0.20.3.1-r6", "GITHUB_SHA": sha}
-            result = subprocess.run(["bash", "-euo", "pipefail", "-c", script], cwd=root,
-                                    env=environment, capture_output=True, text=True, check=False)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            body = (root / "release-notes.md").read_text()
-            self.assertIn(sha, body)
-            self.assertIn("docs/linux.md", body)
-            self.assertIn(f"sha256sum -c {archive}.sha256", body)
-            self.assertIn(f"./{archive[:-7]}/helium-wrapper --version", body)
-
     def test_uses_pins_are_immutable_or_locked(self):
         locked = locked_uses()
         for path in sorted(WORKFLOWS.glob("*.yml")):

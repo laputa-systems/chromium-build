@@ -54,7 +54,6 @@ def parse_value(value):
 # `expected` is the shared headless musl contract.
 DEBUG_BY_PROFILE = {"headless-debug": True, "headless-release": False}
 HEADLESS_PROFILES = tuple(sorted(DEBUG_BY_PROFILE))
-HELIUM_PROFILE = "helium-wayland-release"
 CHROMIUM_WAYLAND_PROFILE = "chromium-wayland-release"
 CHROMIUM_DESKTOP_PROFILE = "chromium-desktop-release"
 
@@ -80,7 +79,7 @@ WORKSTATION_DESKTOP = {
 }
 
 
-def helium_expected(args):
+def desktop_expected(args):
     pure_arm64 = args.target_cpu == "arm64"
     return {
         "target_os": "linux",
@@ -158,16 +157,14 @@ def main():
     parser.add_argument("--probe", type=Path, required=True)
     parser.add_argument("--target-cpu", required=True)
     parser.add_argument("--clang-major", required=True)
-    parser.add_argument("--profile", choices=[*HEADLESS_PROFILES, HELIUM_PROFILE, CHROMIUM_WAYLAND_PROFILE, CHROMIUM_DESKTOP_PROFILE], required=True)
+    parser.add_argument("--profile", choices=[*HEADLESS_PROFILES, CHROMIUM_WAYLAND_PROFILE, CHROMIUM_DESKTOP_PROFILE], required=True)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
 
     values = parse_args(args.args)
-    if args.profile == HELIUM_PROFILE:
-        expected = helium_expected(args)
-    elif args.profile in {CHROMIUM_WAYLAND_PROFILE, CHROMIUM_DESKTOP_PROFILE}:
+    if args.profile in {CHROMIUM_WAYLAND_PROFILE, CHROMIUM_DESKTOP_PROFILE}:
         static_musl_sysroot = "" if args.target_cpu == "arm64" else "/opt/static-musl"
-        expected = helium_expected(args) | LEAN_DESKTOP | {"static_musl_sysroot": static_musl_sysroot}
+        expected = desktop_expected(args) | LEAN_DESKTOP | {"static_musl_sysroot": static_musl_sysroot}
         if args.profile == CHROMIUM_DESKTOP_PROFILE:
             expected |= WORKSTATION_DESKTOP
     else:

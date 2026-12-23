@@ -39,9 +39,9 @@ RUN --network=none --mount=type=bind,from=locked-apks,target=/locked-apks set -e
         exit 1; \
     fi; \
     apk add --no-cache --repositories-file /dev/null "$@"
-COPY scripts/helium-crt.sh /opt/chromium-build/scripts/helium-crt.sh
+COPY scripts/clang-crt.sh /opt/chromium-build/scripts/clang-crt.sh
 RUN set -eux; \
-    if [ "$PRODUCT" = helium ] || { [ "$PROFILE" = chromium-wayland-release ] && [ "$TARGET_ARCH" = arm64 ]; }; then \
+    if [ "$TARGET_ARCH" = arm64 ]; then \
         mkdir -p /opt/chromium-llvm; \
         curl -fsSL "$LLVM_URL" -o /tmp/llvm.tar.xz; \
         test "$(stat -c %s /tmp/llvm.tar.xz)" = "$LLVM_SIZE"; \
@@ -49,20 +49,11 @@ RUN set -eux; \
         tar -xJf /tmp/llvm.tar.xz -C /opt/chromium-llvm --strip-components=1; \
         rm -f /tmp/llvm.tar.xz; \
         printf '%s\n' "$LLVM_REVISION" > /opt/chromium-llvm/cr_build_revision; \
-        if [ "$TARGET_ARCH" = "arm64" ]; then \
-            linux_arch=aarch64; builtins_arch=aarch64; clang_major=23; \
-            sh /opt/chromium-build/scripts/helium-crt.sh /opt/chromium-llvm; \
-        else \
-            linux_arch=x86_64; builtins_arch=x86_64; clang_major=23; \
-        fi; \
+        sh /opt/chromium-build/scripts/clang-crt.sh /opt/chromium-llvm; \
         test "$(cat /opt/chromium-llvm/cr_build_revision)" = "$LLVM_REVISION"; \
-        mkdir -p "/opt/chromium-llvm/lib/clang/${clang_major}/lib/${linux_arch}-unknown-linux-musl"; \
-        ln -sf "../linux/libclang_rt.builtins-${builtins_arch}.a" "/opt/chromium-llvm/lib/clang/${clang_major}/lib/${linux_arch}-unknown-linux-musl/libclang_rt.builtins.a"; \
-        if [ "$TARGET_ARCH" = amd64 ]; then \
-            mkdir -p "/opt/chromium-llvm/lib/clang/${clang_major}/lib/x86_64-unknown-linux-gnu"; \
-            ln -sf "../linux/libclang_rt.builtins-${builtins_arch}.a" "/opt/chromium-llvm/lib/clang/${clang_major}/lib/x86_64-unknown-linux-gnu/libclang_rt.builtins.a"; \
-        fi; \
-        test "$(/opt/chromium-llvm/bin/clang -dumpmachine)" = "${linux_arch}-unknown-linux-musl"; \
+        mkdir -p /opt/chromium-llvm/lib/clang/23/lib/aarch64-unknown-linux-musl; \
+        ln -sf ../linux/libclang_rt.builtins-aarch64.a /opt/chromium-llvm/lib/clang/23/lib/aarch64-unknown-linux-musl/libclang_rt.builtins.a; \
+        test "$(/opt/chromium-llvm/bin/clang -dumpmachine)" = aarch64-unknown-linux-musl; \
         /opt/chromium-llvm/bin/clang --version | grep -F 23.1.5; \
         ln -sf /usr/lib/ninja-build/bin/ninja /usr/local/bin/ninja; \
         test "$(/usr/local/bin/ninja --version)" = 1.13.2; \
@@ -110,11 +101,7 @@ RUN set -eux; \
             source=${pair%%:*}; link=${pair##*:}; \
             ln -s "/usr/lib/x86_64-linux-gnu/$source" "/opt/chromium-glibc/lib/$link"; \
         done; \
-        if [ "$PRODUCT" = helium ]; then \
-            crt_dir=/opt/chromium-llvm/lib/clang/23/lib/linux; \
-        else \
-            crt_dir=/opt/chromium-llvm/lib/clang/24/lib/x86_64-unknown-linux-gnu; \
-        fi; \
+        crt_dir=/opt/chromium-llvm/lib/clang/24/lib/x86_64-unknown-linux-gnu; \
         for name in crtbegin crtend; do \
             ln -s "$crt_dir/clang_rt.$name.o" "/opt/chromium-glibc/lib/$name.o"; \
             ln -s "$crt_dir/clang_rt.$name.o" "/opt/chromium-glibc/lib/${name}S.o"; \
@@ -138,7 +125,7 @@ COPY tests/probes /opt/chromium-build/tests/probes
 COPY tests/fixtures /opt/chromium-build/tests/fixtures
 COPY tests/test_browser_test_support.py /opt/chromium-build/tests/test_browser_test_support.py
 COPY tests/test_fetch_inputs.py /opt/chromium-build/tests/test_fetch_inputs.py
-COPY tests/test_helium_runtime.py /opt/chromium-build/tests/test_helium_runtime.py
+COPY tests/test_desktop_runtime.py /opt/chromium-build/tests/test_desktop_runtime.py
 
 ENV PATH="/opt/chromium-llvm/bin:$PATH" \
     LIBRARY_PATH=/opt/chromium-llvm/lib \
@@ -173,7 +160,6 @@ WORKDIR /work
 
 FROM builder-base AS pure-runtime
 ARG TARGET_ARCH
-ARG PRODUCT
 ARG PROFILE
 ARG PURE_RUNTIME_JOBS=
 ARG PURE_NSS_URL=
@@ -208,7 +194,7 @@ ARG PACKAGE_LOCK=config/packages.amd64.lock
 ARG SYSTEM_LIBRARY_POLICY=config/system-library-preflight.schema.json
 COPY --from=pure-runtime /opt/pure-runtime /opt/pure-runtime
 RUN set -eux; \
-    if { [ "$PRODUCT" = "helium" ] || [ "$PROFILE" = "chromium-wayland-release" ]; } && [ "$TARGET_ARCH" = "arm64" ]; then \
+    if [ "$PROFILE" = "chromium-wayland-release" ] && [ "$TARGET_ARCH" = "arm64" ]; then \
         for library in /opt/pure-runtime/lib/*.so*; do \
             rm -f "/usr/lib/$(basename -- "$library")"; \
         done; \

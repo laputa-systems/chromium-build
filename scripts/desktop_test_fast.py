@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run Helium headless without a display server, then headed under an owned Sway session."""
+"""Run the desktop browser headless without a display server, then headed under an owned Sway session."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ from desktop_checks import (
     run_desktop_checks,
     write_alsa_config,
 )
-from helium_wayland import FIXTURE_SIZE, HeadlessSway, verify_png
+from desktop_wayland import FIXTURE_SIZE, HeadlessSway, verify_png
 from script_support import JsonObject
 
 CONTENT_COLOR = (51, 204, 102)
@@ -80,13 +80,13 @@ def wait_cdp(port: int, process: subprocess.Popen[bytes], timeout: float) -> Jso
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if process.poll() is not None:
-            raise RuntimeError(f"Helium exited before DevTools started with {process.returncode}")
+            raise RuntimeError(f"the browser exited before DevTools started with {process.returncode}")
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version", timeout=1) as response:
                 return json.load(response)
         except (OSError, urllib.error.URLError):
             time.sleep(0.1)
-    raise RuntimeError("Helium DevTools endpoint did not start")
+    raise RuntimeError("the browser DevTools endpoint did not start")
 
 
 def navigate(connection: CdpConnection, url: str) -> None:
@@ -133,7 +133,7 @@ def find_window(tree: JsonObject, pids: set[int]) -> JsonObject:
         if node.get("pid") in pids:
             candidates.append(node)
     if not candidates:
-        raise RuntimeError("no mapped Sway node belongs to the Helium process")
+        raise RuntimeError("no mapped Sway node belongs to the browser process")
     return candidates[0]
 
 
@@ -223,9 +223,9 @@ def wait_devtools_line(log_path: Path, process: subprocess.Popen[bytes], timeout
         if match:
             return match.group(1)
         if process.poll() is not None:
-            raise RuntimeError(f"headless Helium exited before DevTools started with {process.returncode}")
+            raise RuntimeError(f"the headless browser exited before DevTools started with {process.returncode}")
         time.sleep(0.1)
-    raise RuntimeError("headless Helium never printed its DevTools endpoint")
+    raise RuntimeError("the headless browser never printed its DevTools endpoint")
 
 
 def close_browser(browser_connection: CdpConnection, process: subprocess.Popen[bytes], process_group: int) -> JsonObject:
@@ -275,13 +275,13 @@ def crashed_targets(connection: CdpConnection) -> list[JsonObject]:
 
 
 def load_instance(args: argparse.Namespace, output: Path, environment: dict[str, str], index: int, deadline: float, server_port: int, result: JsonObject) -> None:
-    profile = Path(tempfile.mkdtemp(prefix=f"helium-load-{index}-", dir=output))
+    profile = Path(tempfile.mkdtemp(prefix=f"browser-load-{index}-", dir=output))
     log_path = output / f"test-fast-load-{index}.log"
     process = None
     browser_connection = None
     result.update({"iterations": 0, "crashes": [], "profile": str(profile)})
     try:
-        command = [str(args.helium), "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={profile / 'user-data'}", "about:blank"]
+        command = [str(args.browser), "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={profile / 'user-data'}", "about:blank"]
         result["command"] = command
         with log_path.open("w", encoding="utf-8") as log:
             process = subprocess.Popen(command, env=headless_environment_for(environment, profile), stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
@@ -361,7 +361,7 @@ def run_headless_load(args: argparse.Namespace, output: Path, environment: dict[
 
 
 def run_headless(args: argparse.Namespace, output: Path, environment: dict[str, str], devtools_product: str) -> JsonObject:
-    profile = Path(tempfile.mkdtemp(prefix="helium-headless-profile-", dir=output))
+    profile = Path(tempfile.mkdtemp(prefix="browser-headless-profile-", dir=output))
     environment = headless_environment_for(environment, profile)
     user_data = profile / "user-data"
     result: JsonObject = {"user_namespaces": unprivileged_user_namespaces(), "profile": str(profile)}
@@ -371,7 +371,7 @@ def run_headless(args: argparse.Namespace, output: Path, environment: dict[str, 
     browser_connection = None
     connection = None
     try:
-        command = [str(args.helium), "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={user_data}", "about:blank"]
+        command = [str(args.browser), "--headless=new", "--remote-debugging-port=0", f"--user-data-dir={user_data}", "about:blank"]
         result["command"] = command
         with log_path.open("w", encoding="utf-8") as log:
             process = subprocess.Popen(command, env=environment, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
@@ -498,7 +498,7 @@ def run(args: argparse.Namespace) -> int:
     output.mkdir(parents=True, exist_ok=True)
     report_path = output / "test-fast.json"
     lock = json.loads(args.inputs_lock.read_text(encoding="utf-8"))
-    profile_name = getattr(args, "profile", None) or linux_product.default_desktop_profile(args.product)
+    profile_name = args.profile
     desktop = linux_product.desktop(args.product, profile_name)
     assert desktop is not None
     workstation = profile_name == linux_product.WORKSTATION_PROFILE
@@ -506,17 +506,16 @@ def run(args: argparse.Namespace) -> int:
     desktop_report: JsonObject = {}
     net_log = output / "desktop-net-log.json"
     browser_version = lock["chromium"]["version"]
-    product_version = lock["product"]["version"] if args.product == "helium" else browser_version
-    devtools_product = f"{desktop.browser_prefix}/{product_version}"
-    profile = Path(tempfile.mkdtemp(prefix="helium-profile-", dir=output))
+    devtools_product = f"{desktop.browser_prefix}/{browser_version}"
+    profile = Path(tempfile.mkdtemp(prefix="browser-profile-", dir=output))
     report = {
         "schema": 2,
         "status": "running",
         "network": "loopback-only",
         "product": desktop.name,
-        "product_version": product_version,
+        "product_version": browser_version,
         "chromium_version": browser_version,
-        "browser": str(args.helium),
+        "browser": str(args.browser),
         "profile": str(profile),
     }
     write_json(report_path, report)
@@ -529,7 +528,7 @@ def run(args: argparse.Namespace) -> int:
     try:
         version_environment = dict(os.environ)
         version = subprocess.run(
-            [str(args.helium), "--version"],
+            [str(args.browser), "--version"],
             env=version_environment,
             capture_output=True,
             text=True,
@@ -537,8 +536,8 @@ def run(args: argparse.Namespace) -> int:
             check=False,
         )
         version_text = (version.stdout + version.stderr).strip()
-        if version.returncode or product_version not in version_text or browser_version not in version_text:
-            raise RuntimeError(f"Helium version mismatch: {version_text!r}")
+        if version.returncode or browser_version not in version_text:
+            raise RuntimeError(f"browser version mismatch: {version_text!r}")
         report["version"] = version_text
         headless_environment = dict(version_environment)
         try:
@@ -556,9 +555,9 @@ def run(args: argparse.Namespace) -> int:
             report["status"] = "complete"
             report["scope"] = "headless"
             return 0
-        bundled = any((args.helium.parent / name).is_file() for name in ("package-manifest.json", "runtime-manifest.json"))
+        bundled = any((args.browser.parent / name).is_file() for name in ("package-manifest.json", "runtime-manifest.json"))
         if workstation and bundled:
-            desktop_report["adblock_engine"] = check_prebuilt_engine(args.helium, output, headless_environment, args.fixture)
+            desktop_report["adblock_engine"] = check_prebuilt_engine(args.browser, output, headless_environment, args.fixture)
         fixture = HeadlessSway(
             output,
             "sway",
@@ -591,7 +590,7 @@ def run(args: argparse.Namespace) -> int:
             assert fixture.wayland_socket is not None
             pointer = VirtualPointer(fixture.wayland_socket)
         command = [
-            str(args.helium),
+            str(args.browser),
             "--ozone-platform=wayland",
             f"--user-data-dir={profile}",
             "--window-size=1280,900",
@@ -604,7 +603,7 @@ def run(args: argparse.Namespace) -> int:
             f"--remote-debugging-port={debug_port}",
             "about:blank",
         ]
-        log_path = output / "test-fast-helium.log"
+        log_path = output / "test-fast-browser.log"
         with log_path.open("w", encoding="utf-8") as log:
             process = subprocess.Popen(
                 command,
@@ -681,7 +680,7 @@ def run(args: argparse.Namespace) -> int:
             report["log"] = str(fixture.log_path)
             report["log_tail"] = fixture.log_path.read_text(encoding="utf-8", errors="replace")[-4000:]
         if process is not None and fixture is not None:
-            report["browser_log"] = str(output / "test-fast-helium.log")
+            report["browser_log"] = str(output / "test-fast-browser.log")
         raise
     finally:
         if connection is not None:
@@ -705,21 +704,19 @@ def run(args: argparse.Namespace) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--helium", "--chrome", dest="helium", type=Path, required=True)
-    parser.add_argument("--product", choices=("helium", "chromium"), default="helium")
-    parser.add_argument("--profile", choices=linux_product.CHROMIUM_DESKTOP_PROFILES, help="Chromium desktop profile (default: chromium-wayland-release)")
+    parser.add_argument("--chrome", dest="browser", type=Path, required=True)
+    parser.add_argument("--product", choices=linux_product.PRODUCTS, default="chromium")
+    parser.add_argument("--profile", choices=linux_product.CHROMIUM_DESKTOP_PROFILES, default=linux_product.APPLIANCE_PROFILE)
     parser.add_argument("--fixtures", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--inputs-lock", type=Path, default=Path("/opt/chromium-build/config/helium.inputs.lock"))
+    parser.add_argument("--inputs-lock", type=Path, default=Path("/opt/chromium-build") / linux_product.INPUTS_LOCK)
     parser.add_argument("--headless-only", action="store_true", help="run only the display-free headless checks, e.g. directly on a host")
     parser.add_argument("--load-instances", type=int, default=0, help="with --headless-only, concurrent headless browsers for the page-evaluation load check")
     parser.add_argument("--load-seconds", type=float, default=180.0)
     args = parser.parse_args()
-    desktop = linux_product.desktop(args.product, args.profile or linux_product.default_desktop_profile(args.product))
+    desktop = linux_product.desktop(args.product, args.profile)
     if desktop is None:
         parser.error(f"--profile {args.profile} does not belong to product {args.product}")
-    if args.product == "chromium" and args.inputs_lock == Path("/opt/chromium-build/config/helium.inputs.lock"):
-        args.inputs_lock = Path("/opt/chromium-build") / desktop.inputs
     args.fixture = args.fixtures / desktop.fixture
     if not args.fixture.is_file():
         parser.error(f"missing fixture {args.fixture}")
@@ -728,7 +725,7 @@ def main() -> int:
     try:
         return run(args)
     except Exception as error:  # noqa: BLE001
-        print(f"helium-test-fast: {error}", file=sys.stderr)
+        print(f"desktop-test-fast: {error}", file=sys.stderr)
         return 1
 
 

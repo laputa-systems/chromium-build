@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Own a headless Sway session for the Helium Wayland fixture."""
+"""Own a headless Sway session for the desktop fixture."""
 
 from __future__ import annotations
 
@@ -202,7 +202,7 @@ class HeadlessSway:
     def check_clipboard(self) -> str:
         if self.wayland_socket is None:
             raise FixtureError("Wayland socket is unavailable")
-        value = f"helium-fixture-{os.getpid()}-{time.time_ns()}"
+        value = f"desktop-fixture-{os.getpid()}-{time.time_ns()}"
         environment = self.environment()
         environment["WAYLAND_DISPLAY"] = self.wayland_socket.name
         self.clipboard_process = subprocess.Popen(
@@ -360,7 +360,7 @@ def check_fixture(args: argparse.Namespace) -> int:
                 report["log"] = str(log)
                 report["log_tail"] = log.read_text(encoding="utf-8", errors="replace")[-4000:]
         write_report(report_path, report)
-        print(f"helium-wayland: {error}", file=sys.stderr)
+        print(f"desktop-wayland: {error}", file=sys.stderr)
         return 1
     finally:
         if fixture is not None:

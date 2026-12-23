@@ -160,7 +160,7 @@ def verify(archive: Path, architecture: str, source_revision: str, verifier: Pat
             helper_digests[name] = digest
 
         evidence = read_object(provenance, MIB)
-        lock = Path(__file__).resolve().parents[1] / linux_product.CONFIG_FILES[desktop.name]["inputs"]
+        lock = Path(__file__).resolve().parents[1] / desktop.inputs
         clang = read_object(lock, MIB)["toolchain"]["architectures"][architecture]["archive_sha256"]
         evidence_identity = {"schema": 1, "source_revision": source_revision, "musl_image": MUSL_IMAGE,
                              "architecture": architecture, "product": desktop.name, "clang_sha256": clang}

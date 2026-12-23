@@ -143,10 +143,9 @@ class MacOSBackendTests(unittest.TestCase):
         repository = self.root / "checkout"
         layout = backend.WorkLayout(repository / ".work" / "macos-arm64", repository)
         references = dict(backend.required_reference_paths(layout))
-        self.assertEqual(references["helium"], self.root / "helium")
-        self.assertEqual(references["shadowdriver"], self.root / "shadowdriver")
+        self.assertEqual(references, {"shadowdriver": self.root / "shadowdriver"})
         with self.assertRaisesRegex(backend.MacOSFailure, "required read-only reference is missing"):
-            backend.reference_state(references["helium"], {})
+            backend.reference_state(references["shadowdriver"], {})
 
     def test_work_lock_initializes_a_fresh_root_before_creating_its_lock_file(self):
         fresh_root = self.root / "fresh"

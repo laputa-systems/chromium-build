@@ -12,7 +12,7 @@ from pathlib import Path
 from script_support import JsonObject
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts/helium_wayland.py"
+SCRIPT = ROOT / "scripts/desktop_wayland.py"
 
 SWAY = """\
 #!/bin/sh

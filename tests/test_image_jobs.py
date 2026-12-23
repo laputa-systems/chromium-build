@@ -45,12 +45,12 @@ else:
                                        'BUILD_ARGS': str(root / 'args.json'),
                                        'APK_FETCH_ARGS': str(root / 'apk-fetch.json'),
                                        'APK_CONTEXT': str(apk_context)}
-            for product, arch, package_lock, options, expected in (
-                ('helium', 'arm64', 'helium.packages.arm64.lock', ['--jobs', '2'], '2'),
-                ('helium', 'arm64', 'helium.packages.arm64.lock', [], ''),
-                ('chromium', 'amd64', 'packages.amd64.lock', [], ''),
+            for profile, arch, package_lock, options, expected in (
+                ('chromium-wayland-release', 'arm64', 'packages.wayland.arm64.lock', ['--jobs', '2'], '2'),
+                ('chromium-wayland-release', 'arm64', 'packages.wayland.arm64.lock', [], ''),
+                ('headless-release', 'amd64', 'packages.amd64.lock', [], ''),
             ):
-                result = subprocess.run(['bash', str(ROOT / 'chromium-build'), '--product', product,
+                result = subprocess.run(['bash', str(ROOT / 'chromium-build'), '--profile', profile,
                                          '--arch', arch, 'image', *options],
                                         env=environment | {'DOCKER_ARCH': arch},
                                         text=True, capture_output=True, check=False)
@@ -63,7 +63,7 @@ else:
                 self.assertIn(f'PACKAGE_LOCK=config/{package_lock}', args)
                 self.assertEqual(json.loads((root / 'apk-fetch.json').read_text()), [
                     '--lock', str(ROOT / 'config' / package_lock),
-                    '--inputs-root', str(ROOT / '.work/cache' / f'{product}-apks'),
+                    '--inputs-root', str(ROOT / '.work/cache' / 'chromium-apks'),
                     '--builder-apks', arch,
                 ])
 
