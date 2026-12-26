@@ -76,7 +76,7 @@
 +
 +  deps = [
 +    "//third_party/rust/helium/arrayvec/v0_7:lib",
-+    "//third_party/rust/helium/base64/v0_22:lib",
++    "//third_party/rust/helium/base64/v0_23:lib",
 +    "//third_party/rust/helium/bitflags/v2:lib",
 +    "//third_party/rust/helium/cssparser/v0_35:lib",
 +    "//third_party/rust/helium/flatbuffers/v25:lib",
@@ -316,26 +316,26 @@
 +  proc_macro_configs -= _configs_to_remove
 +  proc_macro_configs += _configs_to_add
 +}
---- a/third_party/rust/helium/base64/v0_22/BUILD.gn
-+++ b/third_party/rust/helium/base64/v0_22/BUILD.gn
+--- a/third_party/rust/helium/base64/v0_23/BUILD.gn
++++ b/third_party/rust/helium/base64/v0_23/BUILD.gn
 @@ -0,0 +1,7 @@
 +# Copyright 2026 The Helium Authors
 +# Use of this source code is governed by a BSD-style license that can be
 +# found in the LICENSE file.
 +
 +group("lib") {
-+  public_deps = [ "//third_party/rust/base64/v0_22:lib" ]
++  public_deps = [ "//third_party/rust/base64/v0_23:lib" ]
 +}
---- a/third_party/rust/helium/base64/v0_22/README.chromium
-+++ b/third_party/rust/helium/base64/v0_22/README.chromium
+--- a/third_party/rust/helium/base64/v0_23/README.chromium
++++ b/third_party/rust/helium/base64/v0_23/README.chromium
 @@ -0,0 +1,11 @@
 +Name: base64
 +URL: https://crates.io/crates/base64
-+Version: 0.22.1
-+Revision: e14400697453bcc85997119b874bc03d9601d0af
++Version: 0.23.1
++Revision: 069bf7067b949f5c0a92b6ceb82492920502f2c2
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Apache-2.0
-+License File: //third_party/rust/chromium_crates_io/vendor/base64-v0_22/LICENSE-APACHE
++License File: //third_party/rust/chromium_crates_io/vendor/base64-v0_23/LICENSE-APACHE
 +Shipped: yes
 +Security Critical: yes
 +
@@ -460,6 +460,24 @@
 +}
 --- a/third_party/rust/helium/chromium_crates_io/.cargo/config.toml
 +++ b/third_party/rust/helium/chromium_crates_io/.cargo/config.toml
+@@ -0,0 +1,15 @@
++# Only consider crate versions that have been published for at least 14 days,
++# to reduce the risk of ingesting a malicious release before it is detected
++# and yanked.  See https://crbug.com/562192366 and "Minimum publish age" in
++# //tools/crates/create_update_cl.md (including how to override this for
++# urgent security fixes).
++#
++# This applies to all `cargo` commands that run in this directory and talk to
++# crates.io (e.g. `gnrt add`, `gnrt update`, or the 1st step of `gnrt vendor`).
++#
++# The configuration for working offline, against the crates vendored under
++# `vendor/`, lives in `offline-config.toml`.  `cargo` doesn't pick it up
++# automatically - commands that need it (e.g. `gnrt gen`, or the 2nd step of
++# `gnrt vendor`) pass `--config .cargo/offline-config.toml`.
++[registry]
++global-min-publish-age = "14 days"
+--- a/third_party/rust/helium/chromium_crates_io/.cargo/offline-config.toml
++++ b/third_party/rust/helium/chromium_crates_io/.cargo/offline-config.toml
 @@ -0,0 +1,5 @@
 +[source.crates-io]
 +replace-with = 'vendored-sources'
@@ -468,7 +486,7 @@
 +directory = "vendor"
 --- a/third_party/rust/helium/chromium_crates_io/BUILD.gn.hbs
 +++ b/third_party/rust/helium/chromium_crates_io/BUILD.gn.hbs
-@@ -0,0 +1,266 @@
+@@ -0,0 +1,286 @@
 +# Copyright 2023 The Chromium Authors
 +# Use of this source code is governed by a BSD-style license that can be
 +# found in the LICENSE file.
@@ -519,9 +537,9 @@
 +  {{#with extra_kv.cpp_api_from_rust}}
 +  cpp_api_from_rust = {
 +    target_name = "cpp_api_from_rust"
-+    {{#if_key_present "deps" this}}
-+      deps = [
-+        {{#each this.deps}}
++    {{#if_key_present "bindings_deps" this}}
++      bindings_deps = [
++        {{#each this.bindings_deps}}
 +          "//third_party/rust/{{this}}:cpp_api_from_rust",
 +        {{/each}}
 +      ]
@@ -565,14 +583,22 @@
 +    ":lib",
 +    {{/if}}
 +    {{#each this.packages}}
++      {{#if this.target}}
++      "{{this.target}}",
++      {{else}}
 +      "{{@root.crate_path_prefix}}/{{this.name}}/{{this.epoch}}:lib",
++      {{/if}}
 +    {{/each}}
 +  ]
 +  {{else}}
 +  if ({{this.cond}}) {
 +    deps += [
 +      {{#each this.packages}}
++      {{#if this.target}}
++      "{{this.target}}",
++      {{else}}
 +      "{{@root.crate_path_prefix}}/{{this.name}}/{{this.epoch}}:lib",
++      {{/if}}
 +      {{/each}}
 +    ]
 +  }
@@ -588,7 +614,11 @@
 +  {{#if aliased_deps}}
 +  aliased_deps = {
 +    {{#each aliased_deps}}
++    {{#if this.1.target}}
++    {{this.0}} = "{{this.1.target}}"
++    {{else}}
 +    {{this.0}} = "{{@root.crate_path_prefix}}/{{this.1.name}}/{{this.1.epoch}}:lib"
++    {{/if}}
 +    {{/each}}
 +  }
 +  {{/if}}
@@ -596,14 +626,22 @@
 +  {{#if @first}}
 +  build_deps = [
 +    {{#each this.packages}}
++      {{#if this.target}}
++      "{{this.target}}",
++      {{else}}
 +      "{{@root.crate_path_prefix}}/{{this.name}}/{{this.epoch}}:buildrs_support",
++      {{/if}}
 +    {{/each}}
 +  ]
 +  {{else}}
 +  if ({{this.cond}}) {
 +    build_deps += [
 +    {{#each this.packages}}
++      {{#if this.target}}
++      "{{this.target}}",
++      {{else}}
 +      "{{@root.crate_path_prefix}}/{{this.name}}/{{this.epoch}}:buildrs_support",
++      {{/if}}
 +    {{/each}}
 +    ]
 +  }
@@ -737,7 +775,7 @@
 +{{/each}}
 --- a/third_party/rust/helium/chromium_crates_io/Cargo.lock
 +++ b/third_party/rust/helium/chromium_crates_io/Cargo.lock
-@@ -0,0 +1,620 @@
+@@ -0,0 +1,621 @@
 +# This file is automatically @generated by Cargo.
 +# It is not intended for manual editing.
 +version = 4
@@ -782,7 +820,7 @@
 +
 +[[package]]
 +name = "base64"
-+version = "0.22.1"
++version = "0.23.1"
 +
 +[[package]]
 +name = "bitflags"
@@ -864,7 +902,7 @@
 +
 +[[package]]
 +name = "either"
-+version = "1.18.0"
++version = "1.19.0"
 +
 +[[package]]
 +name = "flatbuffers"
@@ -885,7 +923,7 @@
 +
 +[[package]]
 +name = "icu_collections"
-+version = "2.2.0"
++version = "2.4.0"
 +dependencies = [
 + "displaydoc",
 + "potential_utf",
@@ -897,7 +935,7 @@
 +
 +[[package]]
 +name = "icu_locale_core"
-+version = "2.3.0"
++version = "2.4.0"
 +dependencies = [
 + "displaydoc",
 + "litemap",
@@ -908,7 +946,7 @@
 +
 +[[package]]
 +name = "icu_normalizer"
-+version = "2.2.0"
++version = "2.4.0"
 +dependencies = [
 + "icu_collections",
 + "icu_normalizer_data",
@@ -920,12 +958,13 @@
 +
 +[[package]]
 +name = "icu_normalizer_data"
-+version = "2.2.0"
++version = "2.4.0"
 +
 +[[package]]
 +name = "icu_properties"
-+version = "2.2.0"
++version = "2.4.0"
 +dependencies = [
++ "displaydoc",
 + "icu_collections",
 + "icu_locale_core",
 + "icu_properties_data",
@@ -936,11 +975,11 @@
 +
 +[[package]]
 +name = "icu_properties_data"
-+version = "2.2.0"
++version = "2.4.0"
 +
 +[[package]]
 +name = "icu_provider"
-+version = "2.3.1"
++version = "2.4.0"
 +dependencies = [
 + "displaydoc",
 + "icu_locale_core",
@@ -1208,7 +1247,7 @@
 +
 +[[package]]
 +name = "smallvec"
-+version = "1.16.1"
++version = "1.16.4"
 +
 +[[package]]
 +name = "stable_deref_trait"
@@ -1236,11 +1275,11 @@
 +
 +[[package]]
 +name = "synstructure"
-+version = "0.13.2"
++version = "0.14.0"
 +dependencies = [
 + "proc-macro2",
 + "quote",
-+ "syn 2.0.119",
++ "syn 3.0.3",
 +]
 +
 +[[package]]
@@ -1263,7 +1302,7 @@
 +
 +[[package]]
 +name = "tinystr"
-+version = "0.8.4"
++version = "0.8.5"
 +dependencies = [
 + "displaydoc",
 + "zerovec",
@@ -1271,7 +1310,7 @@
 +
 +[[package]]
 +name = "unicode-ident"
-+version = "1.0.24"
++version = "1.0.27"
 +
 +[[package]]
 +name = "url"
@@ -1294,7 +1333,7 @@
 +
 +[[package]]
 +name = "yoke"
-+version = "0.8.3"
++version = "0.8.4"
 +dependencies = [
 + "stable_deref_trait",
 + "yoke-derive",
@@ -1303,11 +1342,11 @@
 +
 +[[package]]
 +name = "yoke-derive"
-+version = "0.8.2"
++version = "0.8.4"
 +dependencies = [
 + "proc-macro2",
 + "quote",
-+ "syn 2.0.119",
++ "syn 3.0.3",
 + "synstructure",
 +]
 +
@@ -1320,11 +1359,11 @@
 +
 +[[package]]
 +name = "zerofrom-derive"
-+version = "0.1.7"
++version = "0.1.8"
 +dependencies = [
 + "proc-macro2",
 + "quote",
-+ "syn 2.0.119",
++ "syn 3.0.3",
 + "synstructure",
 +]
 +
@@ -1339,7 +1378,7 @@
 +
 +[[package]]
 +name = "zerovec"
-+version = "0.11.8"
++version = "0.11.9"
 +dependencies = [
 + "yoke",
 + "zerofrom",
@@ -1348,7 +1387,7 @@
 +
 +[[package]]
 +name = "zerovec-derive"
-+version = "0.11.6"
++version = "0.11.7"
 +dependencies = [
 + "proc-macro2",
 + "quote",
@@ -1379,7 +1418,7 @@
 +# Reuse compatible crates already vendored and built by Chromium. These path
 +# overrides apply only while resolving Helium's workspace.
 +[patch.crates-io]
-+base64 = { path = "../../chromium_crates_io/vendor/base64-v0_22" }
++base64 = { path = "../../chromium_crates_io/vendor/base64-v0_23" }
 +displaydoc = { path = "../../chromium_crates_io/vendor/displaydoc-v0_2" }
 +either = { path = "../../chromium_crates_io/vendor/either-v1" }
 +icu_collections = { path = "../../chromium_crates_io/vendor/icu_collections-v2" }
@@ -1401,7 +1440,7 @@
 +serde_derive = { path = "../../chromium_crates_io/vendor/serde_derive-v1" }
 +smallvec = { path = "../../chromium_crates_io/vendor/smallvec-v1" }
 +syn = { path = "../../chromium_crates_io/vendor/syn-v2" }
-+synstructure = { path = "../../chromium_crates_io/vendor/synstructure-v0_13" }
++synstructure = { path = "../../chromium_crates_io/vendor/synstructure-v0_14" }
 +tinystr = { path = "../../chromium_crates_io/vendor/tinystr-v0_8" }
 +unicode-ident = { path = "../../chromium_crates_io/vendor/unicode-ident-v1" }
 +utf8_iter = { path = "../../chromium_crates_io/vendor/utf8_iter-v1" }
@@ -2072,8 +2111,8 @@
 @@ -0,0 +1,12 @@
 +Name: either
 +URL: https://crates.io/crates/either
-+Version: 1.18.0
-+Revision: ce6f07fc3d56d6a56ecfc32256d2c33bd0b4ad09
++Version: 1.19.0
++Revision: 1e4326df5972eb4a0ced66cb3b67fa0c5aca8493
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Apache-2.0
 +License File: //third_party/rust/chromium_crates_io/vendor/either-v1/LICENSE-APACHE
@@ -2267,8 +2306,8 @@
 @@ -0,0 +1,11 @@
 +Name: icu_collections
 +URL: https://crates.io/crates/icu_collections
-+Version: 2.2.0
-+Revision: c9fac4e625ccb2c6a7aa35079fff9709db4385ac
++Version: 2.4.0
++Revision: 031d9e89f6a3fd26a14491e090729d46094328fd
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Unicode-3.0
 +License File: //third_party/rust/chromium_crates_io/vendor/icu_collections-v2/LICENSE
@@ -2291,8 +2330,8 @@
 @@ -0,0 +1,11 @@
 +Name: icu_locale_core
 +URL: https://crates.io/crates/icu_locale_core
-+Version: 2.3.0
-+Revision: a14f2dad852be26bad277ae704abf27a15cbfed1
++Version: 2.4.0
++Revision: 031d9e89f6a3fd26a14491e090729d46094328fd
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Unicode-3.0
 +License File: //third_party/rust/chromium_crates_io/vendor/icu_locale_core-v2/LICENSE
@@ -2315,8 +2354,8 @@
 @@ -0,0 +1,11 @@
 +Name: icu_normalizer
 +URL: https://crates.io/crates/icu_normalizer
-+Version: 2.2.0
-+Revision: c9fac4e625ccb2c6a7aa35079fff9709db4385ac
++Version: 2.4.0
++Revision: 031d9e89f6a3fd26a14491e090729d46094328fd
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Unicode-3.0
 +License File: //third_party/rust/chromium_crates_io/vendor/icu_normalizer-v2/LICENSE
@@ -2324,30 +2363,6 @@
 +Security Critical: yes
 +
 +Description: API for normalizing text into Unicode Normalization Forms
---- a/third_party/rust/helium/icu_normalizer_data/v2/BUILD.gn
-+++ b/third_party/rust/helium/icu_normalizer_data/v2/BUILD.gn
-@@ -0,0 +1,7 @@
-+# Copyright 2026 The Helium Authors
-+# Use of this source code is governed by a BSD-style license that can be
-+# found in the LICENSE file.
-+
-+group("lib") {
-+  public_deps = [ "//third_party/rust/icu_normalizer_data/v2:lib" ]
-+}
---- a/third_party/rust/helium/icu_normalizer_data/v2/README.chromium
-+++ b/third_party/rust/helium/icu_normalizer_data/v2/README.chromium
-@@ -0,0 +1,11 @@
-+Name: icu_normalizer_data
-+URL: https://crates.io/crates/icu_normalizer_data
-+Version: 2.2.0
-+Revision: c9fac4e625ccb2c6a7aa35079fff9709db4385ac
-+Update Mechanism: Manual (https://crbug.com/449898466)
-+License: Unicode-3.0
-+License File: //third_party/rust/chromium_crates_io/vendor/icu_normalizer_data-v2/LICENSE
-+Shipped: yes
-+Security Critical: yes
-+
-+Description: Data for the icu_normalizer crate
 --- a/third_party/rust/helium/icu_properties/v2/BUILD.gn
 +++ b/third_party/rust/helium/icu_properties/v2/BUILD.gn
 @@ -0,0 +1,7 @@
@@ -2363,8 +2378,8 @@
 @@ -0,0 +1,11 @@
 +Name: icu_properties
 +URL: https://crates.io/crates/icu_properties
-+Version: 2.2.0
-+Revision: c9fac4e625ccb2c6a7aa35079fff9709db4385ac
++Version: 2.4.0
++Revision: 031d9e89f6a3fd26a14491e090729d46094328fd
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Unicode-3.0
 +License File: //third_party/rust/chromium_crates_io/vendor/icu_properties-v2/LICENSE
@@ -2372,30 +2387,6 @@
 +Security Critical: yes
 +
 +Description: Definitions for Unicode properties
---- a/third_party/rust/helium/icu_properties_data/v2/BUILD.gn
-+++ b/third_party/rust/helium/icu_properties_data/v2/BUILD.gn
-@@ -0,0 +1,7 @@
-+# Copyright 2026 The Helium Authors
-+# Use of this source code is governed by a BSD-style license that can be
-+# found in the LICENSE file.
-+
-+group("lib") {
-+  public_deps = [ "//third_party/rust/icu_properties_data/v2:lib" ]
-+}
---- a/third_party/rust/helium/icu_properties_data/v2/README.chromium
-+++ b/third_party/rust/helium/icu_properties_data/v2/README.chromium
-@@ -0,0 +1,11 @@
-+Name: icu_properties_data
-+URL: https://crates.io/crates/icu_properties_data
-+Version: 2.2.0
-+Revision: c9fac4e625ccb2c6a7aa35079fff9709db4385ac
-+Update Mechanism: Manual (https://crbug.com/449898466)
-+License: Unicode-3.0
-+License File: //third_party/rust/chromium_crates_io/vendor/icu_properties_data-v2/LICENSE
-+Shipped: yes
-+Security Critical: yes
-+
-+Description: Data for the icu_properties crate
 --- a/third_party/rust/helium/icu_provider/v2/BUILD.gn
 +++ b/third_party/rust/helium/icu_provider/v2/BUILD.gn
 @@ -0,0 +1,7 @@
@@ -2411,8 +2402,8 @@
 @@ -0,0 +1,11 @@
 +Name: icu_provider
 +URL: https://crates.io/crates/icu_provider
-+Version: 2.3.1
-+Revision: 898d79c69f37da7b45a15a5714663c9b59b3d928
++Version: 2.4.0
++Revision: 031d9e89f6a3fd26a14491e090729d46094328fd
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Unicode-3.0
 +License File: //third_party/rust/chromium_crates_io/vendor/icu_provider-v2/LICENSE
@@ -4730,8 +4721,8 @@
 @@ -0,0 +1,11 @@
 +Name: smallvec
 +URL: https://crates.io/crates/smallvec
-+Version: 1.16.1
-+Revision: 700e1c3ff899cda7799b18e0804889105fc8beea
++Version: 1.16.4
++Revision: eab77462eda2767d2386f1d251928f474827e1c7
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Apache-2.0
 +License File: //third_party/rust/chromium_crates_io/vendor/smallvec-v1/LICENSE-APACHE
@@ -4836,7 +4827,7 @@
 +Description: Parser for Rust source code
 --- a/third_party/rust/helium/syn/v3/BUILD.gn
 +++ b/third_party/rust/helium/syn/v3/BUILD.gn
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,136 @@
 +# Copyright 2023 The Chromium Authors
 +# Use of this source code is governed by a BSD-style license that can be
 +# found in the LICENSE file.
@@ -4931,9 +4922,11 @@
 +    "default",
 +    "derive",
 +    "extra-traits",
++    "fold",
 +    "parsing",
 +    "printing",
 +    "proc-macro",
++    "visit",
 +  ]
 +
 +  # Only for usage from third-party crates. Add the crate to
@@ -4971,26 +4964,26 @@
 +  proc_macro_configs -= _configs_to_remove
 +  proc_macro_configs += _configs_to_add
 +}
---- a/third_party/rust/helium/synstructure/v0_13/BUILD.gn
-+++ b/third_party/rust/helium/synstructure/v0_13/BUILD.gn
+--- a/third_party/rust/helium/synstructure/v0_14/BUILD.gn
++++ b/third_party/rust/helium/synstructure/v0_14/BUILD.gn
 @@ -0,0 +1,7 @@
 +# Copyright 2026 The Helium Authors
 +# Use of this source code is governed by a BSD-style license that can be
 +# found in the LICENSE file.
 +
 +group("lib") {
-+  public_deps = [ "//third_party/rust/synstructure/v0_13:lib" ]
++  public_deps = [ "//third_party/rust/synstructure/v0_14:lib" ]
 +}
---- a/third_party/rust/helium/synstructure/v0_13/README.chromium
-+++ b/third_party/rust/helium/synstructure/v0_13/README.chromium
+--- a/third_party/rust/helium/synstructure/v0_14/README.chromium
++++ b/third_party/rust/helium/synstructure/v0_14/README.chromium
 @@ -0,0 +1,11 @@
 +Name: synstructure
 +URL: https://crates.io/crates/synstructure
-+Version: 0.13.2
-+Revision: 91ead072fa43c55f35880bd7f75a2b0eab72a04e
++Version: 0.14.0
++Revision: 30cfafe36e42405e717a8e55da042a2835a698d7
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: MIT
-+License File: //third_party/rust/chromium_crates_io/vendor/synstructure-v0_13/LICENSE
++License File: //third_party/rust/chromium_crates_io/vendor/synstructure-v0_14/LICENSE
 +Shipped: yes
 +Security Critical: yes
 +
@@ -5169,8 +5162,8 @@
 @@ -0,0 +1,11 @@
 +Name: tinystr
 +URL: https://crates.io/crates/tinystr
-+Version: 0.8.4
-+Revision: a14f2dad852be26bad277ae704abf27a15cbfed1
++Version: 0.8.5
++Revision: 031d9e89f6a3fd26a14491e090729d46094328fd
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Unicode-3.0
 +License File: //third_party/rust/chromium_crates_io/vendor/tinystr-v0_8/LICENSE
@@ -5193,8 +5186,8 @@
 @@ -0,0 +1,11 @@
 +Name: unicode-ident
 +URL: https://crates.io/crates/unicode-ident
-+Version: 1.0.24
-+Revision: 5b54a632702b5744a1c40ea01c127c0ac0498172
++Version: 1.0.27
++Revision: c1ac3afb721f3cea6527bc2255340a04d0de3ca0
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Apache-2.0, Unicode-3.0
 +License File: //third_party/rust/chromium_crates_io/vendor/unicode-ident-v1/LICENSE-APACHE,//third_party/rust/chromium_crates_io/vendor/unicode-ident-v1/LICENSE-UNICODE
@@ -5350,8 +5343,8 @@
 @@ -0,0 +1,11 @@
 +Name: yoke
 +URL: https://crates.io/crates/yoke
-+Version: 0.8.3
-+Revision: a954ec29392c0225453404cb1f6a77f0ded27089
++Version: 0.8.4
++Revision: 031d9e89f6a3fd26a14491e090729d46094328fd
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Unicode-3.0
 +License File: //third_party/rust/chromium_crates_io/vendor/yoke-v0_8/LICENSE
@@ -5374,8 +5367,8 @@
 @@ -0,0 +1,11 @@
 +Name: yoke-derive
 +URL: https://crates.io/crates/yoke-derive
-+Version: 0.8.2
-+Revision: c9fac4e625ccb2c6a7aa35079fff9709db4385ac
++Version: 0.8.4
++Revision: a59ab860d4bda548e94dfbf992d87fe1f761bc55
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Unicode-3.0
 +License File: //third_party/rust/chromium_crates_io/vendor/yoke-derive-v0_8/LICENSE
@@ -5422,8 +5415,8 @@
 @@ -0,0 +1,11 @@
 +Name: zerofrom-derive
 +URL: https://crates.io/crates/zerofrom-derive
-+Version: 0.1.7
-+Revision: c9fac4e625ccb2c6a7aa35079fff9709db4385ac
++Version: 0.1.8
++Revision: ce235d80cf7cbd028e8bd59920420e1203b205b3
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Unicode-3.0
 +License File: //third_party/rust/chromium_crates_io/vendor/zerofrom-derive-v0_1/LICENSE
@@ -5470,8 +5463,8 @@
 @@ -0,0 +1,11 @@
 +Name: zerovec
 +URL: https://crates.io/crates/zerovec
-+Version: 0.11.8
-+Revision: c56bbb5a7b47409759113903764c456f13b418e5
++Version: 0.11.9
++Revision: 031d9e89f6a3fd26a14491e090729d46094328fd
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Unicode-3.0
 +License File: //third_party/rust/chromium_crates_io/vendor/zerovec-v0_11/LICENSE
@@ -5494,8 +5487,8 @@
 @@ -0,0 +1,11 @@
 +Name: zerovec-derive
 +URL: https://crates.io/crates/zerovec-derive
-+Version: 0.11.6
-+Revision: 898d79c69f37da7b45a15a5714663c9b59b3d928
++Version: 0.11.7
++Revision: 031d9e89f6a3fd26a14491e090729d46094328fd
 +Update Mechanism: Manual (https://crbug.com/449898466)
 +License: Unicode-3.0
 +License File: //third_party/rust/chromium_crates_io/vendor/zerovec-derive-v0_11/LICENSE

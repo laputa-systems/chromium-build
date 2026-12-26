@@ -1,51 +1,51 @@
 {
   "schema": 1,
   "chromium": {
-    "package_revision": 3,
-    "version": "156.0.8078.79",
-    "devtools_revision": "8c62f844ad8e0664ff41a633bfc17c472f1c5fd6",
-    "archive_filename": "chromium-156.0.8078.79-base.tar.zst",
-    "archive_url": "https://tarballs.imput.net/chromium-156.0.8078.79/chromium-156.0.8078.79-base.tar.zst",
-    "archive_size": 1983333568,
-    "archive_sha512": "da9336d2e161f9133bdf120136e855a0e4fa0a2bd5d3f236b30187f18731c5d6803aa3f2b78f1510fa9dfc88c779e4f10bf9123b826b28c18ceef97e83cf3c30",
-    "upstream_sha256": "114d5110f0ac4248434e23cd97c50380dc49c438e6d9657d6b4e6542576c81af"
+    "package_revision": 1,
+    "version": "159.0.8154.112",
+    "devtools_revision": "40da9a2f224cd64c35cc55d804891e70885339ba",
+    "archive_filename": "chromium-159.0.8154.112-base.tar.zst",
+    "archive_url": "https://tarballs.imput.net/chromium-159.0.8154.112/chromium-159.0.8154.112-base.tar.zst",
+    "archive_size": 2045903233,
+    "archive_sha512": "42e9384d67bf0e480c4a59d11f0a77e43f47adde49dd6ce897cc22b207e3e3e29d7386ce1a4db0a430827ecbdcf1c0535b52701d45058a98b9ee27e4c1005f32",
+    "upstream_sha256": "5cbefde8276d1aecff95546279d3005a4b5bf818e08b45849c2d7be895d9ddb4"
   },
   "source_inputs": {
     "ungoogled": {
-      "revision": "28a211ab4ab6b83d919966a4f58a6df23cf4fb29",
-      "filename": "ungoogled-28a211ab4ab6b83d919966a4f58a6df23cf4fb29.tar.gz",
-      "url": "https://github.com/ungoogled-software/ungoogled-chromium/archive/28a211ab4ab6b83d919966a4f58a6df23cf4fb29.tar.gz",
-      "size": 685920,
-      "sha512": "c76bab2452b95e83e624b52c688babd26bc84016c438ca17d38fbd498cec8db16da96db09e76da1766ef0291a73b7b7091a031ed28107a9ffdab38c191fb1f42"
+      "revision": "f14b2da7fafc8546ae2b303fcbb5df360ecb04a3",
+      "filename": "ungoogled-f14b2da7fafc8546ae2b303fcbb5df360ecb04a3.tar.gz",
+      "url": "https://github.com/ungoogled-software/ungoogled-chromium/archive/f14b2da7fafc8546ae2b303fcbb5df360ecb04a3.tar.gz",
+      "size": 663026,
+      "sha512": "272f386e2534f1c23ac87f723ad488b000d257a67fb431ed486125d49de462659a4493bb24063bfb945a78cdd30a8fd15fa46b43d1a4d0c72d64cbf851ab4ba8"
     },
     "portablelinux": {
-      "revision": "6f0aa178c2394fc0a177edc0fd64e41f402a0418",
-      "filename": "portablelinux-6f0aa178c2394fc0a177edc0fd64e41f402a0418.tar.gz",
-      "url": "https://github.com/ungoogled-software/ungoogled-chromium-portablelinux/archive/6f0aa178c2394fc0a177edc0fd64e41f402a0418.tar.gz",
-      "size": 33832,
-      "sha512": "c5e6477fbf67920983346c553937b4986c60007c5da93ae2b019b8ce7f0ba72a0c7f16f66febf8e6fcadd17e25f2848d47e5775371fbb970f3afecef47c4ea61"
+      "revision": "ce17c04d895ea10bec896f9bad096842bae99fce",
+      "filename": "portablelinux-ce17c04d895ea10bec896f9bad096842bae99fce.tar.gz",
+      "url": "https://github.com/ungoogled-software/ungoogled-chromium-portablelinux/archive/ce17c04d895ea10bec896f9bad096842bae99fce.tar.gz",
+      "size": 18549,
+      "sha512": "0b7a3756f82eca1147711ccd065a68f45a85db4334c44b401c324771250ae9f087d33b036d47cee7ae078f01ec5736319c4309c8972cd43d6b637c8d458da867"
     },
     "alpine": {
-      "revision": "4a3cc589c1e0ad0f7a26b519014e6322e1d5c419",
-      "filename": "aports-4a3cc589c1e0ad0f7a26b519014e6322e1d5c419.tar.gz",
-      "url": "https://gitlab.alpinelinux.org/alpine/aports/-/archive/4a3cc589c1e0ad0f7a26b519014e6322e1d5c419/aports-4a3cc589c1e0ad0f7a26b519014e6322e1d5c419.tar.gz",
-      "size": 14268061,
-      "sha512": "0207cd32606a1bd343e3b3ea8925735d1e18fa5668da2dc9a936f8b033318245234b328b7c8ef68166a90a9e7cf781873f6360cba5d5778126e5451be0dd2029"
+      "revision": "9196995e3d9d8c1543dbf789068928052209347c",
+      "filename": "aports-9196995e3d9d8c1543dbf789068928052209347c.tar.gz",
+      "url": "https://gitlab.alpinelinux.org/alpine/aports/-/archive/9196995e3d9d8c1543dbf789068928052209347c/aports-9196995e3d9d8c1543dbf789068928052209347c.tar.gz",
+      "size": 14891578,
+      "sha512": "bc59fc8575c25aba2ff50971d4276f747fd3e980af421c4ce760b377247a9282f7866ffff362e18bffdda22c5ab9a1408ff3dd7f6af696b0feca7a6e0b7cc26c"
     },
     "copium": {
-      "revision": "153.0",
-      "filename": "copium-153.0.tar.gz",
-      "url": "https://codeberg.org/selfisekai/copium/archive/153.0.tar.gz",
-      "size": 30571,
-      "sha512": "6f8286defd231a589f4f042019a90595050c08821f8c1cfec843345ef724b4fc7233162f9a6da0857b838fccb8d36961eb28189ff0589abbe19e021dea64aff4"
+      "revision": "159.3",
+      "filename": "copium-159.3.tar.gz",
+      "url": "https://codeberg.org/selfisekai/copium/archive/159.3.tar.gz",
+      "size": 24072,
+      "sha512": "28ba1f24a1684b6e8d7916cdfc6c84cbde0ac72cce0ec6c47d4e53f7fec1504720bf59a47a99e8f6de6306f412b9e1ff6459b4459b6bc388b7d3e01a5d05999f"
     },
     "linux_overlay": {
-      "revision": "156.0.8078.79",
-      "filename": "chromium-156.0.8078.79-linux-x64.tar.zst",
-      "url": "https://tarballs.imput.net/chromium-156.0.8078.79/chromium-156.0.8078.79-linux-x64.tar.zst",
-      "size": 1198388088,
-      "sha512": "47141b7d106929b0e02051bd11ec6327aa819a0995732b4401ba8d2e9f13f8fc99fd4b139b93c4937317e0567838f9fbd383eafc06fd1a51fef57f68a5086d22",
-      "upstream_sha256": "372a08accf4fef2717959b5f06e1da4f6ca991033ce6848cab63c4ebab37e459",
+      "revision": "159.0.8154.112",
+      "filename": "chromium-159.0.8154.112-linux-x64.tar.zst",
+      "url": "https://tarballs.imput.net/chromium-159.0.8154.112/chromium-159.0.8154.112-linux-x64.tar.zst",
+      "size": 1929624410,
+      "sha512": "fef05e42f08fe419656a3849027baaa166a93403248f10ab11b2c26c2e86688dd1b2b1f4df688ddc40b172fcd65dc71d996e3c3ab8760a68ed1d0332eb0bf0c6",
+      "upstream_sha256": "b6c4508891a7b3fdea5f2e7dce3a842739ab0ca394b0ece674e775f54d2dfe29",
       "extract_after": "chromium"
     }
   },
@@ -60,8 +60,8 @@
   },
   "source_identity": {
     "schema": 1,
-    "chromium_version": "156.0.8078.79",
-    "devtools_revision": "8c62f844ad8e0664ff41a633bfc17c472f1c5fd6"
+    "chromium_version": "159.0.8154.112",
+    "devtools_revision": "40da9a2f224cd64c35cc55d804891e70885339ba"
   },
   "build_tools": {
     "ninja": {
@@ -92,11 +92,11 @@
         "linux_arch": "x86_64",
         "chromium_cpu": "x64",
         "target_triple": "x86_64-unknown-linux-musl",
-        "revision": "llvmorg-24-init-3796-g20e97c4b-2",
-        "archive_filename": "clang-llvmorg-24-init-3796-g20e97c4b-2.tar.xz",
-        "archive_size": 59131228,
-        "archive_url": "https://commondatastorage.googleapis.com/chromium-browser-clang/Linux_x64/clang-llvmorg-24-init-3796-g20e97c4b-2.tar.xz",
-        "archive_sha256": "86d53b33007a35695645e3867589a20f6f8aeedd146331e1a2ec8fd371e05ea2"
+        "revision": "llvmorg-24-init-17044-gc3223914-1",
+        "archive_filename": "clang-llvmorg-24-init-17044-gc3223914-1.tar.xz",
+        "archive_size": 58862184,
+        "archive_url": "https://commondatastorage.googleapis.com/chromium-browser-clang/Linux_x64/clang-llvmorg-24-init-17044-gc3223914-1.tar.xz",
+        "archive_sha256": "4312432fd57f94766b62264161ec4afabeaca066fc812cf038efa88c154ef4da"
       },
       "arm64": {
         "linux_arch": "aarch64",

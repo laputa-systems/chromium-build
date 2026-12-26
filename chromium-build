@@ -188,10 +188,10 @@ case "$ARCH" in
         platform=linux/amd64
         base_image=alpine@sha256:d56c381f961d307a21b3ca004cf1e3910f106644aefb1f43e654c8a56c4fd395
         rust_host_linker=/opt/chromium-build/scripts/rust-host-linker
-        llvm_url=https://commondatastorage.googleapis.com/chromium-browser-clang/Linux_x64/clang-llvmorg-24-init-3796-g20e97c4b-2.tar.xz
-        llvm_sha256=86d53b33007a35695645e3867589a20f6f8aeedd146331e1a2ec8fd371e05ea2
-        llvm_size=59131228
-        llvm_revision=llvmorg-24-init-3796-g20e97c4b-2
+        llvm_url=https://commondatastorage.googleapis.com/chromium-browser-clang/Linux_x64/clang-llvmorg-24-init-17044-gc3223914-1.tar.xz
+        llvm_sha256=4312432fd57f94766b62264161ec4afabeaca066fc812cf038efa88c154ef4da
+        llvm_size=58862184
+        llvm_revision=llvmorg-24-init-17044-gc3223914-1
         ;;
     arm64)
         platform=linux/arm64

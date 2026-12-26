@@ -55,7 +55,7 @@ class ReleaseNoticesTests(unittest.TestCase):
         with tarfile.open(inputs / "seahash-4.1.0.crate", "w:gz") as archive:
             add(archive, "seahash-4.1.0/Cargo.toml", b'[package]\nname = "seahash"\nlicense = "MIT/Apache-2.0"\n')
         self.put_json(self.work / "metadata/adblock.json", {"crates": [{"name": "seahash", "version": "4.1.0", "sha256": pin(inputs / "seahash-4.1.0.crate")["sha256"]}]})
-        base = {"archive_url": "https://example.org/base.tar", "archive_sha512": "a" * 128}
+        base = {"version": "9.1", "archive_url": "https://example.org/base.tar", "archive_sha512": "a" * 128}
         self.put_json(self.root / "config/inputs.lock", {
             "chromium": base,
             "source_inputs": {"ungoogled": pin(inputs / "ungoogled.tar.gz"), "linux_overlay": {"url": "https://example.org/overlay.tar", "sha512": "b" * 128}},
@@ -67,7 +67,7 @@ class ReleaseNoticesTests(unittest.TestCase):
             "source_inputs": {"lib-1.tar.gz": pin(inputs / "lib-1.tar.gz")},
             "crate_texts": {"seahash": ["seahash.txt"]},
             "components": [
-                {"name": "chromium", "version": "1", "license": "BSD-3-Clause", "declared_by": "LICENSE", "files": ["chrome", "*.pak"], "texts": ["source:LICENSE"], "inputs": ["chromium"]},
+                {"name": "chromium", "license": "BSD-3-Clause", "declared_by": "LICENSE", "files": ["chrome", "*.pak"], "texts": ["source:LICENSE"], "inputs": ["chromium"]},
                 {"name": "adblock", "version": "1", "license": "GPL-3.0-only", "declared_by": "LICENSE", "files": ["chrome", "resources/*"], "texts": ["GPL-3.0.txt"],
                  "source": "https://example.org/adblock", "source_by": "The patches are the source.", "patches": ["local/adblock-*"]},
                 {"name": "lib", "packages": ["lib-1.0-r1"], "license": "LGPL-2.1-or-later AND LicenseRef-odd", "declared_by": "Alpine", "files": ["lib/lib.so.1"], "texts": ["lib.txt"],
@@ -120,6 +120,7 @@ class ReleaseNoticesTests(unittest.TestCase):
                          "lib/lib.so.1 is a separate shared object", hashlib.sha256(b"adblock\n").hexdigest() + "  adblock-a.patch"):
             self.assertIn(expected, statement)
         notices = (self.package / release_notices.NOTICES).read_text(encoding="utf-8")
+        self.assertIn("chromium 9.1\n", notices)
         self.assertIn("seahash 4.1.0\n  Licence: MIT OR Apache-2.0", notices)
         self.assertIn("Licence: MIT (stated by https://example.org/LICENSE)", notices)
         for name in ("chromium-build/config/patches/adblock-a.patch", "inputs/lib-1.tar.gz", "inputs/seahash-4.1.0.crate",

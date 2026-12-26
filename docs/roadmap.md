@@ -30,10 +30,56 @@ This is the single plan for this repository: all current and future work, and th
 - **Helium retired, 2026-12-23:** the repository builds only the `chromium`
   product. Published Helium archives and tags stay. The desktops' prepared
   source trees did not change with the removal.
-- **Next:** CHB-42, the move to Chromium 159 on linux/amd64. Then resolve the [static browser startup constraint](static-musl-linux.md#static-browser-startup-constraint)
+- **Chromium 159 paused, 2026-12-23:** the source is ported and passes gates
+  A to F for `chromium-desktop-release` on amd64. The full build is stopped
+  part-way to free the shared host; nothing is packaged or accepted. Resume
+  just before the Workstation install gate, or earlier if the owner asks:
+  [resume the Chromium 159 build](#resume-the-chromium-159-build).
+- **Next:** CHB-42 when its resume condition is met. Until then resolve the [static browser startup constraint](static-musl-linux.md#static-browser-startup-constraint)
   in CHB-40 and qualify the browser's graphics and NSS paths with its
   existing process isolation. The arm64 helper build and qualification
   remain open.
+
+## Resume the Chromium 159 build
+
+The build stopped on 2026-12-23 at 21:27 UTC, interrupted cleanly. Its last run
+reached step 11,399 of 34,307, on top of about 21,800 steps from earlier runs.
+Ninja continues from the finished objects in two Docker volumes on threadripper.
+Keep both:
+
+- `ungoogled-chromium-159-desktop-work-amd64`: sources, inputs and build output
+- `ungoogled-chromium-159-ccache-amd64`: compiler cache
+
+The builder image is `ungoogled-chromium-desktop-builder:159.0.8154.112-amd64`.
+
+One compile failed and is redone on resume: `core_hot/element.o`, from Blink's
+`element.cc`. The container reached its 8 GiB limit and the kernel killed that
+compiler. The same command passed when run alone, so the source is fine.
+
+Resume from a checkout of `feat/chromium-159`, or of the branch it merged into:
+
+```sh
+CHROMIUM_CONTAINER_LIMITS='--memory 14g --memory-swap 14g --cpuset-cpus 8-15 --cpu-shares 128' \
+  agent-admit --class bench --name chb42-build --memory-max 14G --wait 20m -- \
+  nice -n 10 ./chromium-build --profile chromium-desktop-release --arch amd64 --jobs 7 build
+```
+
+This includes the final `chrome` link. Exit 75 means the host has no room yet;
+run it again. Expect at least three more hours.
+
+- **Memory:** 8 GiB is too little for seven jobs. The container kept reaching
+  its limit, dropped its file cache and read its sources again: 108 GB read and
+  84 GB written in 84 minutes. Use more memory, or fewer jobs if 14 GiB does
+  not fit.
+- **Links:** `--thinlto-jobs=all` follows the CPU set, so keep
+  `--cpuset-cpus`. With 32 threads the `mksnapshot` link was killed at
+  5 GiB; with 8 threads it passed at 8 GiB. The final link has not run yet, so
+  its memory need is unknown.
+- **After the build:** run `image` and the gates again before packaging,
+  because the notices scripts changed after this image was built. Then follow
+  [Build and acceptance](linux.md#build-and-acceptance) and the
+  [workstation profile](linux.md#workstation-profile). The Wayland product's
+  source preparation is also still open.
 
 ## Campaign: Kache across the Chromium build
 

@@ -145,7 +145,7 @@ def desktop_expected(args):
         "enable_openxr": False,
         "enable_vr": False,
         "optimize_webui": False,
-        "v8_use_metagen_instance_types": False,
+        "v8_use_metagen": False,
     }
 
 

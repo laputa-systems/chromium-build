@@ -165,6 +165,10 @@ def locked_input(name: str, lock: JsonObject) -> str:
     return f"{entry.get('url') or entry['archive_url']} sha512:{entry.get('sha512') or entry['archive_sha512']}"
 
 
+def locked_version(name: str, lock: JsonObject) -> str:
+    return lock["chromium"]["version"] if name == "chromium" else lock["source_inputs"][name]["revision"]
+
+
 def bundle_components(notices: JsonObject, inputs: Inputs, lock: JsonObject, origins: JsonObject) -> list[Component]:
     resolved = set(read_json(inputs.product.package_lock)["resolved"])
     components = []
@@ -186,7 +190,7 @@ def bundle_components(notices: JsonObject, inputs: Inputs, lock: JsonObject, ori
         match = re.fullmatch(r"(.+?)-([0-9][^-]*-r[0-9]+)", packages[0]) if packages else None
         components.append(Component(
             name=name,
-            version=match[2] if match else entry["version"],
+            version=match[2] if match else entry.get("version") or locked_version(entry["inputs"][0], lock),
             license=entry["license"],
             declared_by=entry["declared_by"],
             files=entry["files"],

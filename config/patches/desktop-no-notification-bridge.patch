@@ -8,33 +8,33 @@
  #include "build/build_config.h"
  #include "build/buildflag.h"
  #include "chrome/browser/browser_process.h"
-@@ -117,7 +118,9 @@
+@@ -117,7 +118,9 @@ void NotificationPlatformBridgeDelegator::Display(
      const message_center::Notification& notification,
      std::unique_ptr<NotificationCommon::Metadata> metadata) {
    NotificationPlatformBridge* bridge = GetBridgeForType(notification_type);
--  DCHECK(bridge);
+-  CHECK(bridge, base::NotFatalUntil::M161);
 +  if (!bridge) {
 +    return;
 +  }
    bridge->Display(notification_type, profile_, notification,
                    std::move(metadata));
  }
-@@ -126,7 +129,9 @@
+@@ -126,7 +129,9 @@ void NotificationPlatformBridgeDelegator::Close(
      NotificationHandler::Type notification_type,
      const std::string& notification_id) {
    NotificationPlatformBridge* bridge = GetBridgeForType(notification_type);
--  DCHECK(bridge);
+-  CHECK(bridge, base::NotFatalUntil::M161);
 +  if (!bridge) {
 +    return;
 +  }
    bridge->Close(profile_, notification_id);
  }
  
-@@ -137,7 +142,12 @@
+@@ -137,7 +142,12 @@ void NotificationPlatformBridgeDelegator::GetDisplayed(
    // there would be only one bridge to query from.
    NotificationPlatformBridge* bridge =
        system_bridge_ ? system_bridge_.get() : message_center_bridge_.get();
--  DCHECK(bridge);
+-  CHECK(bridge, base::NotFatalUntil::M161);
 +  if (!bridge) {
 +    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
 +        FROM_HERE, base::BindOnce(std::move(callback), std::set<std::string>(),
@@ -44,11 +44,11 @@
    bridge->GetDisplayed(profile_, std::move(callback));
  }
  
-@@ -149,7 +159,12 @@
+@@ -149,7 +159,12 @@ void NotificationPlatformBridgeDelegator::GetDisplayedForOrigin(
    // there would be only one bridge to query from.
    NotificationPlatformBridge* bridge =
        system_bridge_ ? system_bridge_.get() : message_center_bridge_.get();
--  DCHECK(bridge);
+-  CHECK(bridge, base::NotFatalUntil::M161);
 +  if (!bridge) {
 +    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
 +        FROM_HERE, base::BindOnce(std::move(callback), std::set<std::string>(),

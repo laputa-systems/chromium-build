@@ -17,6 +17,7 @@ from script_support import ScriptFailure
 from test_desktop_runtime import write_stage_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
+LOCKED_VERSION = json.loads((ROOT / "config/inputs.lock").read_text(encoding="utf-8"))["chromium"]["version"]
 STAGE = runpy.run_path(str(ROOT / "scripts/stage-runtime.py"))
 PACKAGE = runpy.run_path(str(ROOT / "scripts/package-runtime.py"))
 DRIVER = runpy.run_path(str(ROOT / "scripts/test-fast-driver.py"))
@@ -152,9 +153,9 @@ class DesktopProductTests(unittest.TestCase):
             sway = Mock()
             sway.prepare.side_effect = RuntimeError("sway started")
             sway.log_path = output / "sway.log"
-            with patch.object(desktop_test_fast, "run_headless", headless), patch.object(desktop_test_fast, "HeadlessSway", return_value=sway) as constructor, patch.object(desktop_test_fast.subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout="Chromium 156.0.8078.79", stderr="")), self.assertRaisesRegex(RuntimeError, "sway started"):
+            with patch.object(desktop_test_fast, "run_headless", headless), patch.object(desktop_test_fast, "HeadlessSway", return_value=sway) as constructor, patch.object(desktop_test_fast.subprocess, "run", return_value=SimpleNamespace(returncode=0, stdout=f"Chromium {LOCKED_VERSION}", stderr="")), self.assertRaisesRegex(RuntimeError, "sway started"):
                 desktop_test_fast.run(args)
-            self.assertEqual(headless.call_args.args[-1], "Chrome/156.0.8078.79")
+            self.assertEqual(headless.call_args.args[-1], f"Chrome/{LOCKED_VERSION}")
             constructor.assert_called_once()
             sway.prepare.assert_called_once()
             sway.stop.assert_called_once()
@@ -162,8 +163,7 @@ class DesktopProductTests(unittest.TestCase):
     def test_desktop_identity_and_fixture(self):
         chromium = linux_product.desktop("chromium", "chromium-wayland-release")
         assert chromium is not None
-        lock = json.loads((ROOT / chromium.inputs).read_text())
-        self.assertEqual(f"{chromium.browser_prefix}/{lock['chromium']['version']}", "Chrome/156.0.8078.79")
+        self.assertEqual((chromium.inputs, chromium.browser_prefix), ("config/inputs.lock", "Chrome"))
         self.assertTrue((ROOT / "tests/fixtures" / chromium.fixture).is_file())
 
 

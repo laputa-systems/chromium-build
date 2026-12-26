@@ -1,36 +1,9 @@
---- a/chrome/browser/about_flags.cc
-+++ b/chrome/browser/about_flags.cc
-@@ -11208,7 +11208,7 @@
-      kOsMac | kOsWin | kOsLinux,
-      FEATURE_VALUE_TYPE(features::kGlicPrintMenuItem)},
- 
--#if !BUILDFLAG(IS_ANDROID)
-+#if !BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_PDF)
-     {"glic-pdf-summarize", flag_descriptions::kGlicPdfSummarizeName,
-      flag_descriptions::kGlicPdfSummarizeDescription, kOsDesktop,
-      FEATURE_WITH_PARAMS_VALUE_TYPE(features::kPdfGlicSummarize,
-@@ -11652,12 +11652,14 @@
-      FEATURE_VALUE_TYPE(
-          enterprise::webstore::kChromeWebStoreNavigationThrottle)},
- #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
-+#if BUILDFLAG(ENABLE_PRINTING)
-     {"align-pdf-default-print-settings-with-html",
-      flag_descriptions::kAlignPdfDefaultPrintSettingsWithHTMLName,
-      flag_descriptions::kAlignPdfDefaultPrintSettingsWithHTMLDescription,
-      kOsAll,
-      FEATURE_VALUE_TYPE(
-          printing::features::kAlignPdfDefaultPrintSettingsWithHTML)},
-+#endif  // BUILDFLAG(ENABLE_PRINTING)
- 
- #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-     BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
 --- a/chrome/browser/plugins/plugin_response_interceptor_url_loader_throttle.cc
 +++ b/chrome/browser/plugins/plugin_response_interceptor_url_loader_throttle.cc
-@@ -131,6 +131,15 @@
-   void SetPriority(net::RequestPriority priority,
-                    int32_t intra_priority_value) override {}
- };
-+
+@@ -99,6 +99,15 @@ void ClearAllButFrameAncestors(network::mojom::URLResponseHead* response_head) {
+   csp.swap(cleared);
+ }
+ 
 +bool IsOopifPdfMimeType(const std::string& mime_type) {
 +#if BUILDFLAG(ENABLE_PDF)
 +  return mime_type == pdf::kPDFMimeType &&
@@ -39,38 +12,39 @@
 +  return false;
 +#endif
 +}
- 
++
  }  // namespace
  
-@@ -197,6 +206,7 @@
+ PluginResponseInterceptorURLLoaderThrottle::
+@@ -163,6 +172,7 @@ void PluginResponseInterceptorURLLoaderThrottle::WillProcessResponse(
+       request_destination_ != network::mojom::RequestDestination::kDocument;
  
    std::string extension_id;
-   std::optional<MimeHandlerStreamManager::CachedFallbackBody> cached_body;
 +#if BUILDFLAG(ENABLE_PDF)
    if (response_head->mime_type == pdf::kPDFMimeType) {
      // A generic MIME handler extension called
      // chrome.mimeHandler.abortAndFallbackToNativeHandler() on a prior
-@@ -221,6 +231,7 @@
-       }
+@@ -179,6 +189,7 @@ void PluginResponseInterceptorURLLoaderThrottle::WillProcessResponse(
+       extension_id = extension_misc::kPdfExtensionId;
      }
    }
 +#endif  // BUILDFLAG(ENABLE_PDF)
  
    if (extension_id.empty()) {
      extension_id = PluginUtils::GetExtensionIdForMimeType(
-@@ -413,8 +424,7 @@
-     // forwarding-pipe creation failure the original source handle is
-     // returned via `forwarding_pipe`, so the body is never lost.
-     if (is_for_generic_mime_handler &&
--        original_mime_type == pdf::kPDFMimeType &&
--        chrome_pdf::features::IsOopifPdfEnabled()) {
-+        IsOopifPdfMimeType(original_mime_type)) {
-       mojo::ScopedDataPipeConsumerHandle forwarding_pipe;
-       body_cache = extensions::MimeHandlerBodyCache::Create(
-           std::move(consumer_handle), &forwarding_pipe);
+@@ -337,8 +348,7 @@ void PluginResponseInterceptorURLLoaderThrottle::WillProcessResponse(
+   // does today rather than changed alongside this. On forwarding-pipe
+   // creation failure the original source handle is returned via
+   // `forwarding_pipe`, so the body is never lost.
+-  if (is_for_generic_mime_handler && original_mime_type == pdf::kPDFMimeType &&
+-      chrome_pdf::features::IsOopifPdfEnabled()) {
++  if (is_for_generic_mime_handler && IsOopifPdfMimeType(original_mime_type)) {
+     mojo::ScopedDataPipeConsumerHandle forwarding_pipe;
+     body_cache = extensions::MimeHandlerBodyCache::Create(
+         std::move(consumer_handle), &forwarding_pipe);
 --- a/chrome/browser/ui/read_anything/read_anything_entry_point_controller.cc
 +++ b/chrome/browser/ui/read_anything/read_anything_entry_point_controller.cc
-@@ -85,8 +85,9 @@
+@@ -82,8 +82,9 @@ void LogDecision(ReadAnythingOmniboxChipDecision decision) {
    base::UmaHistogramEnumeration(kOmniboxDecisionHistogram, decision);
  }
  
@@ -81,7 +55,7 @@
  constexpr float kMaxNonAlphaFraction = 0.33;
  
  bool IsMostlyAlphaChars(const std::u16string& text) {
-@@ -136,13 +137,11 @@
+@@ -133,13 +134,11 @@ void RunPdfDistillableHeuristic(
  }
  #endif
  
@@ -97,7 +71,7 @@
  
  void OnReadabilityDecision(base::OnceCallback<void(bool)> result_callback,
                             bool should_show) {
-@@ -174,10 +173,12 @@
+@@ -171,10 +170,12 @@ void OnOptimizationGuideDecision(
  
    // This check is already done in CheckIfShouldSuggestReadingMode but it's
    // possible that the page was not detected as a PDF yet so check again.
@@ -110,7 +84,7 @@
  
    switch (decision) {
      case optimization_guide::OptimizationGuideDecision::kFalse:
-@@ -449,10 +450,12 @@
+@@ -476,10 +477,12 @@ void ReadAnythingEntryPointController::CheckIfShouldSuggestReadingMode(
      return;
    }
    content::WebContents* contents = tab->GetContents();
@@ -125,22 +99,7 @@
        OptimizationGuideKeyedServiceFactory::GetForProfile(bwi->GetProfile());
 --- a/chrome/browser/ui/webui/side_panel/read_anything/read_anything_untrusted_page_handler.cc
 +++ b/chrome/browser/ui/webui/side_panel/read_anything/read_anything_untrusted_page_handler.cc
-@@ -277,6 +277,14 @@
- 
- // The contents MIME type is fixed when the main frame commits, so this reliably
- // identifies full-page PDFs before their content frame exists.
-+bool OopifPdfEnabled() {
-+#if BUILDFLAG(ENABLE_PDF)
-+  return chrome_pdf::features::IsOopifPdfEnabled();
-+#else
-+  return false;
-+#endif
-+}
-+
- bool IsFullPagePdf(content::WebContents* contents) {
-   return contents && contents->GetContentsMimeType() == pdf::kPDFMimeType;
- }
-@@ -285,10 +293,14 @@
+@@ -328,10 +328,14 @@ bool IsPdfContents(content::WebContents* contents, bool has_pdf_observer) {
    if (!contents) {
      return false;
    }
@@ -155,14 +114,13 @@
  }
  
  // Returns the frame hosting the PDF's contents, or nullptr if `contents` is
-@@ -303,12 +315,16 @@
+@@ -346,12 +350,16 @@ bool IsPdfContents(content::WebContents* contents, bool has_pdf_observer) {
  // printing (printing::GetRenderFrameHostToUse) and Mahi
  // (mahi::GetPDFRenderFrameHost).
  content::RenderFrameHost* FindPdfContentFrame(content::WebContents* contents) {
 +#if BUILDFLAG(ENABLE_PDF)
    content::RenderFrameHost* embedder_host =
--      chrome_pdf::features::IsOopifPdfEnabled()
-+      OopifPdfEnabled()
+       chrome_pdf::features::IsOopifPdfEnabled()
            ? pdf_frame_util::FindFullPagePdfExtensionHost(contents)
            : contents->GetPrimaryMainFrame();
    return embedder_host ? pdf_frame_util::FindPdfChildFrame(embedder_host)
@@ -173,23 +131,17 @@
  }
  
  // Returns whether `rfh` is a subframe of the primary page that the primary main
-@@ -914,8 +930,9 @@
+@@ -976,6 +984,7 @@ bool ReadAnythingUntrustedPageHandler::IsObservingTree(
             IsWhatsNewEmbeddedContentFrame(rfh, main_frame);
    }
  
 +#if BUILDFLAG(ENABLE_PDF)
    content::RenderFrameHost* pdf_rfh =
--      chrome_pdf::features::IsOopifPdfEnabled()
-+      OopifPdfEnabled()
+       chrome_pdf::features::IsOopifPdfEnabled()
            ? pdf_frame_util::FindFullPagePdfExtensionHost(contents)
-           : pdf_frame_util::FindPdfChildFrame(contents->GetPrimaryMainFrame());
-   if (!pdf_rfh) {
-@@ -928,8 +945,11 @@
-   // For OOPIF PDFs, `pdf_rfh` is the extension host, while PDF content lives
-   // in its child frame. Accept both so requests targeting either the extension
+@@ -992,6 +1001,9 @@ bool ReadAnythingUntrustedPageHandler::IsObservingTree(
    // host or the content frame succeed.
--  return chrome_pdf::features::IsOopifPdfEnabled() &&
-+  return OopifPdfEnabled() &&
+   return chrome_pdf::features::IsOopifPdfEnabled() &&
           rfh == pdf_frame_util::FindPdfChildFrame(pdf_rfh);
 +#else
 +  return false;

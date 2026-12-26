@@ -1,14 +1,14 @@
 --- a/chrome/BUILD.gn
 +++ b/chrome/BUILD.gn
-@@ -19,6 +19,7 @@
+@@ -20,6 +20,7 @@ import("//chrome/browser/buildflags.gni")
  import("//chrome/chrome_paks.gni")
  import("//chrome/common/features.gni")
  import("//chrome/process_version_rc_template.gni")
 +import("//components/helium_adblock/features.gni")
  import("//components/optimization_guide/features.gni")
- import("//content/browser/devtools/features.gni")
  import("//content/public/common/features.gni")
-@@ -179,6 +180,12 @@
+ import("//extensions/buildflags/buildflags.gni")
+@@ -179,6 +180,12 @@ if (!is_android && !is_mac) {
      data = [ "$root_out_dir/resources.pak" ]
      data_deps = []
  
@@ -21,7 +21,7 @@
      if (is_win || is_linux || is_chromeos) {
        deps += [ "//components/webapps/isolated_web_apps:scheme" ]
      }
-@@ -1099,6 +1106,12 @@
+@@ -1129,6 +1136,12 @@ if (is_win) {
        "//chrome/browser/mac:install",
      ]
  
@@ -301,7 +301,7 @@
 +#endif  // CHROME_BROWSER_HELIUM_ADBLOCK_HELIUM_ADBLOCK_SERVICE_FACTORY_H_
 --- a/chrome/browser/profiles/BUILD.gn
 +++ b/chrome/browser/profiles/BUILD.gn
-@@ -6,6 +6,7 @@
+@@ -7,6 +7,7 @@ import("//chrome/common/request_header_integrity/buildflags.gni")
  import("//components/captive_portal/core/features.gni")
  import("//components/enterprise/buildflags/buildflags.gni")
  import("//components/guest_view/buildflags/buildflags.gni")
@@ -309,17 +309,17 @@
  import("//components/offline_pages/buildflags/features.gni")
  import("//components/on_device_translation/buildflags/features.gni")
  import("//components/signin/features.gni")
-@@ -872,6 +873,7 @@
-     "//components/commerce/core:feature_list",
+@@ -910,6 +911,7 @@ source_set("profiles_extra_parts_impl") {
      "//components/commerce/core:persisted_state_db_content_proto",
      "//components/enterprise/content",
+     "//components/enterprise/network_header_injection/core",
 +    "//components/helium_adblock:buildflags",
      "//components/manta",
      "//components/omnibox/browser",
-     "//components/optimization_guide/core",
-@@ -897,6 +899,10 @@
-     "//chrome/browser/search/background",
-   ]
+     "//components/on_device_translation/buildflags",
+@@ -935,6 +937,10 @@ source_set("profiles_extra_parts_impl") {
+ 
+   public_deps = [ "//chrome/browser/search/background" ]
  
 +  if (enable_native_adblock) {
 +    deps += [ "//chrome/browser/helium_adblock" ]
@@ -327,18 +327,18 @@
 +
    if (is_android) {
      deps += [
-       "//chrome/browser/android/thin_webview:initializer",
+       "//chrome/browser/android:persisted_tab_data",
 --- a/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
 +++ b/chrome/browser/profiles/chrome_browser_main_extra_parts_profiles.cc
-@@ -300,6 +300,7 @@
- #include "components/commerce/core/proto/persisted_state_db_content.pb.h"
+@@ -305,6 +305,7 @@
  #include "components/enterprise/buildflags/buildflags.h"
  #include "components/enterprise/content/clipboard_restriction_service.h"
+ #include "components/enterprise/network_header_injection/core/features.h"
 +#include "components/helium_adblock/buildflags.h"
  #include "components/offline_pages/buildflags/buildflags.h"
  #include "components/on_device_translation/buildflags/buildflags.h"
  #include "components/password_manager/content/browser/password_manager_log_router_factory.h"
-@@ -327,6 +328,10 @@
+@@ -334,6 +335,10 @@
  #include "ui/base/device_form_factor.h"
  #include "ui/webui/buildflags.h"
  
@@ -346,10 +346,10 @@
 +#include "chrome/browser/helium_adblock/helium_adblock_service_factory.h"
 +#endif
 +
- #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
-     BUILDFLAG(IS_CHROMEOS)
- #include "components/enterprise/network_header_injection/core/features.h"  // nogncheck
-@@ -1086,6 +1091,9 @@
+ #if BUILDFLAG(IS_WIN)
+ #include "chrome/browser/ui/search_promotion/search_promotion_manager_factory.h"
+ #endif
+@@ -1074,6 +1079,9 @@ void ChromeBrowserMainExtraPartsProfiles::
    GoogleGroupsManagerFactory::GetInstance();
    HatsServiceFactory::GetInstance();
    HeavyAdServiceFactory::GetInstance();
@@ -361,7 +361,7 @@
  #if !BUILDFLAG(IS_ANDROID)
 --- a/chrome/chrome_paks.gni
 +++ b/chrome/chrome_paks.gni
-@@ -9,6 +9,7 @@
+@@ -9,6 +9,7 @@ import("//chrome/browser/buildflags.gni")
  import("//chrome/common/features.gni")
  import("//components/compose/features.gni")
  import("//components/enterprise/buildflags/buildflags.gni")
@@ -369,7 +369,7 @@
  import("//components/safe_browsing/buildflags.gni")
  import("//extensions/buildflags/buildflags.gni")
  import("//pdf/features.gni")
-@@ -196,6 +197,13 @@
+@@ -211,6 +212,13 @@ template("chrome_extra_paks") {
        sources += invoker.additional_paks
      }
  

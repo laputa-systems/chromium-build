@@ -27,6 +27,7 @@ from script_support import JsonObject
 WORKSPACE_SOURCE = "components/helium_adblock/rs/crates"
 WORKSPACE = "third_party/rust/helium/chromium_crates_io"
 CHROMIUM_WORKSPACE = "third_party/rust/chromium_crates_io"
+OFFLINE_CONFIG = ".cargo/offline-config.toml"
 FILTERS = "third_party/adblock_filters"
 
 
@@ -142,14 +143,14 @@ def copy_workspace_inputs(source: Path) -> None:
         shutil.copyfile(origin / relative, workspace / relative)
     lock = (origin / "Cargo.lock").read_text(encoding="utf-8")
     (workspace / "Cargo.lock").write_text(re.sub(r'^checksum = "[^"]*"\n', "", lock, flags=re.MULTILINE), encoding="utf-8")
-    for relative in (".cargo/config.toml", "README.chromium.hbs", "BUILD.gn.hbs"):
+    for relative in (".cargo/config.toml", OFFLINE_CONFIG, "README.chromium.hbs", "BUILD.gn.hbs"):
         shutil.copyfile(chromium / relative, workspace / relative)
 
 
 def cargo_metadata(source: Path, environment: dict[str, str]) -> JsonObject:
     workspace = source / WORKSPACE
     result = subprocess.run(
-        [sys.executable, str(source / "tools/crates/run_cargo.py"), "metadata", "--locked", "--offline",
+        [sys.executable, str(source / "tools/crates/run_cargo.py"), "metadata", "--locked", "--offline", "--config", OFFLINE_CONFIG,
          "--format-version", "1", "--manifest-path", str(workspace / "Cargo.toml")],
         cwd=workspace, env=environment, capture_output=True, text=True, check=False,
     )
@@ -160,8 +161,10 @@ def cargo_metadata(source: Path, environment: dict[str, str]) -> JsonObject:
 
 def write_forwarders(source: Path, metadata: JsonObject) -> None:
     members = set(metadata["workspace_members"])
+    crates = tomllib.loads((source / CHROMIUM_WORKSPACE / "gnrt_config.toml").read_text(encoding="utf-8"))["crate"]
+    replaced = {name for name, crate in crates.items() if "replace_with" in crate}
     for package in metadata["packages"]:
-        if package["source"] is not None or package["id"] in members:
+        if package["source"] is not None or package["id"] in members or package["name"] in replaced:
             continue
         target = package["name"].replace("-", "_")
         crate_epoch = epoch(package["version"])

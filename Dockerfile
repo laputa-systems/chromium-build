@@ -21,10 +21,10 @@ ARG PROFILE=
 ARG PACKAGE_LOCK=config/packages.amd64.lock
 ARG INPUTS_LOCK=config/inputs.lock
 ARG SYSTEM_LIBRARY_POLICY=config/system-library-preflight.schema.json
-ARG LLVM_URL=https://commondatastorage.googleapis.com/chromium-browser-clang/Linux_x64/clang-llvmorg-24-init-3796-g20e97c4b-2.tar.xz
-ARG LLVM_SHA256=86d53b33007a35695645e3867589a20f6f8aeedd146331e1a2ec8fd371e05ea2
-ARG LLVM_SIZE=59131228
-ARG LLVM_REVISION=llvmorg-24-init-3796-g20e97c4b-2
+ARG LLVM_URL
+ARG LLVM_SHA256
+ARG LLVM_SIZE
+ARG LLVM_REVISION
 ARG RUST_HOST_LINKER=
 ARG CCACHE_MAXSIZE=10G
 
@@ -65,8 +65,9 @@ RUN set -eux; \
         echo "$LLVM_SHA256  /tmp/llvm.tar.xz" | sha256sum -c -; \
         tar -xJf /tmp/llvm.tar.xz -C /opt/chromium-llvm; \
         rm -f /tmp/llvm.tar.xz; \
-        test "$(cat /opt/chromium-llvm/cr_build_revision)" = llvmorg-24-init-3796-g20e97c4b-2; \
+        test "$(cat /opt/chromium-llvm/cr_build_revision)" = "$LLVM_REVISION"; \
         ln -s x86_64-unknown-linux-gnu /opt/chromium-llvm/lib/clang/24/lib/x86_64-unknown-linux-musl; \
+        mkdir -p /opt/chromium-llvm/lib/clang/24/lib/linux; \
         ln -s ../x86_64-unknown-linux-gnu/libclang_rt.builtins.a /opt/chromium-llvm/lib/clang/24/lib/linux/libclang_rt.builtins-x86_64.a; \
         ln -s llvm-ar /opt/chromium-llvm/bin/llvm-ranlib; \
         printf '%s\n' '--target=x86_64-unknown-linux-musl' '-rtlib=compiler-rt' '-fuse-ld=lld' > /opt/chromium-llvm/bin/clang.cfg; \
