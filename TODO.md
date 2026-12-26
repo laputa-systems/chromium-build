@@ -91,15 +91,6 @@ Next: 43
 - **Fix with:** make-invalid-states-unrepresentable
 - **Effort:** M
 
-### CHB-25 · P3 · Kill the whole process group when stream_command times out (was DSLP-8)
-
-- **Area:** macOS backend · lifecycle
-- **Where:** scripts/macos_backend.py (stream_command)
-- **Problem:** The timeout now fires on a silent command, but it terminates only the direct child. A phase such as pnpm run test:browser spawns descendants that keep the stdout pipe open, so the reader loop can still block until they exit. Not reproduced with a real tree; the design leaves it open. Moving the child to a new session would stop Ctrl-C reaching it, so the fix needs an explicit interrupt path.
-- **Recommendation:** Start the child in its own process group, kill the group on timeout and on KeyboardInterrupt, and test with a shell that backgrounds a sleeper. Accept: the test fails before and passes after, in under 15s.
-- **Fix with:** lifecycle-concurrency
-- **Effort:** S
-
 ### CHB-26 · P3 · Replace dict[str, Any] build documents with typed models (was DSLP-9)
 
 - **Area:** Build scripts · types
