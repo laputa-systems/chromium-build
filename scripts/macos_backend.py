@@ -20,6 +20,7 @@ import platform as host_platform
 import plistlib
 import re
 import shutil
+import signal
 import socket
 import stat
 import subprocess
@@ -40,6 +41,7 @@ from typing import Any, NoReturn
 
 MIN_MACOS = (26, 0, 0)
 FULL_BUILD_MIN_FREE_GB = 80
+STREAM_SHUTDOWN_GRACE_SECONDS = 10
 POST_FETCH_MIN_FREE_GB = 40
 RUST_TOOLCHAIN = "nightly-2026-09-15"
 DEFAULT_PROFILE = "macos-release"
@@ -428,17 +430,63 @@ def stream_command(
                 stderr=subprocess.STDOUT,
                 text=True,
                 bufsize=1,
+                start_new_session=True,
             )
+            lifecycle = threading.Lock()
+            output_drained = threading.Event()
+            expiry_requested = threading.Event()
+            group_stopped = threading.Event()
+            stopping = False
+            finished = False
+
+            def signal_group(sig: int) -> None:
+                try:
+                    os.killpg(process.pid, sig)
+                except ProcessLookupError:
+                    pass
+
+            def stop_group(sig: int, *, expired: bool) -> bool:
+                nonlocal stopping
+                with lifecycle:
+                    if finished or process.returncode is not None:
+                        return False
+                    if stopping:
+                        return True
+                    stopping = True
+                    if expired:
+                        timed_out.set()
+                try:
+                    signal_group(sig)
+                    if expired:
+                        output_drained.wait(STREAM_SHUTDOWN_GRACE_SECONDS)
+                    # The leader may have exited while descendants still own the pipe.
+                    # Do not reap it until both group signals have been sent.
+                    signal_group(signal.SIGKILL)
+                finally:
+                    group_stopped.set()
+                return True
+
+            def wait_for_status() -> int:
+                nonlocal finished
+                while True:
+                    with lifecycle:
+                        if stopping or expiry_requested.is_set():
+                            break
+                        try:
+                            status = process.wait(timeout=0)
+                        except subprocess.TimeoutExpired:
+                            pass
+                        else:
+                            finished = True
+                            return status
+                    expiry_requested.wait(0.02)
+                group_stopped.wait()
+                return process.wait()
 
             def stop_on_timeout() -> None:
-                if process.poll() is not None:
-                    return
-                timed_out.set()
-                process.terminate()
-                try:
-                    process.wait(timeout=10)
-                except subprocess.TimeoutExpired:
-                    process.kill()
+                expiry_requested.set()
+                if not stop_group(signal.SIGTERM, expired=True):
+                    group_stopped.set()
 
             watchdog = threading.Timer(timeout, stop_on_timeout) if timeout is not None else None
             if watchdog is not None:
@@ -449,10 +497,21 @@ def stream_command(
                     print(line, end="")
                     log.write(line)
                     log.flush()
-                status = process.wait()
+                output_drained.set()
+                status = wait_for_status()
+            except KeyboardInterrupt:
+                output_drained.set()
+                if stop_group(signal.SIGINT, expired=False):
+                    group_stopped.wait()
+                    process.wait()
+                raise
             finally:
+                output_drained.set()
                 if watchdog is not None:
                     watchdog.cancel()
+                    watchdog.join()
+                if process.stdout is not None:
+                    process.stdout.close()
     except OSError as error:
         fail(f"command failed: {' '.join(command)}: {error}")
     if timed_out.is_set():

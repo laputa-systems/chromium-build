@@ -5,8 +5,10 @@ import hashlib
 import io
 import os
 import shutil
+import signal
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -60,6 +62,85 @@ class MacOSBackendTests(unittest.TestCase):
         with self.assertRaisesRegex(backend.MacOSFailure, "timed out"):
             backend.stream_command(["sleep", "30"], env={}, cwd=None, log_path=log, timeout=0.5)
         self.assertLess(time.monotonic() - started, 15)
+
+    def test_stream_command_timeout_stops_descendants_even_after_leader_exit(self):
+        for tail in ("wait", "exit 0"):
+            with self.subTest(tail=tail):
+                marker = self.root / "descendant"
+                marker.unlink(missing_ok=True)
+                log = self.root / "descendant.log"
+                command = ["sh", "-c",
+                           f'(sleep 1.2; printf leaked > "$1") & {tail}',
+                           "fixture", str(marker)]
+                started = time.monotonic()
+                with self.assertRaisesRegex(backend.MacOSFailure, "timed out"):
+                    backend.stream_command(command, env={}, cwd=None, log_path=log, timeout=0.2)
+                self.assertLess(time.monotonic() - started, 15)
+                time.sleep(1.3)
+                self.assertFalse(marker.exists(), "descendant survived the timeout")
+
+    def test_stream_command_timeout_after_output_is_closed(self):
+        marker = self.root / "closed-output"
+        log = self.root / "closed-output.log"
+        command = ["sh", "-c",
+                   'exec 1>&- 2>&-; (sleep 1.2; printf leaked > "$1") & wait',
+                   "fixture", str(marker)]
+        with self.assertRaisesRegex(backend.MacOSFailure, "timed out"):
+            backend.stream_command(command, env={}, cwd=None, log_path=log, timeout=0.2)
+        time.sleep(1.3)
+        self.assertFalse(marker.exists(), "descendant survived after output was closed")
+
+    def test_stream_command_timeout_escalates_when_descendants_ignore_term(self):
+        marker = self.root / "ignored-term"
+        log = self.root / "ignore-term.log"
+        command = ["sh", "-c",
+                   'trap "" TERM; (sleep 1.2; printf leaked > "$1") & wait',
+                   "fixture", str(marker)]
+        with (
+            mock.patch.object(backend, "STREAM_SHUTDOWN_GRACE_SECONDS", 0.2, create=True),
+            self.assertRaisesRegex(backend.MacOSFailure, "timed out"),
+        ):
+            backend.stream_command(command, env={}, cwd=None, log_path=log, timeout=0.2)
+        time.sleep(1.3)
+        self.assertFalse(marker.exists(), "TERM-ignoring descendant survived escalation")
+
+    def test_stream_command_interrupt_stops_descendants(self):
+        marker = self.root / "interrupt-descendant"
+        ready = self.root / "interrupt-ready"
+        log = self.root / "interrupt.log"
+        command = ["sh", "-c",
+                   '(sleep 1.2; printf leaked > "$1") & printf ready > "$2"; wait',
+                   "fixture", str(marker), str(ready)]
+        cancelled = threading.Event()
+
+        def interrupt_when_ready():
+            deadline = time.monotonic() + 5
+            while not cancelled.is_set() and time.monotonic() < deadline:
+                if ready.exists():
+                    os.kill(os.getpid(), signal.SIGINT)
+                    return
+                cancelled.wait(0.01)
+
+        interrupt = threading.Thread(target=interrupt_when_ready)
+        interrupt.start()
+        try:
+            with self.assertRaises(KeyboardInterrupt):
+                backend.stream_command(command, env={}, cwd=None, log_path=log)
+        finally:
+            cancelled.set()
+            interrupt.join()
+        self.assertTrue(ready.exists())
+        time.sleep(1.3)
+        self.assertFalse(marker.exists(), "descendant survived the interrupt")
+
+    def test_stream_command_success_does_not_signal_completed_group(self):
+        for timeout in (None, 1):
+            with self.subTest(timeout=timeout), mock.patch.object(backend.os, "killpg") as signal_group:
+                log = self.root / "success.log"
+                backend.stream_command(["sh", "-c", "printf 'one\ntwo\n'"],
+                                       env={}, cwd=None, log_path=log, timeout=timeout)
+                self.assertEqual(log.read_text(), "one\ntwo\n")
+                signal_group.assert_not_called()
 
     def test_stream_command_logs_output_and_reports_a_failing_status(self):
         log = self.root / "failing.log"
