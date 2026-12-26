@@ -82,15 +82,6 @@ Next: 43
 - **Fix with:** deduplicate
 - **Effort:** M
 
-### CHB-24 · P3 · Stop macos_backend.main rebinding module globals (was DSLP-7)
-
-- **Area:** macOS backend · types
-- **Where:** scripts/macos_backend.py (main, DEFAULT_PROFILE, LOCK_RELATIVE, WorkLayout.__init__)
-- **Problem:** main declares global DEFAULT_PROFILE, LOCK_RELATIVE and rebinds them from --profile before any WorkLayout is built; WorkLayout.output and the lock loader read the globals. Importing the module and calling a phase function behaves differently from running main, and the tests only pass because the default profile is the one they use.
-- **Recommendation:** Carry the profile and lock path on WorkLayout (or a small frozen profile value) and drop the globals. Accept: no global statement in macos_backend.py; test_macos_backend covers the macos-release layout.
-- **Fix with:** make-invalid-states-unrepresentable
-- **Effort:** M
-
 ### CHB-26 · P3 · Replace dict[str, Any] build documents with typed models (was DSLP-9)
 
 - **Area:** Build scripts · types
