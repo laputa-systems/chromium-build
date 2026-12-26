@@ -62,7 +62,7 @@ with open(sys.argv[1], "r+") as stream:
         path = work / "locks" / "build.lock"
         result = subprocess.run(
             [sys.executable, "-I", "-c", probe, str(path)],
-            capture_output=True, text=True, timeout=5,
+            check=False, capture_output=True, text=True, timeout=5,
         )
         self.assertEqual(result.returncode, int(held), result.stderr)
         self.assertEqual(result.stderr, "")
@@ -110,9 +110,9 @@ with open(sys.argv[1], "r+") as stream:
             (KeyboardInterrupt(), 130, "macos-build: interrupted"),
         ):
             with self.subTest(expected=expected):
-                def fail_while_locked(layout):
+                def fail_while_locked(layout, injected=fault):
                     self.assert_entry_lock(layout.root, held=True)
-                    raise fault
+                    raise injected
 
                 with mock.patch.object(backend, "status_work", side_effect=fail_while_locked) as status:
                     code, stdout, stderr, work = self.invoke_main("status")
