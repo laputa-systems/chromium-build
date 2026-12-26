@@ -100,15 +100,6 @@ Next: 43
 - **Fix with:** typing-audit
 - **Effort:** L
 
-### CHB-27 · P3 · Test the macOS backend entry point and its exit codes (was DSLP-10)
-
-- **Area:** macOS backend · tests
-- **Where:** scripts/macos_backend.py (parse_arguments, main), tests/test_macos_backend.py
-- **Problem:** main maps MacOSFailure to exit 1, KeyboardInterrupt to 130 and unknown commands to a failure, rejects --headed-reference outside test-staged and any profile but the two macOS ones. Only ./chromium-build forwarding of one flag is tested now; no test calls main.
-- **Recommendation:** Add main-level tests with a temporary work root: each rejected argument, exit codes 0, 1 and 130, and the work-lock release. Prove one injected fault. Accept: the Verification section lists the test for the macOS backend entry.
-- **Fix with:** test-audit
-- **Effort:** S
-
 ### CHB-28 · P3 · Measure and test the Linux image scripts on a Linux host (was DSLP-11)
 
 - **Area:** Linux builder · tests
