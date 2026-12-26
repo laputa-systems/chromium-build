@@ -96,9 +96,11 @@ class MacOSBackendTests(unittest.TestCase):
         command = ["sh", "-c",
                    'trap "" TERM; (sleep 1.2; printf leaked > "$1") & wait',
                    "fixture", str(marker)]
-        with mock.patch.object(backend, "STREAM_SHUTDOWN_GRACE_SECONDS", 0.2, create=True):
-            with self.assertRaisesRegex(backend.MacOSFailure, "timed out"):
-                backend.stream_command(command, env={}, cwd=None, log_path=log, timeout=0.2)
+        with (
+            mock.patch.object(backend, "STREAM_SHUTDOWN_GRACE_SECONDS", 0.2, create=True),
+            self.assertRaisesRegex(backend.MacOSFailure, "timed out"),
+        ):
+            backend.stream_command(command, env={}, cwd=None, log_path=log, timeout=0.2)
         time.sleep(1.3)
         self.assertFalse(marker.exists(), "TERM-ignoring descendant survived escalation")
 
