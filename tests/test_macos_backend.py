@@ -3,9 +3,11 @@
 
 import hashlib
 import io
+import json
 import os
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import threading
@@ -29,6 +31,96 @@ class MacOSBackendTests(unittest.TestCase):
 
     def tearDown(self):
         shutil.rmtree(self.root, ignore_errors=True)
+
+    def invoke_main(self, command, *, arch="arm64", profile="macos-release",
+                    platform="macos", extra=()):
+        repository = self.root / "entry-repo"
+        repository.mkdir(exist_ok=True)
+        work = repository / ".work" / "entry"
+        argv = [
+            "--repo-root", str(repository), "--platform", platform,
+            "--arch", arch, "--profile", profile, "--command", command, *extra,
+        ]
+        with (
+            mock.patch.dict(os.environ, {"CHROMIUM_WORK_ROOT": str(work)}),
+            mock.patch("sys.stdout", new_callable=io.StringIO) as stdout,
+            mock.patch("sys.stderr", new_callable=io.StringIO) as stderr,
+        ):
+            code = backend.main(argv)
+        return code, stdout.getvalue(), stderr.getvalue(), work
+
+    def assert_entry_lock(self, work, *, held):
+        probe = """
+import fcntl
+import sys
+with open(sys.argv[1], "r+") as stream:
+    try:
+        fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(1)
+"""
+        path = work / "locks" / "build.lock"
+        result = subprocess.run(
+            [sys.executable, "-I", "-c", probe, str(path)],
+            check=False, capture_output=True, text=True, timeout=5,
+        )
+        self.assertEqual(result.returncode, int(held), result.stderr)
+        self.assertEqual(result.stderr, "")
+
+    def test_main_status_uses_private_work_root_and_releases_lock(self):
+        code, stdout, stderr, work = self.invoke_main("status")
+        self.assertEqual(code, 0)
+        self.assertEqual(stderr, "")
+        report = json.loads(stdout)
+        self.assertEqual(report["status"], "complete")
+        self.assertEqual(report["work_root"], str(work))
+        self.assertEqual(report["reports"], {})
+        self.assertTrue((work / ".chromium-build-owned.json").is_file())
+        self.assert_entry_lock(work, held=False)
+
+    def test_main_rejects_arch_profile_and_misplaced_headed_reference(self):
+        for options, message in (
+            ({"arch": "x86_64"}, "macOS supports native arm64 only"),
+            ({"profile": "linux-release"}, "supports arm64 and macos-release"),
+            ({"extra": ("--headed-reference", "unused")}, "--headed-reference applies only to test-staged"),
+        ):
+            with self.subTest(options=options):
+                code, stdout, stderr, work = self.invoke_main("status", **options)
+                self.assertEqual(code, 1)
+                self.assertEqual(stdout, "")
+                self.assertIn(message, stderr)
+                self.assertFalse(work.exists())
+
+    def test_main_parser_rejects_non_macos_platform(self):
+        with self.assertRaises(SystemExit) as raised:
+            self.invoke_main("status", platform="linux")
+        self.assertEqual(raised.exception.code, 2)
+        self.assertFalse((self.root / "entry-repo" / ".work").exists())
+
+    def test_main_unknown_command_releases_lock(self):
+        code, stdout, stderr, work = self.invoke_main("unknown-command")
+        self.assertEqual(code, 1)
+        self.assertEqual(stdout, "")
+        self.assertIn("unsupported macOS command: unknown-command", stderr)
+        self.assert_entry_lock(work, held=False)
+
+    def test_main_phase_faults_preserve_exit_codes_and_unlock(self):
+        for fault, expected, diagnostic in (
+            (backend.MacOSFailure("injected status failure"), 1, "macos-build: injected status failure"),
+            (KeyboardInterrupt(), 130, "macos-build: interrupted"),
+        ):
+            with self.subTest(expected=expected):
+                def fail_while_locked(layout, injected=fault):
+                    self.assert_entry_lock(layout.root, held=True)
+                    raise injected
+
+                with mock.patch.object(backend, "status_work", side_effect=fail_while_locked) as status:
+                    code, stdout, stderr, work = self.invoke_main("status")
+                status.assert_called_once()
+                self.assertEqual(code, expected)
+                self.assertEqual(stdout, "")
+                self.assertIn(diagnostic, stderr)
+                self.assert_entry_lock(work, held=False)
 
     def test_native_overlay_content_invalidates_downstream_identity(self):
         repository = self.root / "checkout"

@@ -65,7 +65,7 @@ fails when the two disagree.
 - Costs on an M-series Mac, warm: `make test` 14s to 17s (first run adds about 7s for the venv), `make lint` 1.3s, `make coverage` 30s to 60s (host group only: 35.5% line, 27.8% branch). CI runs both in `ci.yml` on Linux arm64 and macOS; `make test-ci` runs the Linux builder group in the image. No test builds Chromium.
 - `make test` runs `tests/run_controller_tests.py`: group `macos` on Darwin, `linux` on Linux, `linux-builder` only inside the builder image. Modules outside the host's group do not run.
 - `./chromium-build` argument validation, usage and exit codes (0, 1, 2): `tests/test_chromium_build_cli.py`; `image` and `--jobs`: `tests/test_image_jobs.py`; the docker phases and `install` are `none`.
-- macOS backend commands, work-root ownership, sandbox profiles, build identity, release manifest: `tests/test_macos_backend.py`; its `main` entry and exit codes are `none`.
+- macOS backend commands, work-root ownership, sandbox profiles, build identity, release manifest, and `main` entry exit codes (0, 1, 2, 130) with work-lock release: `tests/test_macos_backend.py`.
 - Release assets and `sources.lock.json`: `tests/test_release_assets.py`, `tests/test_sources_lock.py` (`make lint` runs the same check). Release workflow shape: `tests/test_workflow.py`.
 - macOS CI policy checks `scripts/verify_macos_ci.py`, used by `release.yml`: `tests/test_verify_macos_ci.py`.
 - Linux package, install, qualification: `tests/test_desktop_runtime.py`, `tests/test_qualify_package.py`; profiles and GN contracts: `tests/test_desktop_gn.py`; fixtures and CDP transport: `tests/test_browser_test_support.py`, `tests/test_desktop_wayland.py`.
