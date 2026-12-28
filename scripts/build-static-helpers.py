@@ -59,8 +59,8 @@ def main() -> None:
         raise ScriptFailure("static helper links require NETWORK_MODE=none")
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ScriptFailure("CHROMIUM_SOURCE_REVISION must be the full producer Git revision")
-    if architecture != "amd64":
-        raise ScriptFailure("static helper links are amd64-only")
+    if architecture != "amd64" and not (architecture == "arm64" and os.environ["CHROMIUM_PROFILE"] == linux_product.WORKSTATION_PROFILE):
+        raise ScriptFailure("static helper links require amd64 or the arm64 Workstation profile")
     if not jobs.isdecimal() or int(jobs) <= 0:
         raise ScriptFailure("JOBS must be a positive integer")
     require_file(metadata / "gate-d-report.json", "Gate D has not passed")
@@ -92,6 +92,8 @@ def main() -> None:
     trace.write_text(link_trace(result.stdout, helper), encoding="utf-8")
     shutil.copy2(out / f"{helper}.rsp", evidence / f"{helper}.rsp")
     info = linux_runtime.inspect_elf(out / helper, out)
+    if info.machine not in linux_runtime.MACHINES[architecture]:
+        raise ScriptFailure(f"{helper}: expected {architecture}, found {info.machine}")
     if info.interpreter is not None or info.needed:
         raise ScriptFailure(f"{helper}: expected a static executable, found {info.interpreter} {list(info.needed)}")
     proof = {"sha256": digest(out / helper), "trace_sha256": digest(trace)}

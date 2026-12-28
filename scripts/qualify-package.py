@@ -163,7 +163,7 @@ def main() -> int:
     mode.add_argument("--report", type=Path)
     mode.add_argument("--verify-static-helpers", type=Path, metavar="PROVENANCE",
                       help="verify the archive's setuid sandbox using separate builder link evidence")
-    parser.add_argument("--helper-architecture", choices=("amd64",))
+    parser.add_argument("--helper-architecture", choices=("amd64", "arm64"))
     parser.add_argument("--helper-source-revision", help="expected full build-source Git revision")
     parser.add_argument("--static-elf-verifier", type=Path, help="local canonical Stuff verify-static-elf")
     parser.add_argument("--output", type=Path)

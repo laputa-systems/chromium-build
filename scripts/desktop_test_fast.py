@@ -575,7 +575,7 @@ def run(args: argparse.Namespace) -> int:
         debug_port = port_socket.getsockname()[1]
         port_socket.close()
         environment = fixture.environment()
-        if os.environ.get("CHROMIUM_ARCH", "amd64") == "arm64":
+        if not workstation and os.environ.get("CHROMIUM_ARCH", "amd64") == "arm64":
             angle_args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
         else:
             environment.update(LIBGL_ALWAYS_SOFTWARE="1", GALLIUM_DRIVER="llvmpipe")

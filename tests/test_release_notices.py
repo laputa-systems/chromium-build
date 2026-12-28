@@ -58,6 +58,7 @@ class ReleaseNoticesTests(unittest.TestCase):
         base = {"archive_url": "https://example.org/base.tar", "archive_sha512": "a" * 128}
         self.put_json(self.root / "config/inputs.lock", {
             "chromium": base,
+            "toolchain": {"architectures": {"amd64": {"linux_arch": "x86_64"}, "arm64": {"linux_arch": "aarch64"}}},
             "source_inputs": {"ungoogled": pin(inputs / "ungoogled.tar.gz"), "linux_overlay": {"url": "https://example.org/overlay.tar", "sha512": "b" * 128}},
             "adblock_inputs": {"adblock_filters": {"filename": "filters.tar.gz", "url": "https://example.org/filters.tar.gz", "sha256": "d" * 64, "sha512": "c" * 128},
                                "crate-seahash": pin(inputs / "seahash-4.1.0.crate")},
@@ -85,7 +86,7 @@ class ReleaseNoticesTests(unittest.TestCase):
     def put_json(self, path: Path, value: object) -> None:
         self.put(path, json.dumps(value).encode())
 
-    def add_notices(self) -> JsonObject:
+    def add_notices(self, arch: str = "amd64") -> JsonObject:
         self.put_json(self.root / "config/notices.json", self.notices)
         tree = self.base / "tree.tar"
         if not tree.exists():
@@ -94,7 +95,7 @@ class ReleaseNoticesTests(unittest.TestCase):
                     if path.is_file():
                         add(archive, f"chromium-build/{path.relative_to(self.root)}", path.read_bytes())
         lock = self.root / "config/inputs.lock"
-        product = Product("chromium", "amd64", PROFILE, "1", "", "", "", lock, self.root / "config/packages.lock", lock, lock, lock, "chrome", "")
+        product = Product("chromium", arch, PROFILE, "1", "", "", "", lock, self.root / "config/packages.lock", lock, lock, lock, "chrome", "")
 
         def archive_source(directory: Path, name: str) -> Path:
             shutil.copytree(directory, self.base / "source")
@@ -141,6 +142,12 @@ class ReleaseNoticesTests(unittest.TestCase):
         with self.assertRaisesRegex(ScriptFailure, message):
             self.add_notices()
         self.assertFalse((self.base / "source").exists())
+
+    def test_arm64_sbom_identifies_the_target_apks(self) -> None:
+        self.add_notices("arm64")
+        document = json.loads((self.package / release_notices.SBOM_NAME).read_text())
+        urls = [ref["referenceLocator"] for pkg in document["packages"] for ref in pkg.get("externalRefs", [])]
+        self.assertIn("pkg:apk/alpine/lib@1.0-r1?arch=aarch64", urls)
 
     def test_a_missing_text_stops_packaging(self) -> None:
         (self.root / "config/licenses/lib.txt").unlink()

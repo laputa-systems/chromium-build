@@ -58,8 +58,14 @@ class DesktopProductTests(unittest.TestCase):
         self.assertEqual(workstation.package_lock, appliance.package_lock)
         self.assertNotEqual(workstation.work_volume, appliance.work_volume)
         self.assertNotEqual(workstation.image, appliance.image)
+        arm = linux_product.resolve("chromium", "aarch64", "chromium-desktop-release", ROOT)
+        self.assertEqual(arm.arch, "arm64")
+        self.assertIn("alsa-lib-dev=1.2.15.3-r0", linux_product.package_world(arm.package_lock))
+        for other in (workstation, linux_product.resolve("chromium", "arm64", "chromium-wayland-release", ROOT)):
+            self.assertNotEqual(arm.work_volume, other.work_volume)
+            self.assertNotEqual(arm.image, other.image)
         with self.assertRaisesRegex(ScriptFailure, "amd64 only"):
-            linux_product.resolve("chromium", "arm64", "chromium-desktop-release", ROOT)
+            linux_product.resolve("chromium", "arm64", "headless-release", ROOT)
 
     def test_workstation_changes_only_its_own_patches(self):
         appliance = PREPARE["desktop_patches"]("chromium-wayland-release")

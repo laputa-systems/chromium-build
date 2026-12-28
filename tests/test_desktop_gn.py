@@ -107,6 +107,7 @@ class VerifyArgsTest(unittest.TestCase):
 
     def run_contract(self, root: Path, target_cpu: str, profile: str = "chromium-wayland-release") -> subprocess.CompletedProcess[str]:
         verify_args = load_verify_args()
+        clang_major = "23" if target_cpu == "arm64" else "24"
         args_file = root / f"{target_cpu}-args.gn"
         probe = root / f"{target_cpu}-probe.json"
         subprocess.run(
@@ -116,8 +117,8 @@ class VerifyArgsTest(unittest.TestCase):
                 "--source-root", str(ROOT),
                 "--profile", str(ROOT / "config/profiles" / f"{profile}.gn"),
                 "--target-cpu", target_cpu,
-                "--clang-major", "24",
-                "--use-alsa", "false" if target_cpu == "arm64" else "true",
+                "--clang-major", clang_major,
+                "--use-alsa", "false" if profile == "chromium-wayland-release" else "true",
                 "--args-output", str(args_file),
                 "--probe-output", str(probe),
             ],
@@ -146,7 +147,7 @@ class VerifyArgsTest(unittest.TestCase):
                 "--effective-json", str(effective),
                 "--probe", str(probe),
                 "--target-cpu", target_cpu,
-                "--clang-major", "24",
+                "--clang-major", clang_major,
                 "--profile", profile,
                 "--output", str(root / f"{target_cpu}-verify.json"),
             ],
@@ -202,6 +203,19 @@ class VerifyArgsTest(unittest.TestCase):
             "angle_enable_vulkan_validation_layers": False,
             "dawn_enable_vulkan_validation_layers": False,
         })
+
+    def test_arm64_workstation_keeps_system_mesa_alsa_and_the_static_sandbox(self):
+        verify_args = load_verify_args()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            result = self.run_contract(root, "arm64", "chromium-desktop-release")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            values = verify_args.parse_args(root / "arm64-args.gn")
+        for name in ("use_alsa", "enable_pdf", "use_system_libffi", "use_udev", "use_system_minigbm"):
+            self.assertIs(values[name], True, name)
+        for name in ("use_glib", "use_gio", "enable_swiftshader"):
+            self.assertIs(values[name], False, name)
+        self.assertEqual(values["static_musl_sysroot"], "/opt/static-musl")
 
     def test_arm64_profile_matches_the_pure_runtime_contract(self):
         verify_args = load_verify_args()

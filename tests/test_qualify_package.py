@@ -207,11 +207,13 @@ class ChromiumQualificationTest(unittest.TestCase):
 class StaticHelpersTest(unittest.TestCase):
     def test_archive_and_link_evidence_are_both_required(self):
         source = "1" * 40
-        arch = "amd64"
         modes = {"chrome_sandbox": 0o4755}
         cases = {
             "complete": None,
             "workstation archive": None,
+            "arm64 workstation archive": None,
+            "arm64 wrong ELF machine": "expected arm64 ELF machine",
+            "arm64 wrong archive": "archive filename does not match expected architecture",
             "missing helper": "archive is missing chrome_sandbox",
             "wrong ELF machine": "expected amd64 ELF machine",
             "missing provenance": "provenance.json is missing",
@@ -224,8 +226,12 @@ class StaticHelpersTest(unittest.TestCase):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
                 version = "156.0.8078.79"
-                archive_name = "chromium-desktop" if case == "workstation archive" else "chromium"
-                archive_root = f"{archive_name}-{version}-r2-linux-x86_64-musl"
+                arch = "arm64" if case.startswith("arm64") else "amd64"
+                linux_arch = "aarch64" if arch == "arm64" else "x86_64"
+                if case == "arm64 wrong archive":
+                    linux_arch = "x86_64"
+                archive_name = "chromium-desktop" if case == "workstation archive" or arch == "arm64" else "chromium"
+                archive_root = f"{archive_name}-{version}-r2-linux-{linux_arch}-musl"
                 archive = root / f"{archive_root}.tar.xz"
                 payloads = {name: name.encode() for name in modes}
                 digests = {name: hashlib.sha256(payload).hexdigest() for name, payload in payloads.items()}
@@ -267,7 +273,7 @@ class StaticHelpersTest(unittest.TestCase):
                     provenance.write_text(json.dumps(evidence))
                 for name in modes:
                     (root / f"{name}.link").write_bytes(trace + (b"changed" if case == "wrong trace digest" else b""))
-                machine = "AArch64" if case == "wrong ELF machine" else "Advanced Micro Devices X86-64"
+                machine = "AArch64" if case in {"wrong ELF machine", "arm64 workstation archive"} else "Advanced Micro Devices X86-64"
                 readelf = f"Class: ELF64\nType: DYN (Position-Independent Executable file)\nMachine: {machine}\n(FLAGS_1) PIE\n"
                 with (patch.object(static_package_helpers, "VERIFIER_SHA256", file_digest(verifier)),
                       patch.object(static_package_helpers.linux_runtime, "readelf_output", return_value=readelf),
@@ -276,7 +282,7 @@ class StaticHelpersTest(unittest.TestCase):
                         static_package_helpers.verify(archive, arch, source, verifier, provenance)
                         verify_elf.assert_called_once()
                         args = verify_elf.call_args.args[1]
-                        self.assertEqual(args[:5], ["--machine", "x86_64", "--sha256", digests["chrome_sandbox"], "--trace"])
+                        self.assertEqual(args[:5], ["--machine", linux_arch, "--sha256", digests["chrome_sandbox"], "--trace"])
                         self.assertEqual(args[5].name, "chrome_sandbox.link")
                         self.assertEqual(args[6].name, "chrome_sandbox")
                     else:

@@ -7,6 +7,8 @@ import os
 import re
 from pathlib import Path
 
+from linux_product import APPLIANCE_PROFILE
+
 OPTIONAL_ARGS = ("devtools_skip_typecheck", "devtools_bundle")
 STATIC_MUSL_SYSROOT = "/opt/static-musl"
 
@@ -68,7 +70,7 @@ def main():
     args = parser.parse_args()
 
     profile = flatten_profile(args.profile)
-    pure_arm64 = args.target_cpu == "arm64"
+    pure_arm64 = args.target_cpu == "arm64" and args.profile.stem == APPLIANCE_PROFILE
     rendered = (
         profile.replace("@TARGET_CPU@", args.target_cpu)
         .replace("@CLANG_MAJOR@", args.clang_major)

@@ -46,6 +46,7 @@ else:
                                        'APK_FETCH_ARGS': str(root / 'apk-fetch.json'),
                                        'APK_CONTEXT': str(apk_context)}
             for profile, arch, package_lock, options, expected in (
+                ('chromium-desktop-release', 'arm64', 'packages.wayland.arm64.lock', ['--jobs', '2'], '2'),
                 ('chromium-wayland-release', 'arm64', 'packages.wayland.arm64.lock', ['--jobs', '2'], '2'),
                 ('chromium-wayland-release', 'arm64', 'packages.wayland.arm64.lock', [], ''),
                 ('headless-release', 'amd64', 'packages.amd64.lock', [], ''),
@@ -61,6 +62,10 @@ else:
                 context = args.index('--build-context')
                 self.assertEqual(args[context + 1], f'locked-apks={apk_context}')
                 self.assertIn(f'PACKAGE_LOCK=config/{package_lock}', args)
+                if arch == 'arm64':
+                    toolchain = json.loads((ROOT / "config/inputs.lock").read_text())["toolchain"]["architectures"][arch]
+                    self.assertIn(f'LLVM_SHA256={toolchain["archive_sha256"]}', args)
+                    self.assertIn(f'PROFILE={profile}', args)
                 self.assertEqual(json.loads((root / 'apk-fetch.json').read_text()), [
                     '--lock', str(ROOT / 'config' / package_lock),
                     '--inputs-root', str(ROOT / '.work/cache' / 'chromium-apks'),

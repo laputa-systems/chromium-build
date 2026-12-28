@@ -103,7 +103,7 @@ def validate(product: str, platform: str, arch: str, profile: str | None) -> tup
             f"profile {profile} is not valid for product {product}; "
             f"expected one of {', '.join(PROFILES)}"
         )
-    if profile == WORKSTATION_PROFILE and arch != "amd64":
+    if arch == "arm64" and profile not in CHROMIUM_DESKTOP_PROFILES and platform == "linux":
         raise ScriptFailure(f"profile {profile} supports amd64 only")
     return arch, profile
 

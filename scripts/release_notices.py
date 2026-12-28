@@ -167,6 +167,7 @@ def locked_input(name: str, lock: JsonObject) -> str:
 
 def bundle_components(notices: JsonObject, inputs: Inputs, lock: JsonObject, origins: JsonObject) -> list[Component]:
     resolved = set(read_json(inputs.product.package_lock)["resolved"])
+    linux_arch = lock["toolchain"]["architectures"][inputs.product.arch]["linux_arch"]
     components = []
     for entry in notices["components"]:
         name = entry["name"]
@@ -194,7 +195,7 @@ def bundle_components(notices: JsonObject, inputs: Inputs, lock: JsonObject, ori
             source=source,
             source_by=entry.get("source_by", "The exact source and the Alpine recipe are in the source archive under inputs/." if entry.get("source_inputs") else ""),
             note=entry.get("note", ""),
-            purl=f"pkg:apk/alpine/{match[1]}@{match[2]}?arch=x86_64" if match else "",
+            purl=f"pkg:apk/alpine/{match[1]}@{match[2]}?arch={linux_arch}" if match else "",
             directory=f"licenses/{name}",
             patches=entry.get("patches", []),
         ))

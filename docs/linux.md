@@ -1,9 +1,9 @@
 # Linux musl builds
 
 The Linux backend builds headless Chromium and two Chromium desktops in an
-Alpine container on the native host architecture. Headless Chromium and
-`chromium-desktop-release` are amd64-only; `chromium-wayland-release` builds
-for linux/amd64 and linux/arm64. Chromium source and Ninja output use Docker
+Alpine container on the native host architecture. Headless Chromium is
+amd64-only. The two desktop profiles accept linux/amd64 and linux/arm64.
+The arm64 Workstation profile is unqualified. Chromium source and Ninja output use Docker
 named volumes. The `image` and `fetch` phases acquire inputs. Later browser
 build phases run offline.
 
@@ -128,7 +128,8 @@ They link against the Debian runtime copied into the amd64 image through
 shipped shared object target musl on both architectures.
 
 The desktop Wayland fixture owns a headless Sway session with the pixman
-renderer. On amd64 the browser renders with Mesa llvmpipe; on arm64 it uses
+renderer. Workstation and the amd64 appliance select Mesa llvmpipe.
+The arm64 appliance uses
 Chromium's in-tree ANGLE/SwiftShader, so the reported WebGL vendor and renderer
 are SwiftShader's. `scripts/desktop_wayland.py --check-fixture` proves output,
 clipboard, and screenshot ownership without a GPU device, XWayland, or the host
@@ -175,8 +176,20 @@ VA-API.
 
 ### Workstation profile
 
-`chromium-desktop-release` is the everyday-browser profile, for linux/amd64
-only. Its archive is `chromium-desktop-<version>-r<revision>-linux-x86_64-musl.tar.xz`.
+`chromium-desktop-release` is the everyday-browser profile. Its archive is
+`chromium-desktop-<version>-r<revision>-linux-<arch>-musl.tar.xz`.
+Only `x86_64` has a qualified release. For an `aarch64` candidate on a native
+Linux arm64 Docker host, use `./chromium-build --arch arm64 --profile chromium-desktop-release`
+for every phase below, including `static-helpers`. Use `--helper-architecture arm64`
+when verifying its link evidence. The arm64 builder lock includes ALSA headers
+for Workstation. The appliance keeps ALSA disabled.
+
+The [arm64 purity check](desktop-acceptance.md) remains required.
+Workstation links the host's `libgbm.so.1` and stages Alpine libraries.
+This conflicts with the arm64 requirement that every non-musl dependency
+ship in the bundle and no shipped ELF carry GCC identification. A candidate
+cannot qualify while that conflict remains.
+
 The profile file imports `chromium-wayland-release.gn` and lists only what it
 changes; `scripts/generate-gn-args.py` flattens the two, and
 `scripts/verify-gn-args.py` checks the result against the appliance contract
@@ -347,14 +360,14 @@ Both desktops share the staging, packaging, qualification and installation
 described here. The packages ship no glibc, gcompat, static browser or sandbox
 bypass, and need no X server, session bus or hardware GPU.
 
-On arm64 the staged `lib/` directory contains only Chromium's own libraries
+On the arm64 appliance the staged `lib/` directory contains only Chromium's own libraries
 plus pure-musl builds of SQLite, expat, xkbcommon, zlib, libffi (static PIC),
 NSS and NSPR. Their pinned sources are `runtime_sources.arm64` in
 `config/inputs.lock`; the image builds them in a separate builder stage with
 the image's llvm-prebuilt-musl clang and installs the shared objects in
 `/usr/lib`, where `stage-runtime` reads them. FFmpeg, ANGLE and SwiftShader
 are Chromium's in-tree builds. Mesa, the GCC-built Alpine libraries, libstdc++
-and libgcc_s are not staged. The arm64 build disables glib, gio, udev,
+and libgcc_s are not staged. The arm64 appliance disables glib, gio, udev,
 system libffi and system minigbm, and enables ANGLE/SwiftShader, so udev-based
 device hotplug is not compiled in.
 
@@ -388,13 +401,14 @@ gone, and external URI or file-manager launch falls back to `xdg-open` and
 ```
 
 `//chrome:chrome` does not build the `chrome_sandbox` data dependency. On
-amd64, `static-helpers` must run before staging; on arm64, run
+amd64 and on arm64 Workstation, run `static-helpers` before staging.
+On the arm64 appliance, run
 `build-target chrome_sandbox` instead.
 
 `stage-runtime` takes the `//chrome:chrome` runtime dependency list from GN,
 adds the upstream desktop packaging inputs, the en-US locale pack and V8
 startup data, and closes the system libraries the browser still needs. On
-arm64 it seeds only the pure NSS modules. Staging and packaging use the Alpine
+the arm64 appliance it seeds only the pure NSS modules. Staging and packaging use the Alpine
 `patchelf` package pinned in the builder's package lock to set `DT_RUNPATH`
 before either manifest is written: `$ORIGIN/lib` on each executable at the
 bundle root and on root-level shared objects that need bundled libraries, and

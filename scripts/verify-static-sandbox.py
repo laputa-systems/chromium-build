@@ -147,8 +147,8 @@ def main() -> None:
         parser.print_help()
         return
     args = parser.parse_args()
-    if sys.platform != "linux" or platform.machine() != "x86_64":
-        raise ScriptFailure("the runtime gate requires Linux x86-64")
+    if sys.platform != "linux" or platform.machine() not in {"x86_64", "aarch64"}:
+        raise ScriptFailure("the runtime gate requires Linux x86-64 or AArch64")
     if os.geteuid() == 0:
         raise ScriptFailure("run the browser checks as an ordinary user")
     helper = args.package.resolve() / "chrome_sandbox"

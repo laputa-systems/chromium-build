@@ -1,5 +1,5 @@
 diff --git a/build/config/linux/BUILD.gn b/build/config/linux/BUILD.gn
-index e092782..138ae6d 100644
+index e092782..578b16b 100644
 --- a/build/config/linux/BUILD.gn
 +++ b/build/config/linux/BUILD.gn
 @@ -4,6 +4,7 @@
@@ -10,16 +10,20 @@ index e092782..138ae6d 100644
  import("//build/config/ui.gni")
  
  group("linux") {
-@@ -67,3 +68,17 @@ if (use_glib) {
+@@ -67,3 +68,21 @@ if (use_glib) {
      ]
    }
  }
 +
 +if (static_musl_sysroot != "") {
 +  config("static_musl_executable") {
-+    assert(current_cpu == "x64")
++    assert(current_cpu == "x64" || current_cpu == "arm64")
++    musl_arch = "x86_64"
++    if (current_cpu == "arm64") {
++      musl_arch = "aarch64"
++    }
 +    ldflags = [
-+      "--target=x86_64-unknown-linux-musl",
++      "--target=${musl_arch}-unknown-linux-musl",
 +      "--sysroot=$static_musl_sysroot",
 +      "-L$static_musl_sysroot/unused-libs",
 +      "-static-pie",
@@ -51,8 +55,7 @@ index 05a65d2..a902919 100644
  import("//sandbox/features.gni")
  import("//testing/test.gni")
  
-@@ -310,6 +311,10 @@ if (is_linux || is_chromeos) {
-     ldflags = [
+@@ -311,4 +312,8 @@ if (is_linux || is_chromeos) {
        "-pie",
      ]
 +

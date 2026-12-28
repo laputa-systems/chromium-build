@@ -80,8 +80,9 @@ WORKSTATION_DESKTOP = {
 
 
 def desktop_expected(args):
-    pure_arm64 = args.target_cpu == "arm64"
+    pure_arm64 = args.target_cpu == "arm64" and args.profile == CHROMIUM_WAYLAND_PROFILE
     return {
+        "static_musl_sysroot": "" if pure_arm64 else "/opt/static-musl",
         "target_os": "linux",
         "target_cpu": args.target_cpu,
         "host_cpu": args.target_cpu,
@@ -130,11 +131,9 @@ def desktop_expected(args):
         "use_udev": not pure_arm64,
         "use_libpci": False,
         "use_system_minigbm": not pure_arm64,
-        "use_alsa": args.target_cpu != "arm64",
         "use_pulseaudio": False,
         "rtc_use_pipewire": False,
         "rtc_link_pipewire": False,
-        "use_vaapi": not pure_arm64,
         "enable_vulkan": False,
         "enable_swiftshader": pure_arm64,
         "enable_printing": True,
@@ -163,8 +162,7 @@ def main():
 
     values = parse_args(args.args)
     if args.profile in {CHROMIUM_WAYLAND_PROFILE, CHROMIUM_DESKTOP_PROFILE}:
-        static_musl_sysroot = "" if args.target_cpu == "arm64" else "/opt/static-musl"
-        expected = desktop_expected(args) | LEAN_DESKTOP | {"static_musl_sysroot": static_musl_sysroot}
+        expected = desktop_expected(args) | LEAN_DESKTOP
         if args.profile == CHROMIUM_DESKTOP_PROFILE:
             expected |= WORKSTATION_DESKTOP
     else:

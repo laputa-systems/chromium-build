@@ -105,7 +105,7 @@ class RejectionTests(unittest.TestCase):
     def test_the_chromium_backend_has_no_native_arm64_headless_line(self):
         result = chromium_build("--arch", "arm64", "build")
         self.assertEqual(result.returncode, 1)
-        self.assertIn("the Chromium backend currently supports amd64 only", result.stderr)
+        self.assertIn("Headless Chromium supports amd64 only", result.stderr)
 
     def test_macos_build_target_is_linux_only(self):
         self.assertRejected(

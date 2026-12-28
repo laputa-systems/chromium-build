@@ -98,13 +98,16 @@ def run_verifier(verifier: Path, arguments: list[Path | str]) -> None:
 def verify(archive: Path, architecture: str, source_revision: str, verifier: Path, provenance: Path) -> None:
     if not re.fullmatch(r"[a-f0-9]{40}", source_revision):
         raise InstallError("expected a full producer Git source revision")
-    if architecture != "amd64":
-        raise InstallError("static helper verification is amd64-only")
-    if not archive.name.endswith("-linux-x86_64-musl.tar.xz"):
-        raise InstallError(f"archive filename does not match expected architecture {architecture}")
     desktop = linux_product.archive_desktop(archive.name)
     if desktop is None or desktop.name != "chromium":
         raise InstallError("static helper verification requires a Chromium desktop archive")
+    if architecture != "amd64" and not (architecture == "arm64" and desktop.archive == linux_product.WORKSTATION_ARCHIVE):
+        raise InstallError("static helper verification requires amd64 or the arm64 Workstation profile")
+    lock = Path(__file__).resolve().parents[1] / desktop.inputs
+    toolchain = read_object(lock, MIB)["toolchain"]["architectures"][architecture]
+    machine = toolchain["linux_arch"]
+    if not archive.name.endswith(f"-linux-{machine}-musl.tar.xz"):
+        raise InstallError(f"archive filename does not match expected architecture {architecture}")
     require_regular_file(archive, "archive")
     if archive.stat().st_size > 1024 * MIB:
         raise InstallError("archive exceeds the static helper compressed byte limit")
@@ -160,10 +163,8 @@ def verify(archive: Path, architecture: str, source_revision: str, verifier: Pat
             helper_digests[name] = digest
 
         evidence = read_object(provenance, MIB)
-        lock = Path(__file__).resolve().parents[1] / desktop.inputs
-        clang = read_object(lock, MIB)["toolchain"]["architectures"][architecture]["archive_sha256"]
         evidence_identity = {"schema": 1, "source_revision": source_revision, "musl_image": MUSL_IMAGE,
-                             "architecture": architecture, "product": desktop.name, "clang_sha256": clang}
+                             "architecture": architecture, "product": desktop.name, "clang_sha256": toolchain["archive_sha256"]}
         for key, expected in evidence_identity.items():
             observed = evidence.get(key)
             if type(observed) is not type(expected) or observed != expected:
@@ -181,4 +182,4 @@ def verify(archive: Path, architecture: str, source_revision: str, verifier: Pat
                 raise InstallError(f"{name}: linker trace digest does not match the provenance")
             scratch_trace = scratch / trace.name
             scratch_trace.write_bytes(trace_data)
-            run_verifier(pinned_verifier, ["--machine", "x86_64", "--sha256", digest, "--trace", scratch_trace, scratch / name])
+            run_verifier(pinned_verifier, ["--machine", machine, "--sha256", digest, "--trace", scratch_trace, scratch / name])

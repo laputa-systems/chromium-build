@@ -7026,6 +7026,17 @@
       "lock": "config/packages.wayland.arm64.lock"
     },
     {
+      "name": "wayland/builder_apks/arm64/alsa-lib-dev-1.2.15.3-r0",
+      "version": "1.2.15.3-r0",
+      "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/alsa-lib-dev-1.2.15.3-r0.apk",
+      "sha256": "80dbf58abcc7356683c3905b85a57725b521821d2676802fc130b43260859f57",
+      "sha512": "dd349f852e96d8ea1cf49647a243d7cc91208887cb345adac7aa1d29133ce5f7d7fdb7344d327a12efc50c695f7314770bdb9d844080a62bcf7bd3893c109065",
+      "size": 102808,
+      "role": "toolchain",
+      "target": "aarch64-unknown-linux-musl",
+      "lock": "config/packages.wayland.arm64.lock"
+    },
+    {
       "name": "wayland/builder_apks/arm64/aom-libs-3.14.1-r0",
       "version": "3.14.1-r0",
       "url": "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/aarch64/aom-libs-3.14.1-r0.apk",

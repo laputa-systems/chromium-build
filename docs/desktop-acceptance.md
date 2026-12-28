@@ -7,8 +7,8 @@ The acceptance contract for the two Chromium desktops,
 ## Automated checks
 
 `test-fast` and `test-staged` run `scripts/desktop_test_fast.py` in an owned
-headless Sway session. On amd64 the browser renders with Mesa llvmpipe; on arm64
-it uses Chromium's in-tree ANGLE/SwiftShader, and the GPU information reports
+headless Sway session. Workstation and the amd64 appliance select Mesa llvmpipe.
+The arm64 appliance uses Chromium's in-tree ANGLE/SwiftShader, and the GPU information reports
 SwiftShader's vendor and renderer. `scripts/qualify-package.py` binds a passing
 report to the archive digest, and archive installation requires that
 `.acceptance.json` sidecar.
@@ -78,7 +78,7 @@ Rows a workstation check already covers matter for the appliance only.
 | keyboard | send text with Wayland virtual-keyboard input, assert actual input and change events and final text | CDP assignment or CDP keyboard dispatch cannot satisfy native Wayland input |
 | clipboard | copy a unique sentinel with `wl-copy`, paste with native keyboard into the fixture input; copy selected browser text and require `wl-paste` to return it | permission errors, empty text, or a clipboard set through CDP fails |
 | fonts | render serif, sans and monospace samples and verify distinct measured widths and families plus visible glyphs; inspect bundled fontconfig aliases | a single fallback face for every family fails |
-| software-graphics | CDP GPU information identifies software rendering and the browser renders the fixture without a passed-through GPU device: Mesa llvmpipe on amd64, ANGLE/SwiftShader on arm64 | `--disable-gpu`, the compositor's pixman setting alone, or a non-software renderer cannot pass |
+| software-graphics | CDP GPU information identifies software rendering and the browser renders the fixture without a passed-through GPU device using Mesa llvmpipe for Workstation and the amd64 appliance, ANGLE/SwiftShader for the arm64 appliance | `--disable-gpu`, the compositor's pixman setting alone, or a non-software renderer cannot pass |
 | hardware-graphics | on a workstation with a GPU, GPU information identifies the host's Mesa driver | llvmpipe or SwiftShader fails |
 | media | pinned local media reaches the required playback state with decoded frames and audio-track observations | renaming the codec fixture or disabling media checks fails |
 | tls-trust | the normal verifier accepts the local chain after importing its CA into a disposable NSS store; rejects the same chain without that CA, a wrong hostname, and an expired leaf | no ignore-certificate switch, SPKI exception, CDP security override, or navigation through an interstitial may authorize success |
