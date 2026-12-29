@@ -247,3 +247,377 @@
  }
  
  }  // namespace ui::clipboard_util
+--- a/ui/shell_dialogs/BUILD.gn
++++ b/ui/shell_dialogs/BUILD.gn
+@@ -56,6 +56,8 @@ if (is_linux && !is_castos) {
+       "select_file_dialog_linux.cc",
+       "select_file_dialog_linux.h",
+       "shell_dialog_linux.cc",
++      "select_file_dialog_tinyland.cc",
++      "select_file_dialog_tinyland.h",
+     ]
+     deps += [ "//ui/linux:linux_ui" ]
+     if (use_dbus) {
+@@ -148,6 +150,10 @@ test("shell_dialogs_unittests") {
+   sources = [
+     "run_all_unittests.cc",
+     "select_file_dialog_unittest.cc",
+   ]
++
++  if (is_linux && !is_castos && !use_dbus) {
++    sources += [ "select_file_dialog_tinyland_unittest.cc" ]
++  }
+ 
+   if (is_mac) {
+--- /dev/null
++++ b/ui/shell_dialogs/select_file_dialog_tinyland.h
+@@ -0,0 +1,51 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef UI_SHELL_DIALOGS_SELECT_FILE_DIALOG_TINYLAND_H_
++#define UI_SHELL_DIALOGS_SELECT_FILE_DIALOG_TINYLAND_H_
++
++#include <optional>
++#include <string>
++#include <string_view>
++#include <utility>
++#include <vector>
++
++#include "base/files/file_path.h"
++
++namespace ui {
++
++inline std::optional<std::vector<base::FilePath>> ParseTinylandPickerOutput(
++    std::string_view output,
++    bool multiple) {
++  if (output.empty()) {
++    return std::vector<base::FilePath>();
++  }
++  if (output.back() != '\0') {
++    return std::nullopt;
++  }
++
++  std::vector<base::FilePath> paths;
++  size_t start = 0;
++  while (start < output.size()) {
++    const size_t end = output.find('\0', start);
++    if (end == std::string::npos || end == start) {
++      return std::nullopt;
++    }
++    base::FilePath path(std::string(output.substr(start, end - start)));
++    if (!path.IsAbsolute()) {
++      return std::nullopt;
++    }
++    paths.push_back(std::move(path));
++    start = end + 1;
++  }
++
++  if (paths.empty() || (!multiple && paths.size() != 1)) {
++    return std::nullopt;
++  }
++  return paths;
++}
++
++}  // namespace ui
++
++#endif  // UI_SHELL_DIALOGS_SELECT_FILE_DIALOG_TINYLAND_H_
+--- /dev/null
++++ b/ui/shell_dialogs/select_file_dialog_tinyland_unittest.cc
+@@ -0,0 +1,56 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "ui/shell_dialogs/select_file_dialog_tinyland.h"
++
++#include <string>
++
++#include "testing/gtest/include/gtest/gtest.h"
++
++namespace ui {
++
++TEST(TinylandPickerOutputTest, EmptyOutputIsCancellation) {
++  const auto paths = ParseTinylandPickerOutput("", false);
++  ASSERT_TRUE(paths.has_value());
++  EXPECT_TRUE(paths->empty());
++}
++
++TEST(TinylandPickerOutputTest, PreservesPathBytes) {
++  std::string path = "/tmp/a file";
++  path.push_back(static_cast<char>(0xff));
++  path += ".txt";
++  path.push_back('\0');
++
++  const auto paths = ParseTinylandPickerOutput(path, false);
++  ASSERT_TRUE(paths.has_value());
++  ASSERT_EQ(paths->size(), 1u);
++  EXPECT_EQ(paths->front().value(), path.substr(0, path.size() - 1));
++}
++
++TEST(TinylandPickerOutputTest, AcceptsMultipleAbsolutePaths) {
++  std::string output = "/tmp/one";
++  output.push_back('\0');
++  output += "/tmp/two";
++  output.push_back('\0');
++  const auto paths = ParseTinylandPickerOutput(output, true);
++  ASSERT_TRUE(paths.has_value());
++  ASSERT_EQ(paths->size(), 2u);
++  EXPECT_EQ(paths->at(0).value(), "/tmp/one");
++  EXPECT_EQ(paths->at(1).value(), "/tmp/two");
++}
++
++TEST(TinylandPickerOutputTest, RejectsIncompleteOrInvalidRecords) {
++  EXPECT_FALSE(ParseTinylandPickerOutput("/tmp/incomplete", false));
++  EXPECT_FALSE(ParseTinylandPickerOutput(std::string(1, '\0'), false));
++  std::string relative = "relative";
++  relative.push_back('\0');
++  EXPECT_FALSE(ParseTinylandPickerOutput(relative, false));
++  std::string multiple = "/tmp/one";
++  multiple.push_back('\0');
++  multiple += "/tmp/two";
++  multiple.push_back('\0');
++  EXPECT_FALSE(ParseTinylandPickerOutput(multiple, false));
++}
++
++}  // namespace ui
+--- a/ui/shell_dialogs/shell_dialog_linux.cc
++++ b/ui/shell_dialogs/shell_dialog_linux.cc
+@@ -5,6 +5,5 @@
+ #include "base/notreached.h"
+ #include "build/config/linux/dbus/buildflags.h"
+-#include "ui/linux/linux_ui.h"
+ #include "ui/shell_dialogs/select_file_dialog_linux.h"
+ #include "ui/shell_dialogs/select_file_policy.h"
+ 
+@@ -12,6 +11,11 @@
+ #include "ui/shell_dialogs/select_file_dialog_linux_portal.h"
+ #endif
+ 
++namespace ui {
++SelectFileDialog* CreateSelectFileDialogTinyland(
++    SelectFileDialog::Listener*, std::unique_ptr<SelectFilePolicy>);
++}  // namespace ui
++
+ namespace ui {
+ 
+ SelectFileDialog* CreateSelectFileDialog(
+@@ -21,11 +25,7 @@ SelectFileDialog* CreateSelectFileDialog(
+   return new SelectFileDialogLinuxPortal(listener, std::move(policy));
+ #else
+-  const LinuxUi* linux_ui = LinuxUi::instance();
+-  if (linux_ui) {
+-    return linux_ui->CreateSelectFileDialog(listener, std::move(policy));
+-  }
+-  return nullptr;
++  return CreateSelectFileDialogTinyland(listener, std::move(policy));
+ #endif
+ }
+ 
+ }  // namespace ui
+--- /dev/null
++++ b/ui/shell_dialogs/select_file_dialog_tinyland.cc
+@@ -0,0 +1,202 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "ui/shell_dialogs/select_file_dialog_linux.h"
++#include "ui/shell_dialogs/select_file_dialog_tinyland.h"
++
++#include <optional>
++#include <string>
++#include <utility>
++#include <vector>
++
++#include "base/command_line.h"
++#include "base/files/file_path.h"
++#include "base/files/file_util.h"
++#include "base/functional/bind.h"
++#include "base/logging.h"
++#include "base/memory/weak_ptr.h"
++#include "base/notreached.h"
++#include "base/process/launch.h"
++#include "base/task/task_traits.h"
++#include "base/task/thread_pool.h"
++#include "ui/shell_dialogs/selected_file_info.h"
++namespace ui {
++
++namespace {
++
++using PickerPaths = std::optional<std::vector<base::FilePath>>;
++
++enum class PickerMode {
++  kPick,
++  kMultiple,
++  kDirectory,
++  kSave,
++};
++
++std::optional<PickerMode> PickerModeFor(SelectFileDialog::Type type) {
++  switch (type) {
++    case SelectFileDialog::SELECT_OPEN_FILE:
++      return PickerMode::kPick;
++    case SelectFileDialog::SELECT_OPEN_MULTI_FILE:
++      return PickerMode::kMultiple;
++    case SelectFileDialog::SELECT_FOLDER:
++    case SelectFileDialog::SELECT_UPLOAD_FOLDER:
++    case SelectFileDialog::SELECT_EXISTING_FOLDER:
++      return PickerMode::kDirectory;
++    case SelectFileDialog::SELECT_SAVEAS_FILE:
++      return PickerMode::kSave;
++    case SelectFileDialog::SELECT_NONE:
++      return std::nullopt;
++  }
++  NOTREACHED();
++  return std::nullopt;
++}
++
++void AppendPickerMode(base::CommandLine& command_line, PickerMode mode) {
++  switch (mode) {
++    case PickerMode::kPick:
++      command_line.AppendArg("--pick");
++      return;
++    case PickerMode::kMultiple:
++      command_line.AppendArg("--multiple");
++      return;
++    case PickerMode::kDirectory:
++      command_line.AppendArg("--directory");
++      return;
++    case PickerMode::kSave:
++      command_line.AppendArg("--save");
++      return;
++  }
++  NOTREACHED();
++}
++
++PickerPaths RunPicker(base::CommandLine command_line,
++                      PickerMode mode,
++                      base::FilePath default_path,
++                      base::FilePath previous_directory) {
++  base::FilePath initial_directory = default_path;
++  if (!initial_directory.empty() &&
++      !base::DirectoryExists(initial_directory)) {
++    initial_directory = initial_directory.DirName();
++  }
++  if (!base::DirectoryExists(initial_directory)) {
++    initial_directory = previous_directory;
++  }
++  if (!base::DirectoryExists(initial_directory)) {
++    initial_directory = base::GetHomeDir();
++  }
++  if (!base::DirectoryExists(initial_directory)) {
++    LOG(ERROR) << "Tinyland file picker has no initial directory";
++    return std::nullopt;
++  }
++  command_line.AppendArg("--");
++  command_line.AppendArgPath(initial_directory);
++
++  std::string output;
++  int exit_code = -1;
++  if (!base::GetAppOutputWithExitCode(command_line, &output, &exit_code) ||
++      exit_code != 0) {
++    LOG(ERROR) << "Tinyland file picker failed";
++    return std::nullopt;
++  }
++
++  PickerPaths paths =
++      ParseTinylandPickerOutput(output, mode == PickerMode::kMultiple);
++  if (!paths) {
++    LOG(ERROR) << "Tinyland file picker returned invalid path records";
++  }
++  return paths;
++}
++
++class SelectFileDialogTinyland final : public SelectFileDialogLinux {
++ public:
++  SelectFileDialogTinyland(Listener* listener,
++                           std::unique_ptr<SelectFilePolicy> policy)
++      : SelectFileDialogLinux(listener, std::move(policy)) {}
++
++  SelectFileDialogTinyland(const SelectFileDialogTinyland&) = delete;
++  SelectFileDialogTinyland& operator=(const SelectFileDialogTinyland&) = delete;
++
++  void ListenerDestroyed() override {
++    weak_factory_.InvalidateWeakPtrs();
++    SelectFileDialogLinux::ListenerDestroyed();
++  }
++
++ private:
++  ~SelectFileDialogTinyland() override = default;
++
++  void SelectFileImpl(Type type,
++                      const std::u16string&,
++                      const base::FilePath& default_path,
++                      const FileTypeInfo*,
++                      int file_type_index,
++                      const base::FilePath::StringType&,
++                      gfx::NativeWindow,
++                      const GURL*) override {
++    const std::optional<PickerMode> mode = PickerModeFor(type);
++    if (!mode) {
++      listener_->FileSelectionCanceled();
++      return;
++    }
++
++    base::CommandLine command_line(
++        base::FilePath(FILE_PATH_LITERAL("/usr/bin/view")));
++    command_line.AppendArg("--chooser-v1");
++    AppendPickerMode(command_line, *mode);
++
++    const base::FilePath previous_directory =
++        *mode == PickerMode::kSave ? *last_saved_path() : *last_opened_path();
++    const bool posted = base::ThreadPool::PostTaskAndReplyWithResult(
++        FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_BLOCKING},
++        base::BindOnce(&RunPicker, std::move(command_line), *mode,
++                       default_path, previous_directory),
++        base::BindOnce(&SelectFileDialogTinyland::OnPickerComplete,
++                       weak_factory_.GetWeakPtr(), *mode, file_type_index));
++    if (!posted && listener_) {
++      listener_->FileSelectionCanceled();
++    }
++  }
++
++  void OnPickerComplete(PickerMode mode,
++                        int file_type_index,
++                        PickerPaths result) {
++    if (!listener_) {
++      return;
++    }
++    if (!result || result->empty()) {
++      listener_->FileSelectionCanceled();
++      return;
++    }
++
++    if (mode == PickerMode::kSave) {
++      set_last_saved_path((*result)[0].DirName());
++    } else if (mode == PickerMode::kDirectory) {
++      set_last_opened_path((*result)[0]);
++    } else {
++      set_last_opened_path((*result)[0].DirName());
++    }
++
++    if (mode == PickerMode::kMultiple) {
++      listener_->MultiFilesSelected(
++          FilePathListToSelectedFileInfoList(*result));
++    } else {
++      listener_->FileSelected(SelectedFileInfo((*result)[0]),
++                              file_type_index);
++    }
++  }
++
++  bool HasMultipleFileTypeChoicesImpl() override { return false; }
++
++  base::WeakPtrFactory<SelectFileDialogTinyland> weak_factory_{this};
++};
++
++}  // namespace
++
++SelectFileDialog* CreateSelectFileDialogTinyland(
++    SelectFileDialog::Listener* listener,
++    std::unique_ptr<SelectFilePolicy> policy) {
++  return new SelectFileDialogTinyland(listener, std::move(policy));
++}
++
++}  // namespace ui

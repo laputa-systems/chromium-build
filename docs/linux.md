@@ -256,9 +256,14 @@ beside the archive. The package manifest records that file's SHA-256 under
 pins its bytes. To read a crash address, put `chrome.debug` next to
 `chrome`, where a debugger looks for it.
 
-The browser still has no GTK, Qt, D-Bus or portal code, so it has no native
-file chooser. A page's file input does nothing and Save As cancels; downloads
-to the default directory work. CHB-41 tracks a replacement.
+The desktop profile keeps GTK, Qt, D-Bus and portal code out of Chromium.
+CHB-41 adds a no-D-Bus file chooser adapter that invokes Tinyland `view`
+with the versioned `--chooser-v1` protocol. It covers single and multiple
+file selection, directory selection and Save As. Empty output means cancel;
+nonzero process status or malformed path records cancel the request. The
+browser's renderer sandbox remains enabled. The desktop acceptance run must
+exercise actual uploads, cancellation and Save As through compositor input
+before publishing a browser archive with this adapter.
 
 Mesa is not in this archive. The host must provide `libgbm.so.1`, or the
 browser does not start, and `libEGL.so.1` and `libGLESv2.so.2`, or it renders
