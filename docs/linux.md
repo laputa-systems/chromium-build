@@ -184,11 +184,35 @@ for every phase below, including `static-helpers`. Use `--helper-architecture ar
 when verifying its link evidence. The arm64 builder lock includes ALSA headers
 for Workstation. The appliance keeps ALSA disabled.
 
+To exercise the Workstation build on a native arm64 Docker engine, use
+the same image and work volume throughout. Run these commands after
+fetching the locked inputs.
+
+```sh
+set -e
+for phase in image ensure-source gate-a gate-b gate-c gate-d gate-e gate-f static-helpers; do
+    ./chromium-build --arch arm64 --profile chromium-desktop-release --jobs 4 "$phase"
+done
+for target in phony/ui/gfx/linux/gbm obj/media/audio/audio/alsa_output.o; do
+    ./chromium-build --arch arm64 --profile chromium-desktop-release --jobs 4 build-target "$target"
+done
+```
+
+The targeted builds exercise the GBM and ALSA paths omitted by the arm64
+appliance. Gate F audits the generated build graph. Repeat the audit on
+the complete browser build before evaluating the archive. Verify the
+helper's runtime sandbox behavior separately.
+
 The [arm64 purity check](desktop-acceptance.md) remains required.
 Workstation links the host's `libgbm.so.1` and stages Alpine libraries.
 This conflicts with the arm64 requirement that every non-musl dependency
 ship in the bundle and no shipped ELF carry GCC identification. A candidate
-cannot qualify while that conflict remains.
+cannot qualify while that conflict remains. Inspect the generated
+`obj/chrome/chrome_initial.ninja` link libraries in the profile output
+and check their resolved files with `llvm-readelf -p .comment`. The
+link inputs can include GCC-built NSS, NSPR and udev even with a Clang
+browser toolchain. Use the staged ELF closure for the final verdict,
+since the linker can drop unused inputs.
 
 The profile file imports `chromium-wayland-release.gn` and lists only what it
 changes; `scripts/generate-gn-args.py` flattens the two, and
