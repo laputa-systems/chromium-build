@@ -3,7 +3,7 @@
 The Linux backend builds headless Chromium and two Chromium desktops in an
 Alpine container on the native host architecture. Headless Chromium is
 amd64-only. The two desktop profiles accept linux/amd64 and linux/arm64.
-The arm64 Workstation profile is unqualified. Chromium source and Ninja output use Docker
+The arm64 Workstation profile produces local candidates. Chromium source and Ninja output use Docker
 named volumes. The `image` and `fetch` phases acquire inputs. Later browser
 build phases run offline.
 
@@ -115,6 +115,11 @@ Chromium pins the same version and the binary is aarch64 and reports it. Gate A 
 loader, a `*-linux-gnu` library directory, `/opt/chromium-glibc`, or a
 `RUST_HOST_LINKER`.
 
+Chromium's licence collector runs `buildtools/linux64/gn` to enumerate
+dependencies of `//chrome:chrome`. On arm64, `prepare` links that path to
+the same native `/usr/bin/gn` used for generation. A missing link can
+break packaging even after the browser links successfully.
+
 To produce a new archive after a Chromium Rust roll, run
 `scripts/build-rust-toolchain.sh <prepared-src> <llvm-prefix> <out-dir>` in an
 arm64 Alpine container with network access. `<llvm-prefix>` is the compiler
@@ -215,7 +220,12 @@ After the targeted builds, exercise the real minigbm, static sandbox and
 shared library set in a disposable container. Use the image and volume
 from the preceding commands. The probe stages the libraries, audits
 their ELF dependencies and runs a small client under the musl loader
-in a chroot with no system libraries.
+in a chroot with no system libraries. The chroot includes the system
+XKB data. The client must compile a default keymap there. Installing
+libxkbcommon with a temporary prefix made Sway fail to resolve
+`types/complete` when the virtual keyboard connected. Build with a
+`/usr` prefix and stage with Meson's `--destdir` to keep that lookup
+independent of the build directory.
 
 ```sh
 docker run --rm --network=none -v "$CHROMIUM_WORK_VOLUME:/work:ro" \
@@ -225,6 +235,33 @@ docker run --rm --network=none -v "$CHROMIUM_WORK_VOLUME:/work:ro" \
 The [arm64 purity check](desktop-acceptance.md) on the full archive and
 the Workstation browser tests remain required. This probe does not exercise
 the browser, GPU, audio device or sandbox behavior.
+
+Complete the native build and rerun the graph audit. Separate the browser
+checks so that `test-staged` cannot overwrite the first report before
+you collect it.
+
+```sh
+set -e
+for phase in build gate-f test-fast stage-runtime test-staged package; do
+    ./chromium-build --arch arm64 --profile chromium-desktop-release --jobs 5 "$phase"
+    if [ "$phase" = test-fast ] || [ "$phase" = test-staged ]; then
+        docker run --rm --network=none -v "$CHROMIUM_WORK_VOLUME:/work:ro" \
+            "$CHROMIUM_BUILDER_IMAGE" cat /work/test-output/chromium-desktop-release/test-fast.json > "$phase.json"
+    fi
+done
+```
+
+The test user needs working user namespaces. On Ubuntu VMs where
+AppArmor logs a denial for `chrome` under `unprivileged_userns`, the
+distribution's existing `chrome` profile grants the required user
+namespace permission. On a VM with that profile loaded, run the two
+browser commands individually with the environment assignment
+`CHROMIUM_CONTAINER_LIMITS="${CHROMIUM_CONTAINER_LIMITS:-} --security-opt apparmor=chrome"`
+before `./chromium-build`. Keep the kernel policy and Chromium sandbox
+enabled. Verify nested PID namespaces, seccomp and NoNewPrivs in the
+headless report. Follow [package qualification](#qualify-and-install)
+with the staged report, then test the verified extraction with the same
+desktop profile and qualify the archive with that report.
 
 The profile file imports `chromium-wayland-release.gn` and lists only what it
 changes; `scripts/generate-gn-args.py` flattens the two, and
@@ -352,7 +389,14 @@ CHROMIUM_CONTAINER_LIMITS='--memory 12g --memory-swap 12g --cpus 24 --cpu-shares
   ./chromium-build --product chromium --profile chromium-desktop-release build --jobs 14
 ```
 
-### amd64 static setuid helper
+### Static setuid helper
+
+The arm64 Workstation helper disables Clang's default configuration for
+that link alone. Its target configuration otherwise inserts the compiler's
+own musl startup objects and libc ahead of the selected sysroot. The
+link trace must name the pinned sysroot for `rcrt1.o`, `crti.o`, `crtn.o`
+and `libc.a`. Verify the packaged helper against that trace separately
+from the browser report.
 
 For a prepared r2 desktop build, apply the new patch and relink just the
 setuid helper. Keep the existing r2 `chrome` and `chrome_crashpad_handler` in
