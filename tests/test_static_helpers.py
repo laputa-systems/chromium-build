@@ -24,14 +24,20 @@ class LinkTraceTest(unittest.TestCase):
             "../../src/sandbox/linux/suid/sandbox.c:1:1: warning: unrelated",
             f"{status}LINK ./chrome_sandbox",
             "/opt/static-musl/usr/lib/rcrt1.o",
+            "/opt/static-musl/usr/lib/crti.o",
             "/opt/static-musl/usr/lib/libc.a(exit.lo)",
+            "/opt/static-musl/usr/lib/crtn.o",
             f"{status}STAMP obj/sandbox/linux/sandbox.stamp",
             "",
         ])
 
         trace = BUILD.link_trace(output, "chrome_sandbox")
 
-        self.assertEqual(trace, "/opt/static-musl/usr/lib/rcrt1.o\n/opt/static-musl/usr/lib/libc.a(exit.lo)\n")
+        self.assertEqual(trace.splitlines(), output.splitlines()[4:8])
+        for name in ("rcrt1.o", "crti.o", "crtn.o", "libc.a"):
+            foreign = output.replace(f"/opt/static-musl/usr/lib/{name}", f"/opt/chromium-llvm/bin/../lib/musl/{name}")
+            with self.assertRaisesRegex(ScriptFailure, "pinned static musl sysroot"):
+                BUILD.link_trace(foreign, "chrome_sandbox")
         with self.assertRaisesRegex(ScriptFailure, "found 0"):
             BUILD.link_trace(output, "chrome_crashpad_handler")
         with self.assertRaisesRegex(ScriptFailure, "found 1"):

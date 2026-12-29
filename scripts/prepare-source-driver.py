@@ -197,6 +197,7 @@ WORKSTATION_OMITTED_PATCHES = frozenset({"desktop-no-devtools-frontend.patch"})
 WORKSTATION_PATCHES = (
     "desktop-views-omnibox-popup.patch",
     "adblock-prebuilt-engine.patch",
+    "desktop-arm64-helper-sysroot.patch",
 )
 
 

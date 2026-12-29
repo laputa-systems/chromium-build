@@ -85,7 +85,7 @@ class DesktopProductTests(unittest.TestCase):
         self.assertEqual([name for name in appliance if name not in workstation], ["desktop-no-devtools-frontend.patch"])
         self.assertEqual(
             [name for name in workstation if name not in appliance],
-            ["desktop-views-omnibox-popup.patch", "adblock-prebuilt-engine.patch"],
+            ["desktop-views-omnibox-popup.patch", "adblock-prebuilt-engine.patch", "desktop-arm64-helper-sysroot.patch"],
         )
         for name in workstation:
             self.assertTrue((ROOT / "config/patches" / name).is_file(), name)

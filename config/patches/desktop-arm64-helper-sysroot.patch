@@ -1,0 +1,14 @@
+diff --git a/build/config/linux/BUILD.gn b/build/config/linux/BUILD.gn
+--- a/build/config/linux/BUILD.gn
++++ b/build/config/linux/BUILD.gn
+@@ -83,6 +83,10 @@ if (static_musl_sysroot != "") {
+       "-static-pie",
+       "-Wno-unused-command-line-argument",
+       "-Wl,--trace",
+     ]
++    if (current_cpu == "arm64") {
++      # The toolchain's target config puts its own CRT and libc before the sysroot.
++      ldflags += [ "--no-default-config", "--rtlib=compiler-rt" ]
++    }
+   }
+ }

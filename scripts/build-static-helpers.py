@@ -37,6 +37,11 @@ def link_trace(output: str, helper: str) -> str:
             current.append(line)
     if len(traces) != 1 or not traces[0]:
         raise ScriptFailure(f"{helper}: expected one linker trace in the Ninja output, found {len(traces)}")
+    inputs = {line.partition("(")[0] for line in traces[0]}
+    for name in ("rcrt1.o", "crti.o", "crtn.o", "libc.a"):
+        paths = {path for path in inputs if Path(path).name == name}
+        if paths != {f"/opt/static-musl/usr/lib/{name}"}:
+            raise ScriptFailure(f"{helper}: expected {name} from the pinned static musl sysroot, got {sorted(paths)}")
     return "\n".join(traces[0]) + "\n"
 
 
