@@ -398,8 +398,15 @@ link trace must name the pinned sysroot for `rcrt1.o`, `crti.o`, `crtn.o`
 and `libc.a`. Verify the packaged helper against that trace separately
 from the browser report.
 
-For a prepared r2 desktop build, apply the new patch and relink just the
-setuid helper. Keep the existing r2 `chrome` and `chrome_crashpad_handler` in
+Use the [native Workstation build](#workstation-profile) with
+`--profile chromium-desktop-release`. Record the clean checkout's
+`git rev-parse HEAD` before running `static-helpers` and pass it as
+`--helper-source-revision` when verifying the package.
+
+#### amd64 static setuid helper
+
+For a prepared amd64 r2 appliance, apply the static helper patch and relink
+the helper. Keep the existing r2 `chrome` and `chrome_crashpad_handler` in
 the build output. `update-integration` appends patches to a prepared tree;
 use ordinary `prepare` for a fresh tree.
 
