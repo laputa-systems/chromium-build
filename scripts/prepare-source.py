@@ -231,6 +231,7 @@ def add_builder_links(source, arm64=False):
     if arm64:
         del links["third_party/dawn/tools/golang/linux-amd64/bin/go"]
         links["third_party/dawn/tools/golang/linux-arm64/bin/go"] = "/usr/bin/go"
+        links["buildtools/linux64/gn"] = "/usr/bin/gn"
         links["buildtools/linux64-format/clang-format"] = "../../third_party/rust-toolchain/bin/clang-format"
     records = []
     for relative, target in links.items():

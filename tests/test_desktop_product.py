@@ -25,6 +25,18 @@ PREPARE = runpy.run_path(str(ROOT / "scripts/prepare-source-driver.py"))
 
 
 class DesktopProductTests(unittest.TestCase):
+    def test_native_gn_for_chromium_credits(self):
+        link_tools = runpy.run_path(str(ROOT / "scripts/prepare-source.py"))["add_builder_links"]
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            gn = source / "buildtools/linux64/gn"
+            gn.parent.mkdir(parents=True)
+            gn.write_bytes(b"amd64")
+            link_tools(source)
+            self.assertEqual(gn.read_bytes(), b"amd64")
+            link_tools(source, arm64=True)
+            self.assertEqual(gn.readlink(), Path("/usr/bin/gn"))
+
     def test_chromium_desktop_collection(self):
         with tempfile.TemporaryDirectory() as directory:
             out, source, deps = write_stage_inputs(Path(directory))

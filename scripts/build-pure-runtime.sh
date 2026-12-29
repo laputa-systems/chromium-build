@@ -143,7 +143,7 @@ sqlite_features="-DSQLITE_ENABLE_COLUMN_METADATA -DSQLITE_ENABLE_DBSTAT_VTAB -DS
 (
     cd "$xkbcommon_src"
     meson setup build \
-        --prefix="$prefix" \
+        --prefix=/usr \
         --libdir=lib \
         -Denable-x11=false \
         -Denable-wayland=false \
@@ -151,7 +151,8 @@ sqlite_features="-DSQLITE_ENABLE_COLUMN_METADATA -DSQLITE_ENABLE_DBSTAT_VTAB -DS
         -Denable-tools=false \
         -Denable-xkbregistry=false
     ninja -j"$jobs" -C build
-    meson install -C build --no-rebuild
+    meson install -C build --no-rebuild --destdir="$build/xkb-install"
+    cp -a "$build"/xkb-install/usr/lib/libxkbcommon.so* "$prefix/lib/"
 )
 
 rm -rf "$nss_src/nspr"

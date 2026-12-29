@@ -21,6 +21,7 @@ def main() -> None:
     loader = Path(linux_runtime.MUSL_INTERPRETERS["arm64"])
     (isolated / "lib").mkdir()
     shutil.copy2(loader, isolated / "lib")
+    shutil.copytree("/usr/share/X11/xkb", isolated / "usr/share/X11/xkb", symlinks=True)
     shutil.copy2(out / "chrome_sandbox", stage)
     shutil.copy2(out / "libminigbm.so", stage / "lib")
     subprocess.run([
