@@ -162,6 +162,12 @@ FROM builder-base AS pure-runtime
 ARG TARGET_ARCH
 ARG PROFILE
 ARG PURE_RUNTIME_JOBS=
+ARG PURE_ALSA_URL=
+ARG PURE_ALSA_SHA512=
+ARG PURE_ALSA_SIZE=
+ARG PURE_EUDEV_URL=
+ARG PURE_EUDEV_SHA512=
+ARG PURE_EUDEV_SIZE=
 ARG PURE_NSS_URL=
 ARG PURE_NSS_SHA512=
 ARG PURE_NSS_SIZE=
@@ -194,7 +200,7 @@ ARG PACKAGE_LOCK=config/packages.amd64.lock
 ARG SYSTEM_LIBRARY_POLICY=config/system-library-preflight.schema.json
 COPY --from=pure-runtime /opt/pure-runtime /opt/pure-runtime
 RUN set -eux; \
-    if [ "$PROFILE" = "chromium-wayland-release" ] && [ "$TARGET_ARCH" = "arm64" ]; then \
+    if [ "$TARGET_ARCH" = "arm64" ]; then \
         for library in /opt/pure-runtime/lib/*.so*; do \
             rm -f "/usr/lib/$(basename -- "$library")"; \
         done; \

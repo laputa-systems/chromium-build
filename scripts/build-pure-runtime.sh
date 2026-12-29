@@ -1,7 +1,7 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
-if [ "${PROFILE:-}" != chromium-wayland-release ] || [ "${TARGET_ARCH:-}" != arm64 ]; then
+if [ "${TARGET_ARCH:-}" != arm64 ]; then
     mkdir -p /opt/pure-runtime
     exit 0
 fi
@@ -14,7 +14,10 @@ for variable in \
     PURE_XKBCOMMON_URL PURE_XKBCOMMON_SHA512 PURE_XKBCOMMON_SIZE \
     PURE_ZLIB_URL PURE_ZLIB_SHA512 PURE_ZLIB_SIZE \
     PURE_LIBFFI_URL PURE_LIBFFI_SHA512 PURE_LIBFFI_SIZE; do
-    [ -n "${!variable:-}" ] || { echo "build-pure-runtime: missing $variable" >&2; exit 1; }
+    if ! value=$(printenv "$variable") || [ -z "$value" ]; then
+        echo "build-pure-runtime: missing $variable" >&2
+        exit 1
+    fi
 done
 
 prefix=/opt/pure-runtime
@@ -35,12 +38,13 @@ export CXX=/opt/chromium-llvm/bin/clang++
 export AR=/opt/chromium-llvm/bin/llvm-ar
 export RANLIB=/opt/chromium-llvm/bin/llvm-ranlib
 
-fetch() {
-    local name=$1 url=$2 sha512=$3 size=$4
+fetch() (
+    name=$1 url=$2 sha512=$3 size=$4
     curl -fsSL "$url" -o "$build/$name"
-    test "$(stat -c %s "$build/$name")" = "$size"
+    actual=$(stat -c %s "$build/$name")
+    test "$actual" = "$size"
     printf '%s  %s\n' "$sha512" "$build/$name" | sha512sum -c -
-}
+)
 
 fetch nss.tar.gz "$PURE_NSS_URL" "$PURE_NSS_SHA512" "$PURE_NSS_SIZE"
 fetch nspr.tar.gz "$PURE_NSPR_URL" "$PURE_NSPR_SHA512" "$PURE_NSPR_SIZE"
@@ -65,6 +69,30 @@ expat_src=$build/expat-2.10.0
 xkbcommon_src=$build/libxkbcommon-xkbcommon-1.13.1
 zlib_src=$build/zlib-1.4
 libffi_src=$build/libffi-3.5.2
+if [ "$PROFILE" = chromium-desktop-release ]; then
+    expat_src=$build/expat-2.11.0
+    libffi_src=$build/libffi-3.8.2
+    fetch alsa.tar.bz2 "$PURE_ALSA_URL" "$PURE_ALSA_SHA512" "$PURE_ALSA_SIZE"
+    fetch eudev.tar.gz "$PURE_EUDEV_URL" "$PURE_EUDEV_SHA512" "$PURE_EUDEV_SIZE"
+    tar -xjf "$build/alsa.tar.bz2" -C "$build"
+    tar -xzf "$build/eudev.tar.gz" -C "$build"
+    mkdir -p "$prefix/lib"
+    (
+        cd "$build/alsa-lib-1.2.15.3"
+        ./configure --prefix=/usr --disable-python --disable-static --disable-resmgr \
+            --enable-rawmidi --enable-seq --enable-aload --disable-dependency-tracking --without-versioned
+        make -j"$jobs" -C src
+        cp -L src/.libs/libasound.so.2 "$prefix/lib/"
+        ln -s libasound.so.2 "$prefix/lib/libasound.so"
+    )
+    (
+        cd "$build/eudev-3.2.14"
+        ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var --disable-programs --disable-manpages
+        make -j"$jobs" -C src
+        cp -L src/libudev/.libs/libudev.so.1 "$prefix/lib/"
+        ln -s libudev.so.1 "$prefix/lib/libudev.so"
+    )
+fi
 for directory in "$nss_src" "$nspr_src" "$sqlite_src" "$expat_src" "$xkbcommon_src" "$zlib_src" "$libffi_src"; do
     test -d "$directory"
 done
@@ -104,7 +132,9 @@ sqlite_features="-DSQLITE_ENABLE_COLUMN_METADATA -DSQLITE_ENABLE_DBSTAT_VTAB -DS
 
 (
     cd "$libffi_src"
-    CFLAGS="-O2 -fPIC" ./configure --prefix="$prefix" --disable-shared --enable-static --with-pic
+    shared=--disable-shared
+    if [ "$PROFILE" = chromium-desktop-release ]; then shared=--enable-shared; fi
+    CFLAGS="-O2 -fPIC" ./configure --prefix="$prefix" "$shared" --enable-static --with-pic
     make -j"$jobs"
     make install
     cp "$prefix/lib/libffi.a" "$prefix/lib/libffi_pic.a"

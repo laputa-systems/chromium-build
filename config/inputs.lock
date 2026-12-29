@@ -191,6 +191,24 @@
       }
     }
   },
+  "workstation_runtime_sources": {
+    "arm64": {
+      "expat": {
+        "version": "2.11.0",
+        "filename": "expat-2.11.0.tar.xz",
+        "url": "https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.xz",
+        "size": 559812,
+        "sha512": "9a820eba2d2fc966d891e60e38c832a1477e16aa2f35c2f0e9cec36b10a70cccbf6b94dd2750b74925b74210543c57acb22b344ce522b7d03bfdadeeacbcca03"
+      },
+      "libffi": {
+        "version": "3.8.2",
+        "filename": "libffi-3.8.2.tar.gz",
+        "url": "https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz",
+        "size": 1676680,
+        "sha512": "35e863cb05ee0a36ac8ecaea1754be7931ed41da3b43f1b65e36abc0581de3cd4b0a020b78d20283502acd6d34385584f8bb5d15d94422c2bab444982b957af6"
+      }
+    }
+  },
   "runtime_sources": {
     "arm64": {
       "nss": {

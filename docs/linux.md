@@ -193,7 +193,7 @@ set -e
 for phase in image ensure-source gate-a gate-b gate-c gate-d gate-e gate-f static-helpers; do
     ./chromium-build --arch arm64 --profile chromium-desktop-release --jobs 4 "$phase"
 done
-for target in phony/ui/gfx/linux/gbm obj/media/audio/audio/alsa_output.o; do
+for target in libminigbm.so phony/ui/gfx/linux/gbm obj/media/audio/audio/alsa_output.o; do
     ./chromium-build --arch arm64 --profile chromium-desktop-release --jobs 4 build-target "$target"
 done
 ```
@@ -203,16 +203,28 @@ appliance. Gate F audits the generated build graph. Repeat the audit on
 the complete browser build before evaluating the archive. Verify the
 helper's runtime sandbox behavior separately.
 
-The [arm64 purity check](desktop-acceptance.md) remains required.
-Workstation links the host's `libgbm.so.1` and stages Alpine libraries.
-This conflicts with the arm64 requirement that every non-musl dependency
-ship in the bundle and no shipped ELF carry GCC identification. A candidate
-cannot qualify while that conflict remains. Inspect the generated
-`obj/chrome/chrome_initial.ninja` link libraries in the profile output
-and check their resolved files with `llvm-readelf -p .comment`. The
-link inputs can include GCC-built NSS, NSPR and udev even with a Clang
-browser toolchain. Use the staged ELF closure for the final verdict,
-since the linker can drop unused inputs.
+On arm64 Workstation, Chromium builds minigbm with its in-tree libdrm.
+The builder compiles ALSA and eudev from the source archives in the
+Workstation notices. It also builds shared libffi and uses Workstation's
+expat and libffi versions from `workstation_runtime_sources.arm64`.
+The rest of the C libraries use the appliance source pins. The package
+records source versions for these builds and checks that they match the
+development headers.
+
+After the targeted builds, exercise the real minigbm, static sandbox and
+shared library set in a disposable container. Use the image and volume
+from the preceding commands. The probe stages the libraries, audits
+their ELF dependencies and runs a small client under the musl loader
+in a chroot with no system libraries.
+
+```sh
+docker run --rm --network=none -v "$CHROMIUM_WORK_VOLUME:/work:ro" \
+    "$CHROMIUM_BUILDER_IMAGE" python3 /opt/chromium-build/tests/probes/arm64-workstation.py
+```
+
+The [arm64 purity check](desktop-acceptance.md) on the full archive and
+the Workstation browser tests remain required. This probe does not exercise
+the browser, GPU, audio device or sandbox behavior.
 
 The profile file imports `chromium-wayland-release.gn` and lists only what it
 changes; `scripts/generate-gn-args.py` flattens the two, and
@@ -297,14 +309,13 @@ The browser still has no GTK, Qt, D-Bus or portal code, so it has no native
 file chooser. A page's file input does nothing and Save As cancels; downloads
 to the default directory work. CHB-41 tracks a replacement.
 
-Mesa is not in this archive. The host must provide `libgbm.so.1`, or the
-browser does not start, and `libEGL.so.1` and `libGLESv2.so.2`, or it renders
-without a GPU. All three must come from one Mesa build. The appliance archive
-bundles Mesa because its guest has none; on a host that has one, two Mesa
-builds in a process load each other's drivers. The package manifest lists the
-library under `host_requirements` and the two loaded by name under
-`system_graphics`. `stage-runtime`, `package` and the installer reject any
-other library that is neither bundled nor part of musl.
+Workstation loads the host's Mesa `libEGL.so.1` and `libGLESv2.so.2`
+by name. The manifest lists them under `system_graphics`. On amd64 the
+browser also links the same Mesa build's `libgbm.so.1`, listed under
+`host_requirements`. On arm64, `lib/libminigbm.so` lives on the browser's
+RUNPATH. Staging, packaging and installation require every non-musl
+ARM64 link dependency in the archive and reject GCC identification and
+GNU runtime symbols.
 
 What each remaining library is for:
 

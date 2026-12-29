@@ -286,6 +286,15 @@ def fake_home(root: Path) -> tuple[Path, Path, Path]:
 
 
 class RuntimeCollectionTests(unittest.TestCase):
+    def test_built_minigbm_is_staged_on_the_browser_runpath(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out, source, runtime_deps = write_stage_inputs(Path(directory))
+            (out / "libminigbm.so").touch()
+            runtime_deps.write_text("chrome\n./libminigbm.so\n")
+            files, _, _ = STAGE["collect_desktop_files"](out / "chrome", runtime_deps, source, APPLIANCE)
+            self.assertEqual(files[Path("lib/libminigbm.so")], out / "libminigbm.so")
+            self.assertNotIn(Path("libminigbm.so"), files)
+
     def test_required_entries_and_metadata_are_collected_with_one_locale(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -348,6 +357,30 @@ class RuntimeCollectionTests(unittest.TestCase):
 
 
 class ElfAuditTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("clang") and shutil.which("ld.lld"), "requires cross-target Clang and lld")
+    def test_arm64_package_requires_a_self_contained_musl_link(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            flags = ["--target=aarch64-unknown-linux-musl", "-fuse-ld=lld", "-nostdlib"]
+            gbm = compile_program(root, "libgbm.so.1", "void gbm(void){}",
+                                  [*flags, "-shared", "-Wl,-soname,libgbm.so.1"], compiler="clang")
+            compile_program(root, "browser", "void _start(void){}",
+                            [*flags, "-pie", "-Wl,-rpath,$ORIGIN/lib", "-Wl,--no-as-needed", str(gbm)], compiler="clang")
+            gbm.unlink()
+            with self.assertRaisesRegex(linux_runtime.RuntimeAuditError, "missing runtime library libgbm"):
+                linux_runtime.audit_tree(root, "arm64", system_libraries=frozenset({"libgbm.so.1"}))
+            for source, error in (
+                ('__attribute__((section(".comment"))) const char ident[] = "GCC: fixture"; void _start(void){}',
+                 "GCC identification"),
+                ("void _ZNSt7__cxx11example(void){} void _start(void){}", "GNU runtime symbols"),
+            ):
+                compile_program(root, "browser", source, [*flags, "-pie", "-Wl,-rpath,$ORIGIN/lib"], compiler="clang")
+                with self.assertRaisesRegex(linux_runtime.RuntimeAuditError, error):
+                    linux_runtime.audit_tree(root, "arm64")
+            compile_program(root, "browser", "void _start(void){}",
+                            [*flags, "-pie", "-Wl,-rpath,$ORIGIN/lib"], compiler="clang")
+            self.assertEqual(linux_runtime.audit_tree(root, "arm64")["status"], "complete")
+
     def test_parser_rejects_missing_header_fields(self):
         with self.assertRaisesRegex(linux_runtime.RuntimeAuditError, "readelf output has no"):
             linux_runtime.parse_readelf(Path("x"), PurePosixPath("x"), "Class: ELF64\n")
@@ -432,6 +465,10 @@ class ElfAuditTests(unittest.TestCase):
             self.assertEqual(declared, {"libgbm.so.1"})
             with self.assertRaisesRegex(linux_runtime.RuntimeAuditError, "missing runtime library"):
                 linux_runtime.audit_tree(root, HOST_ARCH, system_libraries=undeclared)
+            if HOST_ARCH == "arm64":
+                with self.assertRaisesRegex(linux_runtime.RuntimeAuditError, "missing runtime library"):
+                    linux_runtime.audit_tree(root, HOST_ARCH, system_libraries=declared)
+                return
             report = linux_runtime.audit_tree(root, HOST_ARCH, system_libraries=declared)
         self.assertEqual(report["status"], "complete")
 
@@ -462,10 +499,11 @@ class ElfAuditTests(unittest.TestCase):
                 self.skipTest("the local compiler does not target musl")
             if "libstdc++.so.6" not in info.needed:
                 self.skipTest("the local C++ runtime is not dynamically linked")
-            with self.assertRaisesRegex(linux_runtime.RuntimeAuditError, "GNU C\\+\\+ runtime"):
+            expected = "GCC identification" if HOST_ARCH == "arm64" else r"GNU C\+\+ runtime"
+            with self.assertRaisesRegex(linux_runtime.RuntimeAuditError, expected):
                 linux_runtime.audit_tree(root, HOST_ARCH)
 
-    def test_ffmpeg_closure_gnu_runtime_is_allowed(self):
+    def test_ffmpeg_closure_gnu_runtime_is_allowed_only_on_amd64(self):
         libstdcxx = Path("/usr/lib/libstdc++.so.6")
         libgcc = Path("/usr/lib/libgcc_s.so.1")
         if not libstdcxx.is_file() or not libgcc.is_file():
@@ -484,6 +522,10 @@ class ElfAuditTests(unittest.TestCase):
             )
             shutil.move(str(shared), lib / "libavcodec.so.62")
             linux_runtime.apply_runpaths(root)
+            if HOST_ARCH == "arm64":
+                with self.assertRaisesRegex(linux_runtime.RuntimeAuditError, r"libavcodec.so.62: requires GNU runtime libstdc\+\+"):
+                    linux_runtime.audit_tree(root, HOST_ARCH)
+                return
             report = linux_runtime.audit_tree(root, HOST_ARCH)
         self.assertEqual(report["status"], "complete")
         self.assertIn("lib/libavcodec.so.62", cast(list[str], report["ffmpeg_gnu_closure"]))

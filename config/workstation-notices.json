@@ -198,6 +198,16 @@
       "note": "Linked statically into chrome, configured with CONFIG_GPL 0, CONFIG_NONFREE 0 and CONFIG_VERSION3 0."
     },
     {
+      "name": "minigbm",
+      "architectures": ["arm64"],
+      "version": "in the Chromium source",
+      "license": "BSD-3-Clause AND MIT",
+      "declared_by": "Chromium third_party/minigbm and third_party/libdrm",
+      "files": ["lib/libminigbm.so"],
+      "texts": ["source:third_party/minigbm/LICENSE", "source:third_party/libdrm/MIT.txt"],
+      "inputs": ["chromium"]
+    },
+    {
       "name": "llvm-runtimes",
       "version": "in the Chromium source and the pinned LLVM toolchain",
       "license": "Apache-2.0 WITH LLVM-exception",
@@ -292,6 +302,7 @@
     },
     {
       "name": "alsa-lib",
+      "runtime_source": "alsa",
       "packages": ["alsa-lib-1.2.15.3-r0"],
       "license": "LGPL-2.1-or-later",
       "declared_by": "Alpine package alsa-lib-1.2.15.3-r0",
@@ -304,6 +315,7 @@
     },
     {
       "name": "eudev",
+      "runtime_source": "eudev",
       "packages": ["eudev-libs-3.2.14-r6"],
       "license": "GPL-2.0-or-later AND LGPL-2.1-or-later",
       "declared_by": "Alpine package eudev-libs-3.2.14-r6 and the headers of src/libudev",
@@ -325,6 +337,7 @@
     },
     {
       "name": "expat",
+      "runtime_source": "expat",
       "packages": ["libexpat-2.11.0-r0"],
       "license": "MIT",
       "declared_by": "Alpine package libexpat-2.11.0-r0",
@@ -335,6 +348,7 @@
     },
     {
       "name": "libffi",
+      "runtime_source": "libffi",
       "packages": ["libffi-3.8.2-r0"],
       "license": "MIT",
       "declared_by": "Alpine package libffi-3.8.2-r0",
@@ -345,6 +359,7 @@
     },
     {
       "name": "libxkbcommon",
+      "runtime_source": "xkbcommon",
       "packages": ["libxkbcommon-1.13.1-r0"],
       "license": "MIT AND MIT-open-group AND HPND AND HPND-sell-variant AND LicenseRef-digital-equipment-corporation",
       "declared_by": "Alpine package libxkbcommon-1.13.1-r0",
@@ -355,6 +370,7 @@
     },
     {
       "name": "nspr",
+      "runtime_source": "nspr",
       "packages": ["nspr-4.38.2-r0"],
       "license": "MPL-2.0",
       "declared_by": "Alpine package nspr-4.38.2-r0",
@@ -366,6 +382,7 @@
     },
     {
       "name": "nss",
+      "runtime_source": "nss",
       "packages": ["nss-3.133-r0"],
       "license": "MPL-2.0 AND MIT",
       "declared_by": "Alpine package nss-3.133-r0 (MPL-2.0) and the headers of lib/freebl/verified (MIT)",
@@ -377,6 +394,7 @@
     },
     {
       "name": "sqlite",
+      "runtime_source": "sqlite",
       "packages": ["sqlite-libs-3.53.4-r0"],
       "license": "blessing",
       "declared_by": "Alpine package sqlite-libs-3.53.4-r0",
@@ -398,6 +416,7 @@
     },
     {
       "name": "gcc",
+      "architectures": ["amd64"],
       "packages": ["gcc-15.2.0-r5"],
       "license": "GPL-3.0-or-later WITH GCC-exception-3.1",
       "declared_by": "header of libgcc/crtstuff.c",

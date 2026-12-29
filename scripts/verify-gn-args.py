@@ -130,7 +130,7 @@ def desktop_expected(args):
         "use_dbus": False,
         "use_udev": not pure_arm64,
         "use_libpci": False,
-        "use_system_minigbm": not pure_arm64,
+        "use_system_minigbm": args.target_cpu != "arm64",
         "use_pulseaudio": False,
         "rtc_use_pipewire": False,
         "rtc_link_pipewire": False,

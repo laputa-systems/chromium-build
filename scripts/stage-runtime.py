@@ -358,7 +358,8 @@ def collect_desktop_files(
             continue
         if relative.is_relative_to(LOOSE_DEVTOOLS):
             continue
-        add_file(files, relative, out / relative, allowed)
+        destination = "lib" / relative if relative == PurePosixPath("libminigbm.so") else relative
+        add_file(files, destination, out / relative, allowed)
     required = (desktop.executable, desktop.crashpad, *DESKTOP_REQUIRED, *desktop.extra_required)
     for name in required:
         add_file(files, PurePosixPath(name), out / name, allowed)

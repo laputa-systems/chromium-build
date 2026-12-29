@@ -24,7 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
 import filter_lists
-from linux_product import Product
+from linux_product import Product, runtime_sources
 from script_support import JsonObject, ScriptFailure
 
 LEGAL_FILE = re.compile(r"(?:un)?licen[cs]e|copying|copyright|notice", re.IGNORECASE)
@@ -170,6 +170,8 @@ def bundle_components(notices: JsonObject, inputs: Inputs, lock: JsonObject, ori
     linux_arch = lock["toolchain"]["architectures"][inputs.product.arch]["linux_arch"]
     components = []
     for entry in notices["components"]:
+        if inputs.product.arch not in entry.get("architectures", ["amd64", "arm64"]):
+            continue
         name = entry["name"]
         packages = entry.get("packages", [])
         if missing := sorted(set(packages) - resolved):
@@ -185,6 +187,17 @@ def bundle_components(notices: JsonObject, inputs: Inputs, lock: JsonObject, ori
             if item["url"] != entry.get("source")
         ]
         match = re.fullmatch(r"(.+?)-([0-9][^-]*-r[0-9]+)", packages[0]) if packages else None
+        if inputs.product.arch == "arm64" and "runtime_source" in entry:
+            pin = runtime_sources(inputs.product, lock, notices)[entry["runtime_source"]]
+            if not match or match[2].rsplit("-r", 1)[0] != pin["version"]:
+                raise ScriptFailure(f"{name}: runtime source version differs from the locked headers")
+            if COPYLEFT.search(entry["license"]) and not any(
+                notices["source_inputs"][key]["sha512"] == pin["sha512"] for key in entry.get("source_inputs", [])
+            ):
+                raise ScriptFailure(f"{name}: missing runtime source in the source archive")
+            source = [f"{pin['url']} sha512:{pin['sha512']}"]
+            entry = {**entry, "version": pin["version"], "source_by": "Built from source with scripts/build-pure-runtime.sh."}
+            match = None
         components.append(Component(
             name=name,
             version=match[2] if match else entry["version"],

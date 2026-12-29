@@ -85,10 +85,11 @@ def is_elf(path: Path) -> bool:
         return False
 
 
-def readelf_output(path: Path, readelf: str = READELF) -> str:
+def readelf_output(path: Path, readelf: str = READELF, *, check_purity: bool = False) -> str:
+    options = ["--wide", "--symbols", "--string-dump=.comment"] if check_purity else []
     try:
         result = subprocess.run(
-            [readelf, "-h", "-l", "-d", str(path)],
+            [readelf, "-h", "-l", "-d", *options, str(path)],
             check=False,
             capture_output=True,
             text=True,
@@ -98,6 +99,11 @@ def readelf_output(path: Path, readelf: str = READELF) -> str:
     if result.returncode:
         detail = result.stderr.strip() or result.stdout.strip()
         raise RuntimeAuditError(f"cannot read ELF {path}: {detail}")
+    if check_purity:
+        if "GCC:" in result.stdout:
+            raise RuntimeAuditError(f"{path}: GCC identification in .comment")
+        if re.search(r"\b_ZNK?St7__cxx11|@(?:GLIBCXX|GLIBC|GCC)_", result.stdout):
+            raise RuntimeAuditError(f"{path}: GNU runtime symbols")
     return result.stdout
 
 
@@ -133,9 +139,9 @@ def parse_readelf(path: Path, relative: PurePosixPath, output: str) -> ElfInfo:
     )
 
 
-def inspect_elf(path: Path, root: Path, readelf: str = READELF) -> ElfInfo:
+def inspect_elf(path: Path, root: Path, readelf: str = READELF, *, check_purity: bool = False) -> ElfInfo:
     relative = PurePosixPath(path.relative_to(root).as_posix())
-    return parse_readelf(path, relative, readelf_output(path, readelf))
+    return parse_readelf(path, relative, readelf_output(path, readelf, check_purity=check_purity))
 
 
 def iter_elfs(root: Path) -> list[Path]:
@@ -356,13 +362,14 @@ def audit_tree(
         raise RuntimeAuditError(f"missing runtime root: {root}")
     expected_interpreter = MUSL_INTERPRETERS[architecture]
     expected_machine = MACHINES[architecture]
+    musl_libraries = {"libc.musl-aarch64.so.1"} if architecture == "arm64" else MUSL_LIBRARIES
     allowed_gnu = gnu_runtime_allowed or set()
     failures: list[str] = []
     infos = []
     by_soname: dict[str, Path] = {}
     for path in iter_elfs(root):
         try:
-            info = inspect_elf(path, root, readelf)
+            info = inspect_elf(path, root, readelf, check_purity=architecture == "arm64")
         except RuntimeAuditError as error:
             failures.append(str(error))
             continue
@@ -413,7 +420,10 @@ def audit_tree(
             if name in GLIBC_LIBRARIES or name.startswith("ld-linux"):
                 failures.append(f"{info.relative}: requires glibc library {name}")
                 continue
-            if name in MUSL_LIBRARIES:
+            if architecture == "arm64" and name in GNU_RUNTIME_LIBRARIES:
+                failures.append(f"{info.relative}: requires GNU runtime {name}")
+                continue
+            if name in musl_libraries:
                 continue
             if name in GNU_RUNTIME_LIBRARIES and info.relative not in allowed_gnu and info.relative not in ffmpeg_closure:
                 failures.append(f"{info.relative}: requires GNU C++ runtime {name} outside the allowed closure")
@@ -423,7 +433,7 @@ def audit_tree(
             except RuntimeAuditError as error:
                 failures.append(str(error))
                 continue
-            if resolved is None and name in system_libraries and info.interpreter is not None:
+            if resolved is None and architecture == "amd64" and name in system_libraries and info.interpreter is not None:
                 continue
             if resolved is None:
                 failures.append(f"{info.relative}: missing runtime library {name}")

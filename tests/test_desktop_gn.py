@@ -211,9 +211,9 @@ class VerifyArgsTest(unittest.TestCase):
             result = self.run_contract(root, "arm64", "chromium-desktop-release")
             self.assertEqual(result.returncode, 0, result.stderr)
             values = verify_args.parse_args(root / "arm64-args.gn")
-        for name in ("use_alsa", "enable_pdf", "use_system_libffi", "use_udev", "use_system_minigbm"):
+        for name in ("use_alsa", "enable_pdf", "use_system_libffi", "use_udev"):
             self.assertIs(values[name], True, name)
-        for name in ("use_glib", "use_gio", "enable_swiftshader"):
+        for name in ("use_glib", "use_gio", "enable_swiftshader", "use_system_minigbm"):
             self.assertIs(values[name], False, name)
         self.assertEqual(values["static_musl_sysroot"], "/opt/static-musl")
 

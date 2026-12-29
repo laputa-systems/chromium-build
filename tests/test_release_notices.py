@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import release_notices
-from linux_product import Product
+from linux_product import Product, resolve
 from script_support import JsonObject, ScriptFailure
 from test_filter_lists import POLICY, write_filters
 
@@ -148,6 +148,30 @@ class ReleaseNoticesTests(unittest.TestCase):
         document = json.loads((self.package / release_notices.SBOM_NAME).read_text())
         urls = [ref["referenceLocator"] for pkg in document["packages"] for ref in pkg.get("externalRefs", [])]
         self.assertIn("pkg:apk/alpine/lib@1.0-r1?arch=aarch64", urls)
+
+    def test_workstation_runtime_sources_match_headers_and_archive(self) -> None:
+        root = Path(__file__).resolve().parents[1]
+        notices = release_notices.read_json(root / "config/workstation-notices.json")
+        for arch in ("arm64", "amd64"):
+            product = resolve("chromium", arch, PROFILE, root)
+            inputs = release_notices.Inputs(root, self.work, self.base / "tree.tar", product)
+            lock = release_notices.read_json(product.inputs_lock)
+            with patch.object(release_notices, "gather_texts", return_value={}):
+                components = {c.name: c for c in release_notices.bundle_components(notices, inputs, lock, {})}
+            if arch == "arm64":
+                self.assertEqual(components["minigbm"].files, ["lib/libminigbm.so"])
+                self.assertNotIn("gcc", components)
+                self.assertEqual(components["alsa-lib"].purl, "")
+                self.assertEqual(components["sqlite"].version, lock["runtime_sources"][arch]["sqlite"]["version"])
+                self.assertIn("sqlite-autoconf", components["sqlite"].source[0])
+                lock["runtime_sources"][arch]["nspr"]["sha512"] = "0" * 128
+                with patch.object(release_notices, "gather_texts", return_value={}):
+                    with self.assertRaisesRegex(ScriptFailure, "nspr: missing runtime source"):
+                        release_notices.bundle_components(notices, inputs, lock, {})
+            else:
+                self.assertNotIn("minigbm", components)
+                self.assertIn("gcc", components)
+                self.assertIn("pkg:apk/alpine/", components["alsa-lib"].purl)
 
     def test_a_missing_text_stops_packaging(self) -> None:
         (self.root / "config/licenses/lib.txt").unlink()

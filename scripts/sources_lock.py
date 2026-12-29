@@ -36,6 +36,7 @@ ROLES = {
     "architecture_inputs": "toolchain",
     "builder_apks": "toolchain",
     "runtime_sources": "runtime",
+    "workstation_runtime_sources": "runtime",
     "toolchain": "toolchain",
     "pgo_profile": "dependency",
 }

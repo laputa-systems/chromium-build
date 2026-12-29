@@ -66,6 +66,13 @@ else:
                     toolchain = json.loads((ROOT / "config/inputs.lock").read_text())["toolchain"]["architectures"][arch]
                     self.assertIn(f'LLVM_SHA256={toolchain["archive_sha256"]}', args)
                     self.assertIn(f'PROFILE={profile}', args)
+                    if profile == 'chromium-desktop-release':
+                        sources = json.loads((ROOT / 'config/workstation-notices.json').read_text())
+                        by_name = {entry['name']: entry for entry in sources['components']}
+                        for arg, name in [('ALSA', 'alsa-lib'), ('EUDEV', 'eudev'), ('EXPAT', 'expat'), ('LIBFFI', 'libffi')]:
+                            self.assertIn(f'PURE_{arg}_SHA512={by_name[name]["source_sha512"]}', args)
+                    else:
+                        self.assertFalse(any(value.startswith(('PURE_ALSA_', 'PURE_EUDEV_')) for value in args))
                 self.assertEqual(json.loads((root / 'apk-fetch.json').read_text()), [
                     '--lock', str(ROOT / 'config' / package_lock),
                     '--inputs-root', str(ROOT / '.work/cache' / 'chromium-apks'),

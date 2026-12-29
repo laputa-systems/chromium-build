@@ -11,7 +11,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from script_support import ScriptFailure
+from script_support import JsonObject, ScriptFailure
 
 PRODUCTS = ("chromium",)
 APPLIANCE_PROFILE = "chromium-wayland-release"
@@ -160,6 +160,15 @@ def package_world(path: Path) -> list[str]:
     return tokens
 
 
+def runtime_sources(product: Product, lock: JsonObject, notices: JsonObject) -> JsonObject:
+    sources = lock.get("runtime_sources", {}).get(product.arch, {}).copy()
+    if product.arch == "arm64" and product.profile == WORKSTATION_PROFILE:
+        sources.update(lock["workstation_runtime_sources"][product.arch])
+        sources["alsa"] = notices["source_inputs"]["alsa-lib-1.2.15.3.tar.bz2"]
+        sources["eudev"] = notices["source_inputs"]["eudev-3.2.14.tar.gz"]
+    return sources
+
+
 def resolve_main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--product", required=True)
@@ -176,7 +185,11 @@ def resolve_main(argv: list[str]) -> int:
             return 0
         if args.runtime_sources:
             lock = json.loads(product.inputs_lock.read_text(encoding="utf-8"))
-            sources = lock.get("runtime_sources", {}).get(product.arch, {})
+            desktop_config = desktop(product.name, product.profile)
+            notices = {}
+            if product.arch == "arm64" and desktop_config and desktop_config.notices:
+                notices = json.loads(((args.root or config_root()) / desktop_config.notices).read_text(encoding="utf-8"))
+            sources = runtime_sources(product, lock, notices)
             for name, item in sorted(sources.items()):
                 for key in ("url", "sha512", "size"):
                     if key not in item:

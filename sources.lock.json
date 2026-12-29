@@ -3421,6 +3421,28 @@
       "lock": "config/inputs.lock"
     },
     {
+      "name": "linux/workstation_runtime_sources/arm64/expat",
+      "version": "2.11.0",
+      "url": "https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.xz",
+      "sha256": "61e7614b602201c28a189dafee78f5bceaee192bbde46a930752ff09cf5542fa",
+      "sha512": "9a820eba2d2fc966d891e60e38c832a1477e16aa2f35c2f0e9cec36b10a70cccbf6b94dd2750b74925b74210543c57acb22b344ce522b7d03bfdadeeacbcca03",
+      "size": 559812,
+      "role": "runtime",
+      "target": "aarch64-unknown-linux-musl",
+      "lock": "config/inputs.lock"
+    },
+    {
+      "name": "linux/workstation_runtime_sources/arm64/libffi",
+      "version": "3.8.2",
+      "url": "https://github.com/libffi/libffi/releases/download/v3.8.2/libffi-3.8.2.tar.gz",
+      "sha256": "a699fda2b090c4b46cb79cf60c4dacfce480eb05742c0de66acf3af174a47f92",
+      "sha512": "35e863cb05ee0a36ac8ecaea1754be7931ed41da3b43f1b65e36abc0581de3cd4b0a020b78d20283502acd6d34385584f8bb5d15d94422c2bab444982b957af6",
+      "size": 1676680,
+      "role": "runtime",
+      "target": "aarch64-unknown-linux-musl",
+      "lock": "config/inputs.lock"
+    },
+    {
       "name": "macos/chromium/source",
       "version": "156.0.8078.47",
       "url": "https://commondatastorage.googleapis.com/chromium-browser-official/chromium-156.0.8078.47.tar.xz",

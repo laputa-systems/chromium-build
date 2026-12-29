@@ -79,7 +79,7 @@ def main():
         .replace("@USE_GLIB@", "false" if pure_arm64 else "true")
         .replace("@USE_GIO@", "false" if pure_arm64 else "true")
         .replace("@USE_UDEV@", "false" if pure_arm64 else "true")
-        .replace("@USE_SYSTEM_MINIGBM@", "false" if pure_arm64 else "true")
+        .replace("@USE_SYSTEM_MINIGBM@", "false" if args.target_cpu == "arm64" else "true")
         .replace("@USE_VAAPI@", "false" if pure_arm64 else "true")
         .replace("@ENABLE_SWIFTSHADER@", "true" if pure_arm64 else "false")
         .replace("@STATIC_MUSL_SYSROOT@", "" if pure_arm64 else STATIC_MUSL_SYSROOT)
