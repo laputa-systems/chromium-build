@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import http.server
 import json
 import re
 import shutil
 import socket
 import struct
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -197,6 +199,129 @@ def check_input_and_audio(port: int, page: Path, fixture: HeadlessSway, pointer:
     return {"events": events, "typed": TYPED_TEXT, "alsa": {"bytes": received, "nonzero_bytes": nonzero}}
 
 
+class ChooserServer(http.server.ThreadingHTTPServer):
+    uploaded: bytes | None
+
+
+class ChooserHandler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        page = b"""<!doctype html><meta charset=utf-8>
+<input id=file type=file><button id=upload>Upload</button>
+<input id=cancel type=file>
+<input id=multiple type=file multiple>
+<output id=status>ready</output>
+<p>chooser fixture</p>
+<script>
+const selected=document.querySelector('#file');
+const cancelled=document.querySelector('#cancel');
+const statusOutput=document.querySelector('#status');
+selected.addEventListener('change',()=>statusOutput.value=selected.files[0]?.name||'cancelled');
+document.querySelector('#upload').onclick=async()=>{const r=await fetch('/upload',{method:'POST',body:selected.files[0]});statusOutput.value='uploaded:'+r.status};
+cancelled.addEventListener('change',()=>statusOutput.value='cancelled:'+cancelled.files[0]?.name);
+</script>"""
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(page)))
+        self.end_headers()
+        self.wfile.write(page)
+
+    def do_POST(self) -> None:
+        if self.path != "/upload" or not isinstance(self.server, ChooserServer):
+            self.send_error(404)
+            return
+        length = int(self.headers.get("Content-Length", "0"))
+        self.server.uploaded = self.rfile.read(length)
+        self.send_response(204)
+        self.end_headers()
+
+    def log_message(self, format: str, *args: object) -> None:
+        return
+
+
+def mapped_app_window(fixture: HeadlessSway, app_id: str) -> JsonObject | None:
+    tree = json.loads(fixture.run_ipc(["-t", "get_tree", "-r"]).stdout)
+    pending = [tree]
+    while pending:
+        node = pending.pop()
+        if node.get("type") == "con" and node.get("visible") and node.get("app_id") == app_id:
+            return node
+        pending.extend(node.get("nodes", []))
+        pending.extend(node.get("floating_nodes", []))
+    return None
+
+
+def focus_picker(fixture: HeadlessSway, pointer: VirtualPointer) -> None:
+    window = wait_for("Tinyland file picker", lambda: mapped_app_window(fixture, "view"))
+    if not isinstance(window, dict):
+        raise DesktopCheckError("the Tinyland picker returned no window")
+    rect = window.get("rect", {})
+    if not isinstance(rect, dict):
+        raise DesktopCheckError(f"the Tinyland picker has no window rectangle: {rect}")
+    if not all(isinstance(rect.get(key), int) for key in ("x", "y", "width", "height")):
+        raise DesktopCheckError(f"the Tinyland picker has no usable window rectangle: {rect}")
+    pointer.click(rect["x"] + rect["width"] // 2, rect["y"] + rect["height"] // 2)
+
+
+def check_file_chooser(
+    port: int,
+    fixture: HeadlessSway,
+    pointer: VirtualPointer,
+    window: JsonObject,
+    home: Path,
+) -> JsonObject:
+    payload = b"chooser upload payload\0with bytes\n"
+    selected = home / "chooser-upload.bin"
+    selected.write_bytes(payload)
+    server = ChooserServer(("127.0.0.1", 0), ChooserHandler)
+    server.uploaded = None
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
+    server_thread.start()
+    upload_name = selected.name
+    saved = home / "chooser-page.html"
+    connection: CdpConnection | None = None
+    try:
+        _, connection = open_page(server.server_address[1], f"http://127.0.0.1:{server.server_address[1]}/")
+        wait_for("the chooser fixture page", lambda: evaluate(connection, "document.readyState === 'complete'"))
+        pointer.click(*element_point(connection, window, "#file"))
+        focus_picker(fixture, pointer)
+        wtype = shutil.which("wtype")
+        if wtype is None:
+            raise DesktopCheckError("wtype is missing")
+        fixture.run([wtype, "-s", "700", "-k", "Return"], 10)
+        wait_for("the selected file in Chromium", lambda: evaluate(connection, "document.querySelector('#file').files[0]?.name") == upload_name)
+        pointer.click(*element_point(connection, window, "#upload"))
+        wait_for("the file bytes at the upload server", lambda: server.uploaded == payload)
+
+        pointer.click(*element_point(connection, window, "#cancel"))
+        focus_picker(fixture, pointer)
+        fixture.run([wtype, "-s", "500", "-k", "Escape"], 10)
+        wait_for("the cancelled picker to close", lambda: mapped_app_window(fixture, "view") is None)
+        wait_for("browser after picker cancellation", lambda: evaluate(connection, "document.querySelector('#cancel').files.length") == 0)
+
+        pointer.click(*element_point(connection, window, "#multiple"))
+        focus_picker(fixture, pointer)
+        fixture.run([wtype, "-s", "500", "-k", "space"], 10)
+        fixture.run([wtype, "-s", "300", "-k", "Return"], 10)
+        wait_for("the selected file in the multiple picker", lambda: evaluate(connection, "document.querySelector('#multiple').files.length") == 1)
+
+        fixture.run([wtype, "-s", "500", "-M", "ctrl", "-k", "s", "-m", "ctrl"], 10)
+        focus_picker(fixture, pointer)
+        fixture.run([wtype, "-s", "500", "-d", "20", "chooser-page.html"], 10)
+        fixture.run([wtype, "-s", "300", "-k", "Return"], 10)
+        wait_for("the downloaded file", lambda: saved.is_file())
+        if b"chooser fixture" not in saved.read_bytes():
+            raise DesktopCheckError("Save As did not write the page contents")
+    finally:
+        if connection is not None:
+            connection.close()
+        server.shutdown()
+        server.server_close()
+        server_thread.join(timeout=5)
+        if server_thread.is_alive():
+            raise DesktopCheckError("the chooser fixture server did not stop")
+    return {"uploaded": upload_name, "bytes": len(payload), "cancelled": True, "saved": saved.name}
+
+
 def check_omnibox(port: int, page: Path, fixture: HeadlessSway, output_name: str, output: Path) -> JsonObject:
     _, connection = open_page(port, page.as_uri())
     screenshot = output / "desktop-omnibox.png"
@@ -308,10 +433,12 @@ def run_desktop_checks(
     output_name: str,
     output: Path,
     capture: Path,
+    home: Path,
 ) -> JsonObject:
     page = args.fixtures / "desktop-workstation.html"
     return {
         "input": check_input_and_audio(port, page, fixture, pointer, window, capture),
+        "file-chooser": check_file_chooser(port, fixture, pointer, window, home),
         "omnibox": check_omnibox(port, page, fixture, output_name, output),
         "pdf": check_pdf(port, args.fixtures / "desktop.pdf", fixture, output_name, output),
         "devtools": check_devtools(port, page, fixture, pointer, window, output_name, output),

@@ -651,7 +651,17 @@ def run(args: argparse.Namespace) -> int:
             if hidden:
                 raise RuntimeError(f"browser UI pages loaded without being opened: {hidden}")
             desktop_report.update(
-                run_desktop_checks(args, fixture, pointer, window, debug_port, window_data["name"], output, alsa_capture)
+                run_desktop_checks(
+                    args,
+                    fixture,
+                    pointer,
+                    window,
+                    debug_port,
+                    window_data["name"],
+                    output,
+                    alsa_capture,
+                    Path(environment["HOME"]),
+                )
             )
             report["desktop"] = desktop_report
             time.sleep(max(0.0, NET_LOG_IDLE_SECONDS - (time.monotonic() - started)))

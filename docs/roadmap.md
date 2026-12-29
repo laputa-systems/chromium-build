@@ -26,7 +26,8 @@ This is the single plan for this repository: all current and future work, and th
   over their terms. Only `chrome` differs from r2 among the ELF files,
   because the list table is compiled into it. r3 is published with its source
   archive, and Laputa installs it (laputa#126). The appliance archive still
-  carries neither texts nor the list policy. CHB-41 tracks the missing file chooser.
+  carries neither texts nor the list policy. CHB-41 implements a Tinyland
+  chooser adapter. Browser package qualification still needs a built archive.
 - **Helium retired, 2026-12-23:** the repository builds only the `chromium`
   product. Published Helium archives and tags stay. The desktops' prepared
   source trees did not change with the removal.

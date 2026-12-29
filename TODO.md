@@ -59,9 +59,9 @@ Next: 43
 
 - **Area:** Browser · Linux desktop
 - **Where:** Chromium 156.0.8078.79 `ui/shell_dialogs/shell_dialog_linux.cc` (`CreateSelectFileDialog`), `chrome/browser/file_select_helper.cc`, `chrome/browser/download/download_file_picker.cc`; config/profiles/chromium-desktop-release.gn; config/patches/desktop-no-dbus.patch
-- **Problem:** With GTK, Qt and D-Bus off, `CreateSelectFileDialog` returns null. Clicking a page's file input does nothing, and Save As cancels. Downloads to the default directory still work. An everyday browser needs uploads.
-- **Recommendation:** Pick one of two and qualify it with compositor input in `scripts/desktop_checks.py`: a small Views dialog inside the browser, which adds no library, or a helper program the browser starts, as `platform_util_linux_no_dbus.cc` does for `xdg-open`. The XDG portal needs D-Bus (`libdbus`, 297 KB) and a session bus.
-- **Fix with:** none
+- **Problem:** With GTK, Qt and D-Bus off, `CreateSelectFileDialog` returns null. Clicking a page's file input does nothing, and Save As cancels. Downloads to the default directory still work.
+- **Fix with:** the no-D-Bus Linux adapter in `desktop-no-dbus.patch`, which launches Tinyland `view --chooser-v1` in one process and accepts only complete absolute NUL-delimited path records.
+- **Remaining:** qualify the patched browser through compositor input for upload bytes, multi-select, directory selection, cancel and Save As. The adapter does not apply browser-provided file-type filters or a suggested save name.
 - **Effort:** M
 
 ### CHB-18 · P3 · qualify browser payload reductions against required appliance capabilities
