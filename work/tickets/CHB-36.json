@@ -1,0 +1,17 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/chromium-build",
+    "id": "CHB-36"
+  },
+  "title": "Test source lock digest resolution and download validation",
+  "priority": "P3",
+  "state": "open",
+  "problem": "The source lock writer downloads and hashes missing inputs, validates HTTPS redirects, sizes and SHA-512, and reuses matching prior digests, but the existing tests only exercise the missing digest error without fetching. Regressions could produce an incorrect release source lock. Where: scripts/sources_lock.py (download_digests, resolve_sha256, write); tests/test_sources_lock.py.",
+  "recommendation": "Add focused tests with controlled responses for digest reuse, successful fetches, rejected redirects and size or SHA-512 mismatches; verify the written lock contains the expected SHA-256.",
+  "scope": [
+    "scripts/sources_lock.py",
+    "tests/test_sources_lock.py"
+  ]
+}

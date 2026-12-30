@@ -1,0 +1,21 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/chromium-build",
+    "id": "CHB-16"
+  },
+  "title": "make HarfRust Hydrogen's shaper, then remove HarfBuzz",
+  "priority": "P2",
+  "state": "open",
+  "problem": "The owner decided on 2026-11-20 to adopt HarfRust. Hydrogen (Chromium 156) already compiles HarfRust and carries the `HarfRustShaping` feature. bctl qualified it against HarfBuzz on the packaged Hydrogen 156 arm64 binary (bctl 05419b49): 20 complex-script, emoji, OpenType-feature, variable-font and real-page fixtures rendered with 0 differing pixels and 0 line-width change, and a broken-layout control font proved the switch took effect. `desktop-harfrust-shaping-default.patch` (#37) makes `HarfRustShaping` stable for the desktop product, and package revision 2 (`10b7bec`) ships it by default; revision 3 keeps the r2 browser (`docs/static-musl-linux.md`). HarfBuzz stays compiled and required by its other callers. Where: config/patches/ (chromium product, `desktop-harfrust-shaping-default.patch` in `scripts/prepare-source-driver.py` `DESKTOP_PATCHES`), config/inputs.lock (`package_revision` 3; r2 shipped the default), config/packages.amd64.lock, config/packages.wayland.arm64.lock, config/system-library-preflight.schema.json; Chromium third_party/blink/renderer/platform/fonts/shaping/ and third_party/harfbuzz-ng/; consumer qualification in laputa-systems/bctl.",
+  "recommendation": "Confirm in bctl on the packaged r2/r3 default that it shapes with HarfRust (the broken-layout control font differs from a `--disable-features=HarfRustShaping` run). Then audit the remaining HarfBuzz callers and fallback shaping paths and remove HarfBuzz compilation and dependencies only when replacement coverage is proven. Enabling the feature is not eliminating HarfBuzz. Preserve the sandbox and browser acceptance gates.",
+  "scope": [
+    "config/patches",
+    "scripts/prepare-source-driver.py",
+    "config/inputs.lock",
+    "config/packages.amd64.lock",
+    "config/packages.wayland.arm64.lock",
+    "config/system-library-preflight.schema.json"
+  ]
+}

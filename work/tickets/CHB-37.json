@@ -1,0 +1,21 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/chromium-build",
+    "id": "CHB-37"
+  },
+  "title": "Hydrogen still builds and ships Crashpad, which the owner ruled out of scope",
+  "priority": "P3",
+  "state": "open",
+  "problem": "The owner decided on 2026-11-24 that crash reporting is out of scope for Hydrogen and Manganese. The chromium-wayland-release product still compiles Crashpad, starts chrome_crashpad_handler, and requires it in every staged package. Under Reactor the handler already logs ptrace and tgkill failures, so it adds a process, startup work and kernel surface for no retained use. The headless product already removes Crashpad with four patches, but the desktop series never picked them up. Where: scripts/prepare-source-driver.py (DESKTOP_PATCHES lacks the headless-no-crashpad-{handler,runtime,guards,zygote} patches that LOCAL_PATCHES carries); config/patches/headless-no-crashpad-*.patch; scripts/linux_product.py:64 (Desktop.crashpad = chrome_crashpad_handler); scripts/stage-runtime.py:341 (required staged files); config/profiles/chromium-wayland-release.gn (crashpad_http_transport_impl); docs/linux.md (chromium-wayland-release staging list); consumers: bctl tests/qualification/results/2026-11-16-headed-macos/instagram-headed-failure.log (ptrace and tgkill failures under Reactor), bctl TODO.md BCTL-111 (recommends a crashpad minidump), laputa-systems/manganese campaign.md R10.",
+  "recommendation": "Rebase the four headless-no-crashpad patches onto Chromium 156 and add them to DESKTOP_PATCHES, drop chrome_crashpad_handler from the desktop's required staged files and Desktop.crashpad, and remove crashpad_http_transport_impl from the profile. Add a Gate D or stage check that fails if chrome_crashpad_handler or a Crashpad initialization path reappears. Bump package_revision, rebuild, and requalify in bctl; update BCTL-111's recommendation to use a debug-symbol build instead of a minidump. Drop Crashpad from CHB-18's candidate list.",
+  "scope": [
+    "scripts/prepare-source-driver.py",
+    "scripts/linux_product.py",
+    "scripts/stage-runtime.py",
+    "config/profiles/chromium-wayland-release.gn",
+    "docs/linux.md",
+    "TODO.md"
+  ]
+}

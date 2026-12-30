@@ -1,0 +1,17 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/chromium-build",
+    "id": "CHB-28"
+  },
+  "title": "Measure and test the Linux image scripts on a Linux host (was DSLP-11)",
+  "priority": "P3",
+  "state": "open",
+  "problem": "About 20 scripts run only inside the builder image and sit at 0% to 25% in the macOS group coverage; the linux and linux-builder groups cannot run on Darwin, so this pass measured nothing for them and could not mutate them. CI's `linux-builder-tests` matrix in `.github/workflows/ci.yml` now runs `make test-ci` in the image, but without coverage. Needs environment: Linux host, Docker and the builder image. Where: scripts/ gates A to F, prepare-source*.py, stage-runtime.py, package-runtime.py, test-functional*.py, verify-*.py, build-static-helpers.py, static_package_helpers.py; tests/run_controller_tests.py linux and linux-builder groups.",
+  "recommendation": "On a Linux builder run make coverage for the linux group and make test-ci with coverage inside the image; add tests for the 0% gate scripts (verify-environment, run-probes, generate-gn) that need no browser. Accept: per-script coverage recorded; each public gate has a guarding test or a stated reason.",
+  "scope": [
+    "scripts",
+    "tests/run_controller_tests.py"
+  ]
+}

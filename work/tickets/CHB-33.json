@@ -1,0 +1,17 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/chromium-build",
+    "id": "CHB-33"
+  },
+  "title": "Read the Rust components list from the backend in the policy check (was DSLP-16)",
+  "priority": "P4",
+  "state": "open",
+  "problem": "The nightly now comes from macos_backend.RUST_TOOLCHAIN, but the component list [rust-src, llvm-tools-preview] is still spelled in both files and in the input locks. Where: scripts/verify_macos_ci.py (verify_preflight), scripts/macos_backend.py.",
+  "recommendation": "Export one constant from macos_backend and use it in the policy check and test fixture. Accept: one definition outside the locks.",
+  "scope": [
+    "scripts/verify_macos_ci.py",
+    "scripts/macos_backend.py"
+  ]
+}

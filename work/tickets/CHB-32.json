@@ -1,0 +1,17 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/chromium-build",
+    "id": "CHB-32"
+  },
+  "title": "Lint the shell entrypoints (was DSLP-15)",
+  "priority": "P4",
+  "state": "open",
+  "problem": "make lint runs ruff, ty and the sources_lock.py check on Python only. shellcheck over chromium-build, scripts/*.sh and scripts/rust-host-linker reports 5 warnings (SC1007, two SC2054 on docker --tmpfs words, SC2034 on an unused loop counter, SC2046 in build-rust-toolchain.sh); all benign today, but nothing stops a real one. Where: Makefile (lint), chromium-build, scripts/*.sh, scripts/rust-host-linker.",
+  "recommendation": "Add shellcheck to make lint with the five warnings fixed or annotated, if shellcheck is available in CI. Accept: make lint fails on an injected SC2086.",
+  "scope": [
+    "Makefile",
+    "scripts/rust-host-linker"
+  ]
+}

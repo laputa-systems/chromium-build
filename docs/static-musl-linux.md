@@ -56,7 +56,7 @@ bytes establish the public release's linkage only.
 1. **Start with the desktop setuid helper on amd64.** Apply the static
    link configuration to `//sandbox/linux:chrome_sandbox`. Keep Chromium's
    launch method and the helper's installed mode. The r3 checkpoint reuses
-   the r2 dynamic browser and Crashpad handler. [CHB-37](../TODO.md#chb-37--p3--hydrogen-still-builds-and-ships-crashpad-which-the-owner-ruled-out-of-scope)
+   the r2 dynamic browser and Crashpad handler. [CHB-37](../work/tickets/CHB-37.json)
    tracks removing crash reporting from the desktop product.
 2. **Pin a target-side static sysroot.** Use Clang/LLD and the approved
    Clang-built musl `libc.a`/CRT from the Stuff toolchain. Pin the per-architecture
@@ -252,7 +252,7 @@ A static executable that pulls the interposer from `//base`, including a
 future static browser, can exit 133 during startup. The experimental
 `chrome_crashpad_handler` linked at producer `3525b8a` reproduced this with
 the diagnostic `close symbol missing` when started by the browser.
-[CHB-40](../TODO.md#chb-40--p2--make-chromiums-close-interposer-work-in-static-linux-executables)
+[CHB-40](../work/tickets/CHB-40.json)
 tracks preserving the descriptor ownership checks in the static browser.
 
 ## Owner acceptance on Linux

@@ -1,0 +1,17 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/chromium-build",
+    "id": "CHB-41"
+  },
+  "title": "the workstation browser cannot open a file chooser",
+  "priority": "P2",
+  "state": "open",
+  "problem": "With GTK, Qt and D-Bus off, `CreateSelectFileDialog` returns null. Clicking a page's file input does nothing, and Save As cancels. Downloads to the default directory still work. An everyday browser needs uploads. Where: Chromium 156.0.8078.79 `ui/shell_dialogs/shell_dialog_linux.cc` (`CreateSelectFileDialog`), `chrome/browser/file_select_helper.cc`, `chrome/browser/download/download_file_picker.cc`; config/profiles/chromium-desktop-release.gn; config/patches/desktop-no-dbus.patch.",
+  "recommendation": "Pick one of two and qualify it with compositor input in `scripts/desktop_checks.py`: a small Views dialog inside the browser, which adds no library, or a helper program the browser starts, as `platform_util_linux_no_dbus.cc` does for `xdg-open`. The XDG portal needs D-Bus (`libdbus`, 297 KB) and a session bus.",
+  "scope": [
+    "config/profiles/chromium-desktop-release.gn",
+    "config/patches/desktop-no-dbus.patch"
+  ]
+}

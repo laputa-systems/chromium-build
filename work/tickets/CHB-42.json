@@ -1,0 +1,18 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/chromium-build",
+    "id": "CHB-42"
+  },
+  "title": "the shipped browser is three Chromium milestones behind and nothing notices",
+  "priority": "P1",
+  "state": "open",
+  "problem": "On 2026-12-23 Chromium's stable channel for Linux was 159.0.8154.112 (2026-12-17) and ungoogled-chromium had tagged 159.0.8154.112-1, while every archive here is 156. The Laputa Workstation is meant for daily browsing, so its browser lacks the security fixes of three milestones. No check compares the pin with upstream, and moving it is a manual port with no recorded cost. Where: `config/inputs.lock` and `config/macos.inputs.lock` (Chromium 156.0.8078.79 and 156.0.8078.47), `config/patches/`, consumers `packages/chromium/PKGBUILD.xsh` in laputa and the browser pin in bctl.",
+  "recommendation": "Move the workstation and wayland products to the newest ungoogled-chromium tag, and record in the pull request which local patches needed work and how long the port and build took. Drop or upstream patches that make each move expensive. Then add a read-only check of the pin against the stable channel that fails when a newer stable release is more than 14 days old, run where the fleet already runs scheduled checks. The Workstation install gate should require that check to pass.",
+  "scope": [
+    "config/inputs.lock",
+    "config/macos.inputs.lock",
+    "config/patches"
+  ]
+}

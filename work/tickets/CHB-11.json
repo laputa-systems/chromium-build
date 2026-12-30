@@ -1,0 +1,18 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/chromium-build",
+    "id": "CHB-11"
+  },
+  "title": "bound back-to-back begin frames sent to the browser UI compositor in unthrottled headless",
+  "priority": "P1",
+  "state": "open",
+  "problem": "bctl's appliance browser (Hydrogen, the `chromium-wayland-release` desktop, formerly Helium) runs headless with `--disable-frame-rate-limit`, which makes Viz use `BackToBackBeginFrameSource`. That source re-ticks as soon as every observer finishes a frame. During each navigation and click, the browser process's own `ui::Compositor` on Linux Aura/Ozone needs a main frame while an earlier frame awaits acknowledgement, so its cc scheduler drops every begin frame with `kRecoverLatency` and the next arrives at once. In five warm open-and-click cycles of the Speedometer news fixture, the browser main thread receives 10k–28k `viz.mojom.CompositorFrameSinkClient` messages and 10k–13k `DidNotProduceFrame` events, against about 200 messages for native macOS Chromium, which composites its UI through Cocoa. Renderer main-thread task time is at parity, yet guest news open and click are 39.4/22.0 ms against 22.4/12.6 ms for native Helium, on a two-vCPU VM where this spin competes with the renderer. Kiosk mode removes browser UI paints but not the flood, and no switch or feature bounds the source. That the flood causes the latency gap is unproven; it is consistent with warm news falling from 388.9 to 245.9 to 204.9 ms at one, two and four vCPUs. The 1 ms bound in `1a71f38` is now in the Chromium desktop series (`fe2308d`). `docs/chb11-linux-candidate.md` records its Linux candidate A/B: browser-main `CompositorFrameSinkClient` messages fell from 5,137 to 165 and `DidNotProduceFrame` from 5,127 to 66, and live CPU dropped, but screenshot response rose from 34.42 to 37.24 ms and the combined operation distributions overlap, so no overall latency win is established and the ticket remains open. Full text: https://github.com/laputa-systems/chromium-build/blob/5243044836a96a142cd93c25d346737b47343b2c/TODO.md (CHB-11).",
+  "recommendation": "Keep the 1 ms bound and the unthrottled screenshot/input path, which Hydrogen now carries. Finish the open acceptance from `docs/chb11-linux-candidate.md`: an isolated comparison baseline, the macOS/HVF workflow comparison, a screenshot-regression check and wider browser qualification, and confirm the bound does not regress fresh-frame latency.",
+  "scope": [
+    "config/patches/bounded-back-to-back-begin-frames.patch",
+    "scripts/prepare-source-driver.py",
+    "docs/chb11-linux-candidate.md"
+  ]
+}
