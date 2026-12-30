@@ -1,0 +1,19 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/chromium-build",
+    "id": "CHB-9"
+  },
+  "title": "close the gaps in native ad blocking and rename its Helium preference",
+  "priority": "P2",
+  "state": "open",
+  "problem": "Both Chromium desktops ship native adblock-rust on by default, with bundled lists only. Still open: the ~6% Speedometer cost against no blocker (most likely the per-request async engine hop), ~170 MiB of VM memory for the engine, `about:blank`/`data:` documents unfiltered, missing tests (frames and workers, redirects, scriptlets, cosmetic), WebTransport, and CNAME uncloaking. The preference is still named `helium.adblock.enabled`; renaming it changes the shipped browser and bctl's benchmark scripts, which set it, so the Helium retirement left it alone. Where: `docs/adblock.md`, `scripts/setup-adblock.py`, `config/inputs.lock` (`adblock_inputs`), `config/patches/adblock-*.patch`, `config/profiles/chromium-wayland-release.gn`; origin `imputnet/helium` branch `adblock-rust` (`88f7dda1`).",
+  "recommendation": "Add the missing tests, decide WebTransport and CNAME uncloaking, filter `about:blank`/`data:` documents, and measure and close the Speedometer and engine memory costs. Rename the preference to a product-neutral name together with bctl's scripts. Update `docs/adblock.md` and the package qualification once measured.",
+  "scope": [
+    "docs/adblock.md",
+    "scripts/setup-adblock.py",
+    "config/inputs.lock",
+    "config/profiles/chromium-wayland-release.gn"
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/chromium-build",
+    "id": "CHB-26"
+  },
+  "title": "Replace dict[str, Any] build documents with typed models (was DSLP-9)",
+  "priority": "P3",
+  "state": "open",
+  "problem": "Phase reports, locks and manifests are untyped JSON dicts, so ty at unsound-return-statement reports 17 sites where Any from json.loads is returned as str, list[str] or tuple[int, int, int]. The rule stays off for that reason (6 more hits are typeshed re.Match.group noise). Where: scripts/macos_backend.py (about 60 dict[str, Any] sites), scripts/verify_macos_ci.py, JsonObject in scripts/script_support.py, tests/typing_witnesses.py.",
+  "recommendation": "Model the lock, doctor report, package report and release manifest as TypedDict or dataclasses validated at the read boundary, then adopt unsound-return-statement. Accept: the 17 sites fixed with a witness each; rule at error.",
+  "scope": [
+    "scripts/macos_backend.py",
+    "scripts/verify_macos_ci.py",
+    "scripts/script_support.py",
+    "tests/typing_witnesses.py"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/chromium-build",
+    "id": "CHB-40"
+  },
+  "title": "make Chromium's close interposer work in static Linux executables",
+  "priority": "P2",
+  "state": "open",
+  "problem": "The close() interposer resolves the underlying libc call with dlsym(RTLD_NEXT, \"close\"). Static musl returns NULL. Linking Chromium's //base into a static executable can terminate it at startup with status 133 and close symbol missing, as observed with the experimental static Crashpad handler. PR #60 (`7d6818f`, open) implements LLD `--wrap=close` with `__wrap_close`/`__real_close` behind `USE_LINKER_WRAPPED_CLOSE` in the static headless profile while keeping the dynamic dlsym path. Its Threadripper //base probe passed static link and raw close/ScopedFD destruction and terminated with 134 on closing an owned descriptor; a linked dynamic ownership run is still pending. Where: Chromium 156.0.8078.79 `base/files/scoped_file_linux.cc`; PR #60's `config/patches/musl-base-linker-wrap-close.patch`, `tools/hermetic_smoke/scoped_fd_link_smoke.cc` and `config/profiles/headless-static.gn`; `docs/static-musl-linux.md`, Static browser startup constraint.",
+  "recommendation": "Review and land PR #60's static-aware linker-wrapped implementation that preserves Chromium's descriptor ownership checks, finish the dynamic-control ownership run, keep the pinned //base static startup regression, then exercise the static browser's real startup and sandbox.",
+  "scope": [
+    "docs/static-musl-linux.md"
+  ]
+}

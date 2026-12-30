@@ -1,0 +1,16 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/chromium-build",
+    "id": "CHB-34"
+  },
+  "title": "Needs owner · reconcile the no-linters rule with make lint (was DSLP-17)",
+  "priority": "P4",
+  "state": "open",
+  "problem": "The working rules say not to run formatters, linters, hooks or CI, while Commands documents make check-py and make lint as the Python static checks and CI runs them. ruff check and ty check only read files; only formatters rewrite them. Where: AGENTS.md Working rules and Commands. Area: Needs owner · AGENTS.md rules.",
+  "recommendation": "Decide whether the rule means formatters and hooks only, and reword it; this pass ran ruff check and ty check and no formatter.",
+  "decision_ids": [
+    "CHB-34/linters"
+  ]
+}

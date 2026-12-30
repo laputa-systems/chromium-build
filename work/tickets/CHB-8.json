@@ -1,0 +1,20 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/chromium-build",
+    "id": "CHB-8"
+  },
+  "title": "complete the Chromium desktop acceptance matrix",
+  "priority": "P2",
+  "state": "open",
+  "problem": "Package acceptance of the two Chromium desktops checks identity, the Wayland window, page rendering, renderer sandboxing, clean shutdown and the headless path; `chromium-desktop-release` adds trusted keyboard and pointer input, ALSA output, the PDF viewer, DevTools and a net log without Helium's hosts. The rows under \"Observations still to automate\" in `docs/desktop-acceptance.md` are not run by the package path: navigation and tabs, settings, privacy defaults, native ad blocking with its pref-off control, extension loading, download and upload, profile restart, clipboard, fonts, hardware graphics, media, TLS trust, non-renderer sandboxes and abnormal shutdown. The headless functional harness covers several of these but does not run on a desktop package.",
+  "recommendation": "Extend the harness with the remaining rows from `docs/desktop-acceptance.md`, reusing the headless fixture and CDP transport where it fits and the compositor input path for keyboard and clipboard. Start with native ad blocking, which ships enabled and has no package check. Keep the negative controls, reject certificate and sandbox bypasses, and bind each result to the archive digest. Add the rows to `scripts/qualify-package.py` only when they actually pass.",
+  "scope": [
+    "scripts/desktop_test_fast.py",
+    "scripts/desktop_checks.py",
+    "scripts/test-functional.py",
+    "scripts/qualify-package.py",
+    "docs/desktop-acceptance.md"
+  ]
+}

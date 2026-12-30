@@ -1,0 +1,13 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/chromium-build",
+    "id": "CHB-23"
+  },
+  "title": "Share the helpers the build scripts copy (was DSLP-6)",
+  "priority": "P3",
+  "state": "open",
+  "problem": "The same file digest, JSON read, JSON write and process-streaming helpers are written out in each entrypoint. The two `stream_command` copies have already diverged: `macos_backend.py` enforces a timeout, `script_support.py` has none, and `atomic_json` is duplicated. `script_support.py` ships in the builder image beside every entrypoint, so image scripts can share it; only the macOS and host-only scripts may import buildlib. Where: scripts/*.py (digest in 9 files: lockcheck, build-static-helpers, linux_product, package-runtime, qualify-package, runtime_install, stage-runtime, verify-environment, write-environment-metadata; read_json in 7: lockcheck, macos_backend, prepare-source, release_assets, sources_lock, verify-source, verify_macos_ci; sha256 in 3: macos_backend, prepare-source, verify_macos_ci; stream_command/run/atomic_json in script_support.py and macos_backend.py).",
+  "recommendation": "Move digest, read_json and atomic JSON writes into script_support.py and make macos_backend use its own typed variants only where the error type differs. Keep the image scripts stdlib-only. Accept: one definition of each helper; make test and make test-ci pass."
+}

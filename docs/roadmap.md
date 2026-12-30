@@ -169,4 +169,4 @@ A blocked native host is a pending gate, not acceptance.
 
 ## Later
 
-Every open ticket in [TODO.md](../TODO.md), in priority order (`todo list`).
+Every open ticket in [work/tickets](../work/tickets), in priority order.

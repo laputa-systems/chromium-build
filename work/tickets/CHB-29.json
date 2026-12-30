@@ -1,0 +1,18 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "laputa-systems/chromium-build",
+    "id": "CHB-29"
+  },
+  "title": "Add a mutation lane for the release-gating scripts (was DSLP-12)",
+  "priority": "P3",
+  "state": "open",
+  "problem": "A bounded mutmut run on verify_macos_ci.py is reproducible only by hand (scratch copy with scripts renamed src and a pytest runner) because mutmut 3 needs pytest and a tracked source package; the repository uses unittest. CI workflow changes are out of scope for this pass. No lane or diff-scoped target exists. Where: .github/workflows/, Makefile, tests/.",
+  "recommendation": "Add pytest as a dev dependency from the stuff mirror or a mutmut runner for unittest, qualify the recipe with negative controls in CI, then wire it for verify_macos_ci.py, sources_lock.py and release_assets.py. Accept: lane green with a negative control failing for the intended reason.",
+  "scope": [
+    ".github/workflows",
+    "Makefile",
+    "tests"
+  ]
+}
