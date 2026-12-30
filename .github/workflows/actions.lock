@@ -7,6 +7,8 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'astral-sh/setup-uv@v10.3.3'
         - 'laputa-systems/buildlib@v0.15.0'
+    '.github/workflows/fleet-policy.yml':
+        - 'actions/checkout@v7.0.1'
     '.github/workflows/macos-26-smoke.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/upload-artifact@v7.0.2'
